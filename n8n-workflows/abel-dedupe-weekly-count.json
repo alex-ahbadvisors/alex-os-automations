@@ -1,0 +1,205 @@
+{
+  "updatedAt": "2026-11-26T01:14:00.096Z",
+  "createdAt": "2026-11-26T01:13:31.876Z",
+  "id": "OhnbjC2wOcN4EwTg",
+  "name": "Abel Dedupe Weekly Count",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "556a14ad-da11-4857-aa3b-0e730dda5d1b",
+      "name": "Monday 8am"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eea5b09c-9bf5-4dd1-990f-82102a111ec2",
+              "leftValue": "={{ String($vars.Abel_Dedupe_Enabled ?? '').toLowerCase() === 'true' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "98164eb0-34d3-434b-969f-a0c66d54e53b",
+      "name": "Enabled?"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "xG1jdH6L4DSU837Y",
+          "mode": "list",
+          "cachedResultName": "Abel Dedupe Log",
+          "cachedResultUrl": "/projects/tdE5XmVdmL2qzRMP/datatables/xG1jdH6L4DSU837Y"
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "1b8a1c9e-6327-41bf-ad1e-b8240f3e8ce3",
+      "name": "Get Log",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst since = Date.now() - 7 * 864e5;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.action && new Date(r.createdAt).getTime() >= since);\nconst n = a => rows.filter(r => r.action === a).length;\nconst errors = rows.filter(r => r.skipped).length;\nconst text = `Abel dedupe, last 7 days: ${n('comment')} merged into existing tasks, ${n('create')} created, ${n('flag')} created with a possible-duplicate flag` + (errors ? `, ${errors} checked with errors (created as usual)` : '') + '.';\nreturn [{ json: { text } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "6af68a2e-0a4d-4f84-bf00-f44784e010b8",
+      "name": "Count"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C091K3MRWQ4",
+          "mode": "list",
+          "cachedResultName": "meeting-flups"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        880,
+        0
+      ],
+      "id": "533411e1-af2e-4cef-a215-9b67ea08bab8",
+      "name": "Post",
+      "webhookId": "d946b554-bb92-4c04-b1c6-2cbf6f4bef04",
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Monday 8am": {
+      "main": [
+        [
+          {
+            "node": "Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Get Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Log": {
+      "main": [
+        [
+          {
+            "node": "Count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count": {
+      "main": [
+        [
+          {
+            "node": "Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Monday 8am": {
+      "recurrenceRules": []
+    }
+  },
+  "meta": null,
+  "versionId": "b7f895b4-67ee-4f01-94c7-7efd10fe6701",
+  "activeVersionId": "b7f895b4-67ee-4f01-94c7-7efd10fe6701",
+  "triggerCount": 1,
+  "tags": [
+    {
+      "updatedAt": "2026-03-10T00:11:31.515Z",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export"
+    },
+    {
+      "updatedAt": "2026-03-04T23:28:06.468Z",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "id": "p1gDI9QAauVslxUO",
+      "name": "abel"
+    }
+  ]
+}
