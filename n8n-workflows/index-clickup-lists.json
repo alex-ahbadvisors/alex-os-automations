@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-03-10T00:19:26.684Z",
+  "updatedAt": "2026-11-25T14:18:17.642Z",
   "createdAt": "2025-10-31T18:49:30.188Z",
   "id": "iaQCM0N8xRFtZ8Hi",
   "name": "Index Clickup Lists",
@@ -21,245 +21,25 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        144,
-        -240
+        1216,
+        -288
       ],
-      "id": "a34ac359-e348-4d72-b049-5379ac62a3de",
+      "id": "478e20ce-75ae-43a0-8942-5f274701a7be",
       "name": "Schedule Trigger"
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "23ef81c0-d51a-413a-adfe-c75bfb4d1a68",
-              "name": "syncId",
-              "value": "={{ DateTime.now().toISO().split('T').first() }}.{{ $execution.id }}",
-              "type": "string"
-            },
-            {
-              "id": "f804e3e3-42c6-4531-98c7-960578cf6994",
-              "name": "spaces",
-              "value": "={{ $vars.Abel_Clickup_Spaces.split(',') }}",
-              "type": "array"
-            },
-            {
-              "id": "35378a10-e56b-4983-8ffa-8f1c4f4aa5a5",
-              "name": "folders",
-              "value": "['90113618058|90115735540']",
-              "type": "array"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
+        "jsCode": "// THE ALLOWLIST. Only these ClickUp folders/lists appear in the #meeting-flups dropdown.\n// Edit here to add or remove a source. lists: '*' = every list in the folder; otherwise only the IDs given.\n// Lists inside sub-folders (e.g. Current Clients > zzz_Archive) are never included.\nconst SOURCES = [\n  { label: 'Current Clients',                  space: '90112775651', folder: '90114443376', lists: '*' },\n  { label: 'Referrals',                        space: '90112775651', folder: '90117232683', lists: '*' },\n  { label: 'Content Writing',                  space: '90112775651', folder: '90117403259', lists: '*' },\n  { label: 'Business Development list',        space: '90112775651', folder: '90117666391', lists: ['901114096353'] },\n  { label: 'AHB Support | Vendors & Partners', space: '90112775651', folder: '90118041907', lists: '*' },\n  { label: 'Conferences',                      space: '90112775651', folder: '90118041911', lists: '*' },\n  { label: 'Admin Tasks + Shit to Buy',        space: '90113618058', folder: '90115735540', lists: ['901107582549', '901115615658'] },\n  { label: 'Improve Task Pipeline',            space: '90113618058', folder: '90115735532', lists: ['901109653596'] },\n];\nreturn SOURCES.map(s => ({ json: s }));"
       },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "id": "9bbd9964-ddfc-478c-951d-878e0f60a929",
+      "name": "Allowed Sources",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        368,
-        -240
+        1440,
+        -288
       ],
-      "id": "2889d5a7-54f4-4ec1-a054-16171b2c2674",
-      "name": "Sync Settings"
-    },
-    {
-      "parameters": {
-        "fieldToSplitOut": "spaces",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
-      "position": [
-        592,
-        -336
-      ],
-      "id": "2f33de1d-5548-4c95-8d49-5117717a27d9",
-      "name": "Space"
-    },
-    {
-      "parameters": {
-        "authentication": "oAuth2",
-        "resource": "folder",
-        "operation": "getAll",
-        "team": "9011763462",
-        "space": "={{ $json.spaces }}",
-        "filters": {}
-      },
-      "type": "n8n-nodes-base.clickUp",
-      "typeVersion": 1,
-      "position": [
-        816,
-        -336
-      ],
-      "id": "c4a7012a-f65c-4404-a2f1-b507618b7675",
-      "name": "Get Space Folders",
-      "credentials": {
-        "clickUpOAuth2Api": {
-          "id": "WiEsUqUCPM9Xds21",
-          "name": "ClickUp Alex Oauth"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "fieldToSplitOut": "folders",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
-      "position": [
-        592,
-        -144
-      ],
-      "id": "29bab76c-5770-45fd-9020-63fab18b1877",
-      "name": "Space Folders"
-    },
-    {
-      "parameters": {
-        "operation": "upsert",
-        "dataTableId": {
-          "__rl": true,
-          "value": "DZ8o2BfNfraRBlZt",
-          "mode": "list",
-          "cachedResultName": "Clickup Lists",
-          "cachedResultUrl": "/projects/tdE5XmVdmL2qzRMP/datatables/DZ8o2BfNfraRBlZt"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "listId",
-              "keyValue": "={{ $json.id }}"
-            },
-            {
-              "keyName": "spaceId",
-              "keyValue": "={{ $json.space.id }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "archived": "={{ $json.archived }}",
-            "listName": "={{ $json.name }}",
-            "folderName": "={{ $('Get Space Folders').item.json.name }}",
-            "spaceName": "={{ $json.space.name }}",
-            "description": "={{ $json.content }}",
-            "listId": "={{ $json.id }}",
-            "spaceId": "={{ $json.space.id }}",
-            "folderId": "={{ $('Get Space Folders').item.json.id }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "listName",
-              "displayName": "listName",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "archived",
-              "displayName": "archived",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "boolean",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "folderName",
-              "displayName": "folderName",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "spaceName",
-              "displayName": "spaceName",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "description",
-              "displayName": "description",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "listId",
-              "displayName": "listId",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "spaceId",
-              "displayName": "spaceId",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "folderId",
-              "displayName": "folderId",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "readOnly": false,
-              "removed": false
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1,
-      "position": [
-        1264,
-        -336
-      ],
-      "id": "af6fd518-bb91-4910-8cf0-c19ba5725fcc",
-      "name": "Upsert row(s)1"
-    },
-    {
-      "parameters": {
-        "fieldToSplitOut": "lists",
-        "options": {}
-      },
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
-      "position": [
-        1040,
-        -336
-      ],
-      "id": "9ba9cff1-afbf-41f1-89c1-10cc98bae4bf",
-      "name": "Split Out"
+      "notes": "The allowlist. Edit SOURCES to change what the dropdown offers."
     },
     {
       "parameters": {
@@ -267,26 +47,39 @@
         "resource": "list",
         "operation": "getAll",
         "team": "9011763462",
-        "space": "={{ $json.folders.split('|').first() }}",
-        "folder": "={{ $json.folders.split('|').last() }}",
+        "space": "={{ $json.space }}",
+        "folder": "={{ $json.folder }}",
         "filters": {
           "archived": false
         }
       },
+      "id": "3215afeb-86ce-4467-b29b-43aba0ccaea5",
+      "name": "Get Lists",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        816,
-        -144
+        1664,
+        -288
       ],
-      "id": "c430e5b1-8f44-46d5-abc5-6bdec788db7e",
-      "name": "Get Lists1",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
           "name": "ClickUp Alex Oauth"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only allowlisted, unarchived lists that sit directly in an allowed folder.\nconst sources = $('Allowed Sources').all().map(i => i.json);\nconst byFolder = new Map(sources.map(s => [String(s.folder), s]));\nconst out = [];\nfor (const item of $input.all()) {\n  const l = item.json || {};\n  const folderId = String((l.folder || {}).id || '');\n  const src = byFolder.get(folderId);\n  if (!src || l.archived) continue;\n  if (src.lists !== '*' && !src.lists.includes(String(l.id))) continue;\n  out.push({ json: l });\n}\nreturn out;"
+      },
+      "id": "3621551b-207a-4107-a61a-52db46137e19",
+      "name": "Keep Allowed Lists",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        -288
+      ]
     },
     {
       "parameters": {
@@ -414,11 +207,137 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1040,
-        -144
+        2112,
+        -288
       ],
-      "id": "356f5bab-85b0-47b6-893d-0014b43e9457",
-      "name": "Upsert row(s)2"
+      "id": "95d882a3-f26e-46bc-98a4-f77ac2fc15c1",
+      "name": "Upsert row(s)",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Every list ID kept this run. Prune only if the run clearly worked (at least 5 lists),\n// so a ClickUp outage never empties the dropdown.\nconst seen = [...new Set($('Keep Allowed Lists').all().map(i => String(i.json.id || '')).filter(Boolean))];\nreturn [{ json: { ok: seen.length >= 5, seen, count: seen.length } }];"
+      },
+      "id": "4174f843-15a6-4f77-905a-f18c8e6ec995",
+      "name": "Lists Seen This Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        -288
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "8309faf9-da03-4a75-88fd-4fb436c6d31c",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "90293c67-0643-44fd-8b10-859a9f584de8",
+      "name": "Run Worked?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "DZ8o2BfNfraRBlZt",
+          "mode": "list",
+          "cachedResultName": "Clickup Lists",
+          "cachedResultUrl": "/projects/tdE5XmVdmL2qzRMP/datatables/DZ8o2BfNfraRBlZt"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "listId",
+              "condition": "isNotEmpty"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "b75bc0f5-a96d-4913-b02d-ba2d3969aed8",
+      "name": "All Index Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        2784,
+        -384
+      ],
+      "executeOnce": true,
+      "notes": "executeOnce is REQUIRED (one read, not one per item)."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rows in the table whose list is not in this run's allowlisted set: 3CV, archived, deleted, or outside the allowlist.\nconst seen = new Set($('Lists Seen This Run').first().json.seen);\nreturn $input.all().map(i => i.json)\n  .filter(r => r && r.id != null && !seen.has(String(r.listId || '')))\n  .map(r => ({ json: { id: r.id, listId: r.listId, listName: r.listName, folderName: r.folderName } }));"
+      },
+      "id": "ae1abac0-b496-4c9b-a305-d02a0bca8f20",
+      "name": "Rows Not Allowed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3008,
+        -384
+      ],
+      "notes": "Output = every row that will be deleted. Check this on the first run."
+    },
+    {
+      "parameters": {
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "DZ8o2BfNfraRBlZt",
+          "mode": "list",
+          "cachedResultName": "Clickup Lists",
+          "cachedResultUrl": "/projects/tdE5XmVdmL2qzRMP/datatables/DZ8o2BfNfraRBlZt"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e39b9421-d5d5-43d6-bb32-8bcce6ef88ee",
+      "name": "Delete Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        3232,
+        -384
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -426,78 +345,95 @@
       "main": [
         [
           {
-            "node": "Sync Settings",
+            "node": "Allowed Sources",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Sync Settings": {
+    "Allowed Sources": {
       "main": [
         [
           {
-            "node": "Space",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Space Folders",
+            "node": "Get Lists",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Space": {
+    "Get Lists": {
       "main": [
         [
           {
-            "node": "Get Space Folders",
+            "node": "Keep Allowed Lists",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Space Folders": {
+    "Keep Allowed Lists": {
       "main": [
         [
           {
-            "node": "Split Out",
+            "node": "Upsert row(s)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Space Folders": {
+    "Upsert row(s)": {
       "main": [
         [
           {
-            "node": "Get Lists1",
+            "node": "Lists Seen This Run",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Out": {
+    "Lists Seen This Run": {
       "main": [
         [
           {
-            "node": "Upsert row(s)1",
+            "node": "Run Worked?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Lists1": {
+    "Run Worked?": {
       "main": [
         [
           {
-            "node": "Upsert row(s)2",
+            "node": "All Index Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All Index Rows": {
+      "main": [
+        [
+          {
+            "node": "Rows Not Allowed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows Not Allowed": {
+      "main": [
+        [
+          {
+            "node": "Delete Row",
             "type": "main",
             "index": 0
           }
@@ -514,15 +450,15 @@
   "staticData": {
     "node:Schedule Trigger": {
       "recurrenceRules": [
-        22
+        4
       ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "ab2051fd-c43a-4197-a6bc-f0d94109ca07",
-  "activeVersionId": "ab2051fd-c43a-4197-a6bc-f0d94109ca07",
+  "versionId": "e9d234d5-ab76-4279-8c30-2eef54470f42",
+  "activeVersionId": "e9d234d5-ab76-4279-8c30-2eef54470f42",
   "triggerCount": 1,
   "tags": [
     {
