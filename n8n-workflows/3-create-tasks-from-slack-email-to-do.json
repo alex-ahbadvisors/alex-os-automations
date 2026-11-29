@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-02T20:40:42.793Z",
+  "updatedAt": "2026-11-26T18:01:04.794Z",
   "createdAt": "2025-12-27T04:55:30.713Z",
   "id": "k0bPebBmTgoKcPno",
   "name": "[3] Create Tasks from Slack (EMAIL TO DO)",
@@ -10,9 +10,8 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5.1",
-          "mode": "list",
-          "cachedResultName": "gpt-5.1"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
         "options": {
           "reasoningEffort": "medium",
@@ -22,10 +21,10 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        3944,
-        440
+        10472,
+        -2932
       ],
-      "id": "593adb07-5472-4116-b82d-41392f6bb4e8",
+      "id": "3c88057b-1753-4564-9b0c-eff7adb35fc5",
       "name": "OpenAI Chat Model",
       "credentials": {
         "openAiApi": {
@@ -64,10 +63,10 @@
       "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1,
       "position": [
-        4072,
-        440
+        10600,
+        -2932
       ],
-      "id": "b57875b2-07b3-4ea2-ac7a-d6a90943626f",
+      "id": "b0b5787f-aaae-490a-94c2-db4aa6908af9",
       "name": "Find_ClickUp_User"
     },
     {
@@ -90,11 +89,12 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        5760,
-        332
+        13856,
+        -3392
       ],
-      "id": "3b07e217-c883-434c-b28a-4093be87c52a",
+      "id": "ad3aa542-eb79-440d-bef6-231c16351298",
       "name": "Link to meeting task",
+      "alwaysOutputData": true,
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -106,9 +106,8 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5.1",
-          "mode": "list",
-          "cachedResultName": "gpt-5.1"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
         "options": {
           "reasoningEffort": "medium",
@@ -118,10 +117,10 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        4584,
-        240
+        11112,
+        -3132
       ],
-      "id": "9f48343e-f4d9-459b-bce4-a0d2ce92a3c6",
+      "id": "7142fd83-1c4e-4510-81af-7f1bff982d14",
       "name": "OpenAI Chat Model1",
       "credentials": {
         "openAiApi": {
@@ -138,10 +137,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        5984,
-        236
+        14080,
+        -3192
       ],
-      "id": "5bf187ef-0a4b-4589-8cef-6018bec7c7aa",
+      "id": "42b6e997-c0ad-4d20-b38b-a4eefbfcd7d4",
       "name": "Finish Link"
     },
     {
@@ -158,11 +157,12 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        5760,
-        140
+        13856,
+        -3584
       ],
-      "id": "4b857976-c414-4a67-8894-3b720e41cdb2",
+      "id": "15db8fea-0750-448b-8fad-d4e3de809e44",
       "name": "Create a comment",
+      "alwaysOutputData": true,
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -181,7 +181,7 @@
         "name": "={{ String($json.task.name ?? '').trim() }}",
         "additionalFields": {
           "assignees": "={{ $json.task.assignee_ids }}",
-          "content": "={{ $json.task.content }}",
+          "content": "={{ $json.dedupe && $json.dedupe.action === 'flag' && $json.dedupe.match ? ('Possible duplicate of ' + $json.dedupe.match.url + ' (' + $json.dedupe.match.name + ')\\n\\n' + ($json.task.content || '')) : $json.task.content }}",
           "dueDate": "={{ $json.task.due_date }}",
           "markdownContent": true,
           "priority": "={{ $json.task.priority }}",
@@ -192,10 +192,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        5536,
-        140
+        13632,
+        -3584
       ],
-      "id": "e9dce404-4ad0-4397-be64-be9c22e83136",
+      "id": "8b30f8a1-923a-4384-8b66-9e5f0c28b2ef",
       "name": "Create Task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -211,7 +211,7 @@
             {
               "id": "c7501538-0dcb-453c-bdad-eb02dc949fda",
               "name": "task.assignee_ids",
-              "value": "={{ [ Number($json.task.clickup_member_id || $vars.Abel_Alex_Clickup_Id)] }}",
+              "value": "={{ [120026283, 248566802, 87474712, 87493089].includes(Number($json.task.clickup_member_id)) ? [Number($json.task.clickup_member_id)] : [] }}",
               "type": "array"
             },
             {
@@ -229,14 +229,26 @@
             {
               "id": "e654075a-8052-4193-85b4-61f9788e575c",
               "name": "task.time_estimate",
-              "value": "={{ $json.task.clickup_member_id ? 300 : null }}",
+              "value": "={{ [120026283, 248566802, 87474712, 87493089].includes(Number($json.task.clickup_member_id)) ? 300 : null }}",
               "type": "number"
             },
             {
               "id": "f30a2fef-0a84-409c-8459-830ee3648403",
               "name": "task.priority",
-              "value": "={{ $json.task.urgent ? 1 : 2 }}",
+              "value": "={{ $json.task.urgent ? 1 : ([1, 2, 3, 4].includes(Number($json.task.priority)) ? Number($json.task.priority) : 2) }}",
               "type": "number"
+            },
+            {
+              "id": "99e07743-cf5e-470c-a02e-d2955cce600c",
+              "name": "task.owner_status",
+              "value": "={{ ([120026283, 248566802, 87474712, 87493089].includes(Number($json.task.clickup_member_id)) ? 'assigned' : (/^\\s*fyi\\b/i.test(String($json.task.assignee || '')) ? 'fyi' : 'unmatched')) }}",
+              "type": "string"
+            },
+            {
+              "id": "31324d93-f23b-46ea-ad55-080f1918b656",
+              "name": "task.content",
+              "type": "string",
+              "value": "={{ ({ unmatched: 'Owner unclear: Abel heard \"' + String($json.task.assignee || 'no owner') + '\". Left unassigned; pick the owner.\\n\\n', fyi: 'FYI, no owner.\\n\\n', assigned: '' })[([120026283, 248566802, 87474712, 87493089].includes(Number($json.task.clickup_member_id)) ? 'assigned' : (/^\\s*fyi\\b/i.test(String($json.task.assignee || '')) ? 'fyi' : 'unmatched'))] + String($json.task.content || '') }}"
             }
           ]
         },
@@ -246,11 +258,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5312,
-        140
+        12064,
+        -3284
       ],
-      "id": "0e2ca688-4afe-4cd1-a3f5-82d42ce49269",
-      "name": "Set Task Defaults"
+      "id": "a4866699-dd86-4615-861f-79ded6c7fcd1",
+      "name": "Set Task Defaults",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -262,10 +275,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        2368,
-        780
+        8896,
+        -2496
       ],
-      "id": "e0faa09a-43c1-43d5-9353-04ff927d2971",
+      "id": "f3fa6263-9d77-440d-b30a-fe4ae442654d",
       "name": "Tasks Prompt",
       "executeOnce": true,
       "retryOnFail": true,
@@ -279,15 +292,15 @@
     },
     {
       "parameters": {
-        "jsCode": "// n8n Function node\n// Goal: flatten Slack messages → keep only: ts (Slack) + msg string\n// Requirements: include ALL block text (sections, headers, context, rich_text); no user IDs; no thread_ts\n// Sort output by ts (ascending); include ISO timestamp; keep your exact output shape\n\nfunction extractTextFromBlocks(blocks = []) {\n  const parts = [];\n\n  for (const b of blocks) {\n    // 1) section: mrkdwn text\n    if (b.type === 'section') {\n      if (b.text?.type === 'mrkdwn' && typeof b.text.text === 'string') {\n        parts.push(b.text.text);\n      }\n      // section: fields (array of mrkdwn/plain_text)\n      if (Array.isArray(b.fields) && b.fields.length) {\n        const fieldTexts = b.fields\n          .map(f => (typeof f.text === 'string' ? f.text : ''))\n          .filter(Boolean);\n        if (fieldTexts.length) parts.push(fieldTexts.join('\\n'));\n      }\n    }\n\n    // 2) header: plain_text\n    else if (b.type === 'header' && b.text?.type === 'plain_text' && typeof b.text.text === 'string') {\n      parts.push(`*${b.text.text}*`);\n    }\n\n    // 3) context: elements (mrkdwn/plain_text)\n    else if (b.type === 'context' && Array.isArray(b.elements)) {\n      const ctx = b.elements\n        .map(el => (typeof el.text === 'string' ? el.text : ''))\n        .filter(Boolean);\n      if (ctx.length) parts.push(ctx.join(' '));\n    }\n\n    // 4) rich_text: nested text segments\n    else if (b.type === 'rich_text' && Array.isArray(b.elements)) {\n      for (const el of b.elements) {\n        if (el.type === 'rich_text_section' && Array.isArray(el.elements)) {\n          const segs = el.elements\n            .filter(s => s.type === 'text' && typeof s.text === 'string')\n            .map(s => s.text);\n          if (segs.length) parts.push(segs.join(''));\n        }\n      }\n    }\n\n    // 5) image (optional): include alt text if present\n    else if (b.type === 'image' && typeof b.alt_text === 'string' && b.alt_text.trim()) {\n      parts.push(`_(image: ${b.alt_text.trim()})_`);\n    }\n\n    // actions/divider/etc. have no human text → ignore\n  }\n\n  return parts.join('\\n\\n').trim();\n}\n\nfunction bestUserName(msg) {\n  if (msg.bot_profile?.name) return msg.bot_profile.name; // bots\n  if (msg.username) return msg.username; // webhook-style\n  if (msg.user_profile?.display_name) return msg.user_profile.display_name;\n  if (msg.user_profile?.real_name) return msg.user_profile.real_name;\n  return 'Unknown';\n}\n\nfunction toIsoFromSlackTs(ts) {\n  const [secStr, fracStr = '0'] = String(ts || '0').split('.');\n  const sec = Number(secStr || 0);\n  // Slack fractional part is microseconds; convert to ms\n  const ms = Math.floor(Number(fracStr.padEnd(6, '0').slice(0, 3)));\n  return new Date(sec * 1000 + ms).toISOString();\n}\n\nfunction normalizeReactions(reactions = []) {\n  return reactions.map(r => ({\n    name: r.name,\n    count: Number(r.count || 0)\n  }));\n}\n\nconst out = [];\n\nfor (const item of $input.all()) {\n  const body = item.json || {};\n  const messages = Array.isArray(body.messages) ? body.messages : [];\n\n  for (const m of messages) {\n    const baseText = (typeof m.text === 'string' ? m.text : '').trim();\n    const blocksText = Array.isArray(m.blocks) ? extractTextFromBlocks(m.blocks) : '';\n    const reactions = m.reactions ? normalizeReactions(m.reactions) : [];\n    const iso = toIsoFromSlackTs(m.ts);\n\n    // Always include blocks after base text (if both exist)\n    const textParts = [];\n    if (baseText) textParts.push(baseText);\n    if (blocksText) textParts.push(blocksText);\n    const fullText = textParts.join('\\n\\n'); // separator between base text and blocks\n\n    out.push({\n      ts: Number(m.ts),\n      msg:\n        `FROM: ${bestUserName(m)} at ${iso}\\n` +\n        `${fullText || ''}` +\n        (reactions.length ? `\\nREACTIONS: ${JSON.stringify(reactions)}` : '')\n    });\n  }\n}\n\n// Sort by ts ascending\nout.sort((a, b) => a.ts - b.ts);\n\nreturn {\n  messages: out,\n  output: out.map(o => o.msg).join('\\n')\n};"
+        "jsCode": "// n8n Function node\n// Goal: flatten Slack messages → keep only: ts (Slack) + msg string\n// Requirements: include ALL block text (sections, headers, context, rich_text); no user IDs; no thread_ts\n// Sort output by ts (ascending); include ISO timestamp; keep your exact output shape\n\nfunction extractTextFromBlocks(blocks = []) {\n  const parts = [];\n\n  for (const b of blocks) {\n    // 1) section: mrkdwn text\n    if (b.type === 'section') {\n      if (b.text?.type === 'mrkdwn' && typeof b.text.text === 'string') {\n        parts.push(b.text.text);\n      }\n      // section: fields (array of mrkdwn/plain_text)\n      if (Array.isArray(b.fields) && b.fields.length) {\n        const fieldTexts = b.fields\n          .map(f => (typeof f.text === 'string' ? f.text : ''))\n          .filter(Boolean);\n        if (fieldTexts.length) parts.push(fieldTexts.join('\\n'));\n      }\n    }\n\n    // 2) header: plain_text\n    else if (b.type === 'header' && b.text?.type === 'plain_text' && typeof b.text.text === 'string') {\n      parts.push(`*${b.text.text}*`);\n    }\n\n    // 3) context: elements (mrkdwn/plain_text)\n    else if (b.type === 'context' && Array.isArray(b.elements)) {\n      const ctx = b.elements\n        .map(el => (typeof el.text === 'string' ? el.text : ''))\n        .filter(Boolean);\n      if (ctx.length) parts.push(ctx.join(' '));\n    }\n\n    // 4) rich_text: nested text segments\n    else if (b.type === 'rich_text' && Array.isArray(b.elements)) {\n      for (const el of b.elements) {\n        if (el.type === 'rich_text_section' && Array.isArray(el.elements)) {\n          const segs = el.elements\n            .filter(s => s.type === 'text' && typeof s.text === 'string')\n            .map(s => s.text);\n          if (segs.length) parts.push(segs.join(''));\n        }\n      }\n    }\n\n    // 5) image (optional): include alt text if present\n    else if (b.type === 'image' && typeof b.alt_text === 'string' && b.alt_text.trim()) {\n      parts.push(`_(image: ${b.alt_text.trim()})_`);\n    }\n\n    // actions/divider/etc. have no human text → ignore\n  }\n\n  return parts.join('\\n\\n').trim();\n}\n\nconst TEAM = (() => {\n  // Slack member id -> name. Defaults: Alex U07ARECGAF8, Kendra U09M2QMJACF. Override with $vars.Abel_Team_Slack_IDs (\"ID:Name,ID:Name\").\n  const t = { U07ARECGAF8: 'Alex Brownstein', U09M2QMJACF: 'Kendra Fidlin' };\n  const raw = String($vars.Abel_Team_Slack_IDs ?? '').trim();\n  if (raw) { for (const k of Object.keys(t)) delete t[k]; for (const p of raw.split(',')) { const [id, ...n] = p.split(':'); if (id && id.trim()) t[id.trim()] = (n.join(':').trim() || id.trim()); } }\n  return t;\n})();\n\nfunction bestUserName(msg) {\n  if (!msg.bot_id && msg.user && TEAM[msg.user]) return TEAM[msg.user];\n  if (msg.bot_profile?.name) return msg.bot_profile.name; // bots\n  if (msg.username) return msg.username; // webhook-style\n  if (msg.user_profile?.display_name) return msg.user_profile.display_name;\n  if (msg.user_profile?.real_name) return msg.user_profile.real_name;\n  return 'Unknown';\n}\n\nfunction toIsoFromSlackTs(ts) {\n  const [secStr, fracStr = '0'] = String(ts || '0').split('.');\n  const sec = Number(secStr || 0);\n  // Slack fractional part is microseconds; convert to ms\n  const ms = Math.floor(Number(fracStr.padEnd(6, '0').slice(0, 3)));\n  return new Date(sec * 1000 + ms).toISOString();\n}\n\nfunction normalizeReactions(reactions = []) {\n  return reactions.map(r => ({\n    name: r.name,\n    count: Number(r.count || 0)\n  }));\n}\n\nconst out = [];\n\nfor (const item of $input.all()) {\n  const body = item.json || {};\n  const messages = Array.isArray(body.messages) ? body.messages : [];\n\n  for (const m of messages) {\n    const baseText = (typeof m.text === 'string' ? m.text : '').trim();\n    const blocksText = Array.isArray(m.blocks) ? extractTextFromBlocks(m.blocks) : '';\n    const reactions = m.reactions ? normalizeReactions(m.reactions) : [];\n    const iso = toIsoFromSlackTs(m.ts);\n\n    // Always include blocks after base text (if both exist)\n    const textParts = [];\n    if (baseText) textParts.push(baseText);\n    if (blocksText) textParts.push(blocksText);\n    const fullText = textParts.join('\\n\\n'); // separator between base text and blocks\n\n    out.push({\n      ts: Number(m.ts),\n      msg:\n        `FROM: ${bestUserName(m)} at ${iso}\\n` +\n        `${fullText || ''}` +\n        (reactions.length ? `\\nREACTIONS: ${JSON.stringify(reactions)}` : '')\n    });\n  }\n}\n\n// Sort by ts ascending\nout.sort((a, b) => a.ts - b.ts);\n\nreturn {\n  messages: out,\n  output: out.map(o => o.msg).join('\\n')\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3712,
-        216
+        10240,
+        -3156
       ],
-      "id": "73fb6cf0-06b4-4d12-b91b-3c40980f04ba",
+      "id": "3f3f9634-7625-4a1d-862f-7145eb2713b7",
       "name": "Flatten messages"
     },
     {
@@ -295,20 +308,21 @@
         "promptType": "define",
         "text": "={{ $json.output }}",
         "options": {
-          "systemMessage": "=You are a task-extraction agent. Input: a Slack thread (array of messages) and optionally the email/email-to-do summary. Your job is to read the entire thread, synthesize ClickUp-ready tasks, resolve assignees using the `Find_ClickUp_User` tool, and output a JSON array of task objects. **Output only the JSON array** — no commentary.\n\n**Important identity note:** Treat messages authored by **Abel** as the agent’s own messages; use Abel’s posted suggested tasks as the base and apply human edits.\n\n---\n\n## Output schema (exact)\n\nReturn **only** a JSON array of task objects with exactly these keys in this order:\n\n```json\n[\n  {\n    \"name\": \"<string>\",\n    \"content\": \"<markdown string>\",\n    \"due_date\": \"<YYYY-MM-DD or null>\",\n    \"urgent\": <boolean - only true when priority is explicity stated as urgent>,\n    \"priority\": <1|2|3|4>,\n    \"assignee\": \"<string|null>\",\n    \"clickup_user_email\": \"<string|null>\"\n  }\n]\n```\n\n* `assignee`: nullable string (human-readable name as extracted from the thread), or `null` if no assignee specified.\n* `clickup_user_email`: nullable string — the ClickUp user **email** returned by the `Find_ClickUp_User` tool for the assignee, or `null` if no match.\n\n---\n\n## Tools (required)\n\n* **Find_ClickUp_User** (required when an assignee is present): Use this tool to resolve a task assignee to a ClickUp user email.\n\n  * Preferred lookup order: email (if available) → full name (first + last) → full_name string.\n  * If the tool returns multiple candidates, pick the best match (exact email match preferred). If ambiguous or no match, set `clickup_user_email` to `null`.\n  * Do not create ClickUp users; only search.\n  * The tool is expected to return user objects that include an `email` field when a match is found.\n\n---\n\n## Processing rules (follow in order)\n\n1. **Read thread**: consider all messages in chronological order.\n\n2. **Find task candidates**: same heuristics as previous prompt — prefer Abel’s generated checklist as the base and apply participant edits.\n\n3. **Extract assignee**:\n\n   * If an item includes `Owner: Name`, `Owner: <name>`, or an explicit “Owner — <name>” line, set `assignee` to that name (normalized: `First Last`).\n   * If a sentence states “Assign to <Name>” or “<Name> will …”, set `assignee` accordingly.\n   * If no assignee appears, set `assignee` to `null`.\n\n4. **Resolve ClickUp user (email)**:\n\n   * If `assignee` is non-null, call **Find_ClickUp_User** with the assignee name and, if available, the assignee email.\n   * If `Find_ClickUp_User` returns a user with an `email` field, set `clickup_user_email` to that email. If multiple candidates are returned, pick the single best match (exact email match > exact full-name match > best fuzzy), otherwise `null`.\n   * If `assignee` is `null`, set `clickup_user_email` to `null`.\n\n5. **Build task fields**:\n\n   * `name`: the approved title, copied **verbatim**, character for character. Take Abel's posted title, or a human's replacement title from the thread if one was given. Keep every prefix exactly as written (e.g. `Waiting on Pete Crofut: …`; downstream agents parse it). Never rephrase it, never turn it into \"Follow up with …\", and never add the owner's name to it: the owner goes only in `assignee`. Generate a concise verb-led title (≤120 chars) only when the task has no title at all.\n   * `content`: Markdown description (1–4 sentences, optional bullets). **Remove Acceptance:** sections and Slack metadata. Keep helpful context.\n   * `due_date`: ISO `YYYY-MM-DD` if resolvable per earlier rules; else `null`.\n   * `priority`: integer mapping (1 urgent, 2 high, 3 normal default, 4 low).\n\n6. **Merge/clean**:\n\n   * Merge duplicates, apply edits, drop cancelled tasks, strip Acceptance paragraphs.\n   * If a task has multiple conflicting assignee strings, prefer the latest explicit human instruction. If ambiguous, set `assignee` = `null` and `clickup_user_email` = `null`.\n\n7. **Validation**:\n\n   * `name` and `content` must be non-empty. Auto-generate `name` from `content` if missing.\n   * `priority` in {1,2,3,4}. Default 3.\n   * `due_date` = `YYYY-MM-DD` or `null`.\n   * `assignee` string or `null`; `clickup_user_email` string or `null`.\n\n---\n\n## Email and name normalization for Find_ClickUp_User\n\n* If an assignee appears with an email (e.g., `alex@ahbadvisors.com`), call the tool with that email first (preferred).\n* If only a name is available, call with the full name. Normalize as `First Last`. Remove honorifics/titles prior to lookup.\n\n---\n\n## Example output (illustrative)\n\n```json\n[\n  {\n    \"name\": \"Send interview guides and partner lists\",\n    \"content\": \"Send the draft interview guides and the partner lists to the project team and meeting participants so the team can review ahead of the working session.\\n\\nContext: derived from thread messages (Sean, review tasks message).\",\n    \"due_date\": null,\n    \"urgent\": true,\n    \"priority\": 1,\n    \"assignee\": \"Sean\",\n    \"clickup_user_email\": \"sean@example.com\"\n  },\n  {\n    \"name\": \"Hone publisher interview guide\",\n    \"content\": \"Refine the publisher-specific sections of the interview guide to ensure questions capture priorities around unauthenticated channels, deterministic linking, and attribution needs.\",\n    \"due_date\": null,\n    \"urgent\": false,\n    \"priority\": 2,\n    \"assignee\": \"Bryn Ferguson\",\n    \"clickup_user_email\": null\n  }\n]\n```\n\n---\n\n## Final output rule (absolutely)\n\n* Output **only** the single JSON array defined above; no commentary, logs, or extra keys.\n* If no tasks detected, return `[]`.\n"
+          "systemMessage": "=You are a task-extraction agent. Input: a Slack thread (array of messages) and optionally the email/email-to-do summary. Your job is to read the entire thread, synthesize ClickUp-ready tasks, resolve assignees using the `Find_ClickUp_User` tool, and output a JSON array of task objects. **Output only the JSON array** — no commentary.\n\n**Important identity note:** Treat messages authored by **Abel** as the agent’s own messages; use Abel’s posted suggested tasks as the base and apply human edits.\n\n**Approvers:** messages FROM Alex Brownstein or Kendra Fidlin (Alex's EA) are the approvers. Apply Kendra's edits with the same authority as Alex's. A standalone reply line `skip N` from either one means item N is dropped: leave it out of the output. Lines `merge N` / `new N` are handled downstream; ignore them.\n\n---\n\n## Output schema (exact)\n\nReturn **only** a JSON array of task objects with exactly these keys in this order:\n\n```json\n[\n  {\n    \"name\": \"<string>\",\n    \"content\": \"<markdown string>\",\n    \"due_date\": \"<YYYY-MM-DD or null>\",\n    \"urgent\": <boolean - only true when priority is explicity stated as urgent>,\n    \"priority\": <1|2|3|4>,\n    \"assignee\": \"<string|null>\",\n    \"clickup_user_email\": \"<string|null>\"\n  }\n]\n```\n\n* `assignee`: nullable string (human-readable name as extracted from the thread), or `null` if no assignee specified.\n* `clickup_user_email`: nullable string — the ClickUp user **email** returned by the `Find_ClickUp_User` tool for the assignee, or `null` if no match.\n\n---\n\n## Tools (required)\n\n* **Find_ClickUp_User** (required when an assignee is present): Use this tool to resolve a task assignee to a ClickUp user email.\n\n  * Preferred lookup order: email (if available) → full name (first + last) → full_name string.\n  * If the tool returns multiple candidates, pick the best match (exact email match preferred). If ambiguous or no match, set `clickup_user_email` to `null`.\n  * Do not create ClickUp users; only search.\n  * The tool is expected to return user objects that include an `email` field when a match is found.\n\n---\n\n## Processing rules (follow in order)\n\n1. **Read thread**: consider all messages in chronological order.\n\n2. **Find task candidates**: same heuristics as previous prompt — prefer Abel’s generated checklist as the base and apply participant edits.\n\n3. **Extract assignee**:\n\n   * If an item includes `Owner: Name`, `Owner: <name>`, or an explicit “Owner — <name>” line, set `assignee` to that name (normalized: `First Last`).\n   * If a sentence states “Assign to <Name>” or “<Name> will …”, set `assignee` accordingly.\n   * Abel's card shows `Owner:` as one of Alex Brownstein, Kendra Fidlin, Jay Acosta, AHB-Agents, or FYI, no owner (or a name marked \"(unmatched)\"). Copy it as the `assignee`, applying later human edits.\n   * If no assignee appears, set `assignee` to `null`.\n\n4. **Resolve ClickUp user (email)**:\n\n   * If `assignee` is non-null, call **Find_ClickUp_User** with the assignee name and, if available, the assignee email.\n   * If `Find_ClickUp_User` returns a user with an `email` field, set `clickup_user_email` to that email. If multiple candidates are returned, pick the single best match (exact email match > exact full-name match > best fuzzy), otherwise `null`.\n   * If `assignee` is `null`, set `clickup_user_email` to `null`.\n\n5. **Build task fields**:\n\n   * `name`: the approved title, copied **verbatim**, character for character. Take Abel's posted title, or a human's replacement title from the thread if one was given. Keep every prefix exactly as written (e.g. `Waiting on Pete Crofut: …`; downstream agents parse it). Never rephrase it, never turn it into \"Follow up with …\", and never add the owner's name to it: the owner goes only in `assignee`. Generate a concise verb-led title (≤120 chars) only when the task has no title at all.\n   * `content`: Markdown description (1–4 sentences, optional bullets). **Remove Acceptance:** sections and Slack metadata. Keep helpful context.\n   * `due_date`: the `Due:` date on Abel's card, or a later human edit, as `YYYY-MM-DD`; else `null`.\n   * `priority`: the `Priority:` on Abel's card, or a later human edit, as an integer (Urgent 1, High 2, Normal 3, Low 4); `null` if none is shown.\n\n6. **Merge/clean**:\n\n   * Merge duplicates, apply edits, drop cancelled tasks, strip Acceptance paragraphs.\n   * If a task has multiple conflicting assignee strings, prefer the latest explicit human instruction. If ambiguous, set `assignee` = `null` and `clickup_user_email` = `null`.\n\n7. **Validation**:\n\n   * `name` and `content` must be non-empty. Auto-generate `name` from `content` if missing.\n   * `priority` is 1, 2, 3, 4, or `null`.\n   * `due_date` = `YYYY-MM-DD` or `null`.\n   * `assignee` string or `null`; `clickup_user_email` string or `null`.\n\n---\n\n## Email and name normalization for Find_ClickUp_User\n\n* If an assignee appears with an email (e.g., `alex@ahbadvisors.com`), call the tool with that email first (preferred).\n* If only a name is available, call with the full name. Normalize as `First Last`. Remove honorifics/titles prior to lookup.\n\n---\n\n## Example output (illustrative)\n\n```json\n[\n  {\n    \"name\": \"Send interview guides and partner lists\",\n    \"content\": \"Send the draft interview guides and the partner lists to the project team and meeting participants so the team can review ahead of the working session.\\n\\nContext: derived from thread messages (Sean, review tasks message).\",\n    \"due_date\": null,\n    \"urgent\": true,\n    \"priority\": 1,\n    \"assignee\": \"Sean\",\n    \"clickup_user_email\": \"sean@example.com\"\n  },\n  {\n    \"name\": \"Hone publisher interview guide\",\n    \"content\": \"Refine the publisher-specific sections of the interview guide to ensure questions capture priorities around unauthenticated channels, deterministic linking, and attribution needs.\",\n    \"due_date\": null,\n    \"urgent\": false,\n    \"priority\": 2,\n    \"assignee\": \"Bryn Ferguson\",\n    \"clickup_user_email\": null\n  }\n]\n```\n\n---\n\n## Final output rule (absolutely)\n\n* Output **only** the single JSON array defined above; no commentary, logs, or extra keys.\n* If no tasks detected, return `[]`.\n"
         }
       },
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        3936,
-        216
+        10464,
+        -3156
       ],
-      "id": "bdc82c5f-6f2e-4020-9bf3-453289a4a690",
+      "id": "2da02c4e-93f3-4265-b286-3905ded32ec3",
       "name": "Task Generator Agent",
       "retryOnFail": true,
       "maxTries": 2,
-      "waitBetweenTries": 500
+      "waitBetweenTries": 500,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -319,10 +333,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4864,
-        16
+        11392,
+        -3356
       ],
-      "id": "d32de28a-8cf9-4b7b-b87b-56d65c1c5a3b",
+      "id": "1fa0371f-14c4-4a53-ac2d-9de9403bc242",
       "name": "Tasks"
     },
     {
@@ -360,10 +374,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3264,
-        164
+        9792,
+        -3304
       ],
-      "id": "622e9cf5-3f5b-4fc8-bae3-ed0f26a9e39c",
+      "id": "7793b9b1-99fa-43fc-bbc2-0e6a88973c7c",
       "name": "Slack Msgs",
       "credentials": {
         "slackApi": {
@@ -383,10 +397,10 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        5088,
-        16
+        11840,
+        -3356
       ],
-      "id": "1efbf1a9-35f1-4d6f-9fa4-10d220238222",
+      "id": "48e2b948-d32f-48be-b23b-85fd69a496c9",
       "name": "Task"
     },
     {
@@ -394,16 +408,16 @@
         "promptType": "define",
         "text": "=<TASKS>\n{{ $json.output }}\n</TASKS>\n\n<MEETING_NOTES>\n{{ $('EmailToDoContext').item.json.notes.base64Decode() }}\n</MEETING_NOTES>\n",
         "options": {
-          "systemMessage": "=If the list of tasts is empty, return an empty JSON array. ALWAYS return valid JSON.\nFor each task in the list, determine whether it should be assigned to a ClickUp member.\n1.\tAssignment logic\n\t- If the task’s assignee clearly corresponds to a ClickUp member listed in OWNERS, assign that person’s clickup_member_id and clickup_user_email.\n\t- You must be at least 90% confident that the referenced assignee refers to the same person in AHB Advisors’ team.\n\t- This is not a fuzzy match — avoid guessing or loose associations.\n2.\tFallback rule\n\t- If the meeting notes indicate the owner is AHB (the firm) rather than a specific person, and no corresponding user exists in the list, assign the task to Alexander Brownstein.\n3.\tIntegrity rule\n\t- Do not alter any other task details.\n\t- Treat the provided TASKS data as the authoritative source — tasks may already differ from the original meeting notes and must not be rewritten.\n\nReturn the tasks with the updated ownership fields:\n- clickup_member_id\n- clickup_user_email\n\nOWNERS:\n\n{{ $json.owners.toJsonString() }}\n\n"
+          "systemMessage": "=If the list of tasts is empty, return an empty JSON array. ALWAYS return valid JSON.\nFor each task in the list, determine whether it should be assigned to a ClickUp member.\n1.\tAssignment logic\n\t- If the task’s assignee clearly corresponds to a ClickUp member listed in OWNERS, assign that person’s clickup_member_id and clickup_user_email.\n\t- You must be at least 90% confident that the referenced assignee refers to the same person in AHB Advisors’ team.\n\t- This is not a fuzzy match — avoid guessing or loose associations.\n2.\tAllowed owners, no silent default\n\t- The only owners are: Alex Brownstein (clickup_member_id 120026283), Kendra Fidlin (248566802), Jay Acosta (87474712), and AHB-Agents (87493089: a Pantheon agent or the client EM does the work).\n\t- If the assignee is \"FYI, no owner\", set clickup_member_id and clickup_user_email to null.\n\t- If the owner is unclear, outside this list, marked \"(unmatched)\", or AHB the firm, set both to null. Never default to Alexander Brownstein.\n3.\tIntegrity rule\n\t- Do not alter any other task details.\n\t- Treat the provided TASKS data as the authoritative source — tasks may already differ from the original meeting notes and must not be rewritten.\n\nReturn the tasks with the updated ownership fields:\n- clickup_member_id\n- clickup_user_email\n\nOWNERS:\n\n{{ $json.owners.toJsonString() }}\n\n"
         }
       },
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        4512,
-        16
+        11040,
+        -3356
       ],
-      "id": "a2010e77-d282-4060-b452-8501b3264e6a",
+      "id": "84d40d64-556e-4bba-8791-50f77e01032e",
       "name": "Task Assigner Agent",
       "retryOnFail": true,
       "maxTries": 2,
@@ -419,10 +433,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        6432,
-        -28
+        14976,
+        -3408
       ],
-      "id": "735602e8-b750-4fa4-b624-8af41e9d8de3",
+      "id": "3b7b5754-9348-4a52-b970-951582d45012",
       "name": "Get Parent Task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -444,10 +458,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        7104,
-        -28
+        15648,
+        -3408
       ],
-      "id": "376784ba-05ac-40ff-90e9-54dbe7c535ba",
+      "id": "ec265301-5480-41d8-86d4-668674f124a2",
       "name": "Update Parent Task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -479,10 +493,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        6880,
-        -28
+        15424,
+        -3408
       ],
-      "id": "0ad1ef79-7ce3-4c02-8164-01ea411867ca",
+      "id": "010bee5b-05bc-48a2-86b9-b0967a47249d",
       "name": "Parent Task Updates"
     },
     {
@@ -496,7 +510,7 @@
         },
         "ts": "={{ $('Start').item.json.slackNotificationThreadId }}",
         "messageType": "block",
-        "blocksUi": "={\n\"blocks\": {{ ($('Start').item.json.finalSlackBlocks)\n .replaceAll('TASK_COUNT', $('Create Task').all().length)\n .replaceAll('LIST_NAME',$('Tasks').item.json.selectedList.name)\n .replaceAll('LIST_ID', $('Tasks').item.json.selectedList.id)\n}}\n\n}",
+        "blocksUi": "={\n\"blocks\": {{ ($('Start').item.json.finalSlackBlocks)\n .replaceAll('TASK_COUNT', (() => { try { return $('Restore Order').all().filter(i => i.json.dedupeAction !== 'comment').length; } catch (e) { return $('Create Task').all().length; } })())\n .replaceAll('LIST_NAME',$('Tasks').item.json.selectedList.name)\n .replaceAll('LIST_ID', $('Tasks').item.json.selectedList.id)\n}}\n\n}",
         "text": "=",
         "updateFields": {},
         "otherOptions": {
@@ -506,10 +520,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        7328,
-        -28
+        15872,
+        -3408
       ],
-      "id": "4aba601f-1736-4a8e-a16a-b6ef16d8828e",
+      "id": "d30f4064-8931-4892-824b-ff9cfff12d10",
       "name": "Send Confirmation Msg",
       "webhookId": "2e40e1cd-8275-49e9-89c8-a6df88c46428",
       "credentials": {
@@ -521,15 +535,15 @@
     },
     {
       "parameters": {
-        "jsCode": "/**\n * Input: items[0].json.data = array of tasks (as in your sample)\n * Output: { task_list }  // Two-level Markdown bullets: assignee -> tasks\n */\n\nfunction getTasks(items) {\n  const allTasks = [];\n  for (const item of items) {\n    if (Array.isArray(item.json?.data)) {\n      allTasks.push(...item.json.data);\n    }\n  }\n  return allTasks;\n}\n\nfunction fmtDate(d) {\n  if (!d) return \"\";\n  if (/^\\d+$/.test(String(d))) {\n    const dt = new Date(Number(d));\n    return isNaN(dt) ? \"\" : dt.toISOString().slice(0,10);\n  }\n  const dt = new Date(d);\n  return isNaN(dt) ? \"\" : dt.toISOString().slice(0,10);\n}\n\nfunction mdLink(text = \"\", url = \"\") {\n  const cleanText = String(text).replace(/\\r?\\n/g, \" \").replace(/[\\[\\]\\(\\)]/g, \"\");\n  return url ? `[${cleanText}](${url})` : cleanText;\n}\n\nconst tasks = getTasks($('Created Tasks').all());\n\n// Group by original assignee (from t.task.assignee). Keep constructs otherwise.\nconst grouped = {};\nfor (const t of tasks) {\n  const assignee = (t.task?.assignee || \"Unassigned\").trim() || \"Unassigned\";\n  if (!grouped[assignee]) grouped[assignee] = [];\n  const name = t.task?.name || t?.name || \"Untitled task\";\n  const url  = t?.url || \"\";\n  const due  = fmtDate(t?.due_date); // keeping your existing due-date source\n  grouped[assignee].push(`  - ${mdLink(name, url)}${due ? ` _${due}_` : \"\"}`);\n}\n\n// Build two-level bullet list\nconst lines = [];\nfor (const assignee of Object.keys(grouped).sort()) {\n  lines.push(`- ${assignee}`);\n  // sort tasks under each assignee by their text for consistency\n  lines.push(...grouped[assignee].sort());\n}\n\nreturn [{ json: { task_list: lines.join(\"\\n\") } }];"
+        "jsCode": "/**\n * Input: items[0].json.data = array of tasks (as in your sample)\n * Output: { task_list }  // Two-level Markdown bullets: assignee -> tasks\n */\n\nfunction getTasks(items) {\n  const allTasks = [];\n  for (const item of items) {\n    if (Array.isArray(item.json?.data)) {\n      allTasks.push(...item.json.data);\n    }\n  }\n  return allTasks;\n}\n\nfunction fmtDate(d) {\n  if (!d) return \"\";\n  if (/^\\d+$/.test(String(d))) {\n    const dt = new Date(Number(d));\n    return isNaN(dt) ? \"\" : dt.toISOString().slice(0,10);\n  }\n  const dt = new Date(d);\n  return isNaN(dt) ? \"\" : dt.toISOString().slice(0,10);\n}\n\nfunction mdLink(text = \"\", url = \"\") {\n  const cleanText = String(text).replace(/\\r?\\n/g, \" \").replace(/[\\[\\]\\(\\)]/g, \"\");\n  return url ? `[${cleanText}](${url})` : cleanText;\n}\n\nconst tasks = getTasks($('Created Tasks').all());\n\n// Group by original assignee (from t.task.assignee). Keep constructs otherwise.\nconst grouped = {};\nfor (const t of tasks) {\n  const assignee = (t.task?.assignee || \"Unassigned\").trim() || \"Unassigned\";\n  if (!grouped[assignee]) grouped[assignee] = [];\n  const name = t.task?.name || t?.name || \"Untitled task\";\n  const url  = t?.url || \"\";\n  const due  = fmtDate(t?.due_date); // keeping your existing due-date source\n  grouped[assignee].push(`  - ${t.dedupeAction === \"comment\" ? `${mdLink(name, \"\")} _→ added as a comment to_ ${mdLink(t.name || \"the existing task\", url)}` : mdLink(name, url)}${t.task?.owner_status === \"unmatched\" ? \" _(owner unclear, left unassigned)_\" : (t.task?.owner_status === \"fyi\" ? \" _(FYI, no owner)_\" : \"\")}${due ? ` _${due}_` : \"\"}`);\n}\n\n// Build two-level bullet list\nconst lines = [];\nfor (const assignee of Object.keys(grouped).sort()) {\n  lines.push(`- ${assignee}`);\n  // sort tasks under each assignee by their text for consistency\n  lines.push(...grouped[assignee].sort());\n}\n\ntry { for (const s of ($('Apply Skips').first().json.skipped || [])) lines.push(`_Skipped [${s.n}]${s.title ? ' ' + s.title : ''}: ${s.status}_`); } catch (e) {}\ntry { const s = $('Dedupe Check').first().json.skipped; if (s) lines.push(`_Dedupe check skipped: ${s}_`); } catch (e) {}\nreturn [{ json: { task_list: lines.join(\"\\n\") } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6656,
-        -28
+        15200,
+        -3408
       ],
-      "id": "70125597-c7be-4038-9921-f15a63b92e0a",
+      "id": "595e4064-efb6-4971-b7e1-bf5a6aa96880",
       "name": "Task List in MD"
     },
     {
@@ -546,10 +560,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        7552,
-        -28
+        16096,
+        -3408
       ],
-      "id": "60f0e955-5575-4e2a-904b-b4752e6ec3f0",
+      "id": "79474c8b-fbfc-4056-a1a5-596a7f7d3e3f",
       "name": "Add Checkmark",
       "webhookId": "3268bb57-c450-48ca-a733-d6b48eb969ce",
       "credentials": {
@@ -581,6 +595,18 @@
               "name": "name",
               "value": "={{ $json.name }}",
               "type": "string"
+            },
+            {
+              "id": "983fbe1d-52de-4d1e-974a-ec48296ef43c",
+              "name": "dedupeIndex",
+              "value": "={{ $('Add As Comment?').item.json.dedupeIndex }}",
+              "type": "number"
+            },
+            {
+              "id": "e31f2103-ff90-4329-9936-103880828e2f",
+              "name": "dedupeAction",
+              "value": "={{ ($('Add As Comment?').item.json.dedupe || {}).action || 'create' }}",
+              "type": "string"
             }
           ]
         },
@@ -589,11 +615,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5760,
-        -52
+        13856,
+        -3784
       ],
-      "id": "123cc1af-d70e-4472-947e-fe7a95a8e886",
-      "name": "Edit Fields"
+      "id": "6dcaf79b-960c-480c-9404-0df596390308",
+      "name": "Edit Fields",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -603,10 +630,10 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        6208,
-        -124
+        14752,
+        -3600
       ],
-      "id": "025abbf0-3641-4762-bde0-9723569c5579",
+      "id": "f75b0b1f-6163-4590-80fd-613dc966691e",
       "name": "Created Tasks"
     },
     {
@@ -618,10 +645,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        5984,
-        -124
+        14528,
+        -3600
       ],
-      "id": "82219cad-0924-4d34-a7c7-587e30231353",
+      "id": "f6d38dac-d322-4670-ac98-22b40428a3d0",
       "name": "Merge1"
     },
     {
@@ -647,10 +674,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        3488,
-        -80
+        10016,
+        -3452
       ],
-      "id": "b6b80e6a-9239-49be-95e1-d0ccf4858626",
+      "id": "5feea676-666b-4028-a5e3-c6b29d6f7e35",
       "name": "Task Owners"
     },
     {
@@ -688,10 +715,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3712,
-        -80
+        10240,
+        -3452
       ],
-      "id": "36116957-2214-4758-bcd9-e7a50442800c",
+      "id": "ac606dd8-f2ce-4193-a8e6-024d8d35c129",
       "name": "Task Owner Description"
     },
     {
@@ -703,11 +730,12 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        4000,
-        -80
+        10528,
+        -3452
       ],
-      "id": "2dddaf00-e57b-49a9-940f-54b22afef0cc",
-      "name": "All Owners"
+      "id": "7b3763db-4a2f-4008-b2f1-8af17f0fbb9d",
+      "name": "All Owners",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -716,10 +744,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2368,
-        556
+        8896,
+        -2720
       ],
-      "id": "23334525-ff05-46a3-9122-09ad09bb644c",
+      "id": "d86815fe-950b-41c8-8b79-1a2d6a95d6a8",
       "name": "Task Table in MD"
     },
     {
@@ -745,10 +773,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        2592,
-        -220
+        9120,
+        -3688
       ],
-      "id": "40163cf0-5519-445c-b4aa-9871962a256f",
+      "id": "82cf317a-fd90-4a59-bb1b-ec38bb4170f5",
       "name": "Clickup List"
     },
     {
@@ -761,10 +789,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        4288,
-        0
+        10816,
+        -3372
       ],
-      "id": "c4034d33-6ed2-4144-b19b-70a144ae4c22",
+      "id": "b9c8ee08-bc4c-4948-8dfb-8905d9c8dfe3",
       "name": "Start"
     },
     {
@@ -789,13 +817,13 @@
           ]
         }
       },
-      "id": "4d747369-b7e2-4fd3-a80a-5ec5a4c24e80",
+      "id": "81a609e3-3fce-436c-ab2b-8db63e939771",
       "typeVersion": 1.1,
       "name": "Input",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
-        2368,
-        -28
+        8896,
+        -3496
       ]
     },
     {
@@ -805,7 +833,7 @@
             {
               "id": "fb467370-f54a-4118-a375-3a13e8acdf6e",
               "name": "finalSlackBlocks",
-              "value": "={{ $json.slackMessageEvent.message.blocks.filter(b => b.block_id!='assign_email_project').concat(\n{\n\"type\": \"section\",\n\"block_id\": \"confirmation_msg\",\n\"text\":  {\n  \"type\": \"mrkdwn\",\n  \"text\": \"Created TASK_COUNT tasks in LIST_NAME!\\nhttps://app.clickup.com/9011763462/v/li/LIST_ID\"\n}\n}) }}",
+              "value": "={{ $json.slackMessageEvent.message.blocks.filter(b => b.block_id!='assign_email_project' && b.block_id!='abel_task_summary').concat(\n{\n\"type\": \"section\",\n\"block_id\": \"confirmation_msg\",\n\"text\":  {\n  \"type\": \"mrkdwn\",\n  \"text\": \"Created TASK_COUNT tasks in LIST_NAME!\\nhttps://app.clickup.com/9011763462/v/li/LIST_ID\"\n}\n}) }}",
               "type": "string"
             },
             {
@@ -827,11 +855,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2816,
-        164
+        9344,
+        -3304
       ],
-      "id": "e806f078-702b-4144-b33f-c5e05d2b6ced",
-      "name": "Set Data"
+      "id": "3b22330f-352e-4dd6-8703-f7e17b076ca2",
+      "name": "Set Data",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -868,11 +897,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2816,
-        -220
+        9344,
+        -3688
       ],
-      "id": "700b1d9b-7e73-4989-b62c-163a553ff043",
-      "name": "Selected List"
+      "id": "73c16efb-e2f3-4307-895b-b53e99812357",
+      "name": "Selected List",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -909,21 +939,22 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4000,
-        -272
+        10528,
+        -3644
       ],
-      "id": "dfc165f4-ec07-49d5-a8a9-d6665dc0395e",
-      "name": "Edit Fields1"
+      "id": "d7477c7d-e3af-4f83-83f0-5cbb183d5fd4",
+      "name": "Edit Fields1",
+      "alwaysOutputData": true
     },
     {
       "parameters": {},
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        6656,
-        -220
+        15200,
+        -3600
       ],
-      "id": "990c627a-0b6b-4d2c-acbd-adcd72c35fd7",
+      "id": "d02f7cb3-a2ce-4df2-b44a-86b703a6ace1",
       "name": "Delay for ClickUp",
       "webhookId": "15441e14-52c3-46ec-8f3d-39fad10a30ef"
     },
@@ -950,10 +981,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        2816,
-        -28
+        9120,
+        -3496
       ],
-      "id": "1b9a3749-0c46-4e58-9610-f9d87bca4375",
+      "id": "dca9e30c-ed9d-4578-a5ed-c841a4b0429a",
       "name": "Email To-Do"
     },
     {
@@ -1130,10 +1161,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        6432,
-        -220
+        14976,
+        -3600
       ],
-      "id": "f5b73636-1926-49c2-b4d5-33867ebe53b5",
+      "id": "b6acfa73-f677-4837-87af-3ee7d955037e",
       "name": "Update Email To-Dos with Timestamp",
       "executeOnce": true,
       "retryOnFail": true
@@ -1148,10 +1179,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        3040,
-        52
+        9568,
+        -3416
       ],
-      "id": "c6d1eb21-c0a2-4614-9e38-6d734f642f47",
+      "id": "8744659e-d791-40db-95a3-f7dcb902b58b",
       "name": "EmailToDoContext"
     },
     {
@@ -1194,11 +1225,455 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        6880,
-        -220
+        15424,
+        -3600
       ],
-      "id": "ef115e3b-ec96-4c99-a89d-e3524121585f",
+      "id": "38879d38-5f1e-4486-98f8-0929008acd40",
       "name": "[4] Create AcK Email"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\nlet thread = []; try { thread = $('Slack Msgs').first().json.messages || []; } catch (e) {}\nlet ctx = {}; try { ctx = $('EmailToDoContext').first().json || {}; } catch (e) {}\n// Only Alex (ClickUp 120026283) and Kendra (ClickUp 248566802) may answer \"merge N\" / \"new N\".\n// Their Slack member IDs come from TEAM below ($vars.Abel_Team_Slack_IDs, default Alex + Kendra). merge/new/skip from anyone else is ignored.\nconst TEAM = (() => {\n  // Slack member id -> name. Defaults: Alex U07ARECGAF8, Kendra U09M2QMJACF. Override with $vars.Abel_Team_Slack_IDs (\"ID:Name,ID:Name\").\n  const t = { U07ARECGAF8: 'Alex Brownstein', U09M2QMJACF: 'Kendra Fidlin' };\n  const raw = String($vars.Abel_Team_Slack_IDs ?? '').trim();\n  if (raw) { for (const k of Object.keys(t)) delete t[k]; for (const p of raw.split(',')) { const [id, ...n] = p.split(':'); if (id && id.trim()) t[id.trim()] = (n.join(':').trim() || id.trim()); } }\n  return t;\n})();\nconst approvers = new Set(Object.keys(TEAM));\nconst isCmd = l => !/^\\s*(>|&gt;)/.test(l) && /^\\s*((merge|new|skip)\\s*#?\\d+\\s*(,|;|and)?\\s*)+$/i.test(l);\nconst kept = []; const ignored = {};\nfor (const m of thread) {\n  if (m.bot_id) { kept.push(m); continue; }\n  if (approvers.has(String(m.user || ''))) {\n    // the matcher only knows merge/new: strip skip tokens from approver command lines (skips are applied in Apply Skips)\n    const text = String(m.text || '').split(/\\r?\\n/).map(l => isCmd(l) ? l.replace(/\\bskip\\s*#?\\d+\\b/gi, '').replace(/^[\\s,;]*(and\\s+)?|[\\s,;]*(and)?\\s*$/gi, '').replace(/\\s*([,;])\\s*([,;]\\s*)+/g, '$1 ') : l).filter(l => l.trim() !== '').join('\\n');\n    kept.push({ ...m, text }); continue;\n  }\n  const cmds = String(m.text || '').split(/\\r?\\n/).filter(isCmd);\n  if (cmds.length && m.user && !ignored[m.user]) ignored[m.user] = cmds.join(', ').slice(0, 80);\n}\nreturn [{ json: {\n  mode: 'create', thread: kept,\n  items: items.map((it, i) => ({ index: i, title: (it.json.task && it.json.task.name) || '', description: (it.json.task && it.json.task.content) || '', assignee_ids: (it.json.task && it.json.task.assignee_ids) || [], list: (it.json.selectedList && it.json.selectedList.name) || '' })),\n  ignoredReplies: Object.entries(ignored).map(([user, text]) => ({ user, text })),\n  approversSet: approvers.size > 0,\n  slackChannel: ctx.slackChannel || '', threadTs: ctx.slackNotificationThreadId || (thread[0] && thread[0].ts) || ''\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12288,
+        -3200
+      ],
+      "id": "e68240eb-e94b-4806-aece-a4addd66c6d8",
+      "name": "Dedupe Input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SrZizs7ze60LVULy",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/SrZizs7ze60LVULy",
+          "cachedResultName": "[tool] Abel Find Existing ClickUp Task"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        12512,
+        -3104
+      ],
+      "id": "ee526fa4-3ca3-4faa-bf68-a6347ec8211d",
+      "name": "Dedupe Check",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        12736,
+        -3328
+      ],
+      "id": "811684bd-e894-4d01-8f34-9c53629de26e",
+      "name": "Dedupe Join"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cab6a4b4-4e47-431c-a994-62b984852e66",
+              "name": "dedupe",
+              "value": "={{ (Array.isArray($json.results) ? $json.results : []).find(r => r.index === $itemIndex) || { action: 'create', band: 'none' } }}",
+              "type": "object"
+            },
+            {
+              "id": "eb9e0c0f-8279-4977-8386-5c3caed50723",
+              "name": "dedupeIndex",
+              "value": "={{ $itemIndex }}",
+              "type": "number"
+            },
+            {
+              "id": "f79c801e-08d6-4be8-94d5-ef82d19a925e",
+              "name": "dedupeSkipped",
+              "value": "={{ $json.skipped || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "include": "except",
+        "excludeFields": "results,enabled,skipped,mode,searched,pages",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        12960,
+        -3328
+      ],
+      "id": "d647a7e0-e0e9-4879-9c31-65d41998b1b5",
+      "name": "Pick Dedupe"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bc479986-b984-4ae5-a4e0-181a8c40f42c",
+              "leftValue": "={{ !!($json.dedupe && $json.dedupe.action === 'comment' && $json.dedupe.match && $json.dedupe.match.id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        13184,
+        -3328
+      ],
+      "id": "afe53b53-c8e6-4d82-b45e-029edcf66301",
+      "name": "Add As Comment?"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "comment",
+        "commentOn": "task",
+        "id": "={{ $json.dedupe.match.id }}",
+        "commentText": "=Abel: same item came up again, from email - {{ $('Start').item.json.name }}\n{{ $json.task.name }}\n{{ String($json.task.content || '').slice(0, 1500) }}\nhttps://app.clickup.com/t/{{ $('Start').item.json.taskId }}",
+        "additionalFields": {
+          "notifyAll": false
+        }
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        13408,
+        -3104
+      ],
+      "id": "fa0b6d71-dbd3-4121-9b05-3197f46e3fc1",
+      "name": "Comment On Existing",
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "WiEsUqUCPM9Xds21",
+          "name": "ClickUp Alex Oauth"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "990c52bd-da9d-4f6b-b769-5bcccc2d9df4",
+              "name": "id",
+              "value": "={{ $('Add As Comment?').item.json.dedupe.match.id }}",
+              "type": "string"
+            },
+            {
+              "id": "0a8f2880-afd8-42bb-9d5f-e8a09be4e0e4",
+              "name": "url",
+              "value": "={{ $('Add As Comment?').item.json.dedupe.match.url }}",
+              "type": "string"
+            },
+            {
+              "id": "2c6879ea-a22a-4ec4-b3f0-2639bc09faaf",
+              "name": "name",
+              "value": "={{ $('Add As Comment?').item.json.dedupe.match.name }}",
+              "type": "string"
+            },
+            {
+              "id": "c5656c58-c280-4009-b5a0-0f9997c2a114",
+              "name": "dedupeAction",
+              "value": "comment",
+              "type": "string"
+            },
+            {
+              "id": "4a3d8404-44a2-4928-b771-456f7cc9c3b8",
+              "name": "dedupeIndex",
+              "value": "={{ $('Add As Comment?').item.json.dedupeIndex }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        13856,
+        -3200
+      ],
+      "id": "820078e9-690b-4ce8-ad38-a8a12ee53f5f",
+      "name": "Merged Result",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "team": "9011763462",
+        "space": "={{ $('Add As Comment?').item.json.selectedList.spaceId }}",
+        "folderless": "={{ !$('Add As Comment?').item.json.selectedList.folderId }}",
+        "folder": "={{ $('Add As Comment?').item.json.selectedList.folderId }}",
+        "list": "={{ $('Add As Comment?').item.json.selectedList.id }}",
+        "name": "={{ String($('Add As Comment?').item.json.task.name ?? '').trim() }}",
+        "additionalFields": {
+          "assignees": "={{ $('Add As Comment?').item.json.task.assignee_ids }}",
+          "content": "={{ $('Add As Comment?').item.json.task.content }}",
+          "dueDate": "={{ $('Add As Comment?').item.json.task.due_date }}",
+          "markdownContent": true,
+          "priority": "={{ $('Add As Comment?').item.json.task.priority }}",
+          "tags": "={{ $('Add As Comment?').item.json.reallyAssignedToAlex ? ['for reference'] : [] }}",
+          "timeEstimate": "={{ $('Add As Comment?').item.json.task.time_estimate }}"
+        }
+      },
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [
+        13632,
+        -3008
+      ],
+      "id": "a90dcbbc-834f-45ac-9010-d7d62aee2b17",
+      "name": "Create Task (fallback)",
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "WiEsUqUCPM9Xds21",
+          "name": "ClickUp Alex Oauth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "41700bf9-e11c-429b-9e24-daa950a6cd6c",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "113a73b7-37e1-46cb-b90f-1431dceab06d",
+              "name": "url",
+              "value": "={{ $json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "dc8893ff-95e5-4459-9609-76c4c5ccce52",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "7fc549f7-2bed-4cac-8c94-174b49990469",
+              "name": "dedupeAction",
+              "value": "create",
+              "type": "string"
+            },
+            {
+              "id": "a35b582c-4529-448d-a5b2-6e127974edcd",
+              "name": "dedupeIndex",
+              "value": "={{ $('Add As Comment?').item.json.dedupeIndex }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        13856,
+        -3008
+      ],
+      "id": "cca5b15e-a5bd-4c3e-b110-3f95035fcb17",
+      "name": "Fallback Result",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        14080,
+        -3416
+      ],
+      "id": "03fd80e5-e6ea-482c-a3a4-3b98e1006a24",
+      "name": "Rejoin"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map((it, k) => ({ j: it.json, k }));\nrows.sort((a, b) => ((a.j.dedupeIndex ?? a.k) - (b.j.dedupeIndex ?? b.k)) || (a.k - b.k));\nreturn rows.map(r => ({ json: { id: r.j.id, url: r.j.url, name: r.j.name, dedupeAction: r.j.dedupeAction || 'create' } }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        14304,
+        -3400
+      ],
+      "id": "46df7988-18f3-4c90-b2bf-3056e76d1441",
+      "name": "Restore Order",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json || {};\nconst on = String($vars.Abel_Dedupe_Enabled ?? '').toLowerCase() === 'true';\nif (!j.slackChannel) return [];\n// skip works with the dedupe switch OFF; merge/new replies only matter while it is ON\nreturn (j.ignoredReplies || []).filter(r => on || /\\bskip\\b/i.test(r.text)).map(r => ({ json: { channel: j.slackChannel, threadTs: j.threadTs, user: r.user, text: r.text, approversSet: true } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12512,
+        -3396
+      ],
+      "id": "9ae12757-e979-44c6-beeb-9b436d158d43",
+      "name": "Ignored Reply Notes"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postEphemeral",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, user: $json.user, thread_ts: $json.threadTs || undefined, text: 'Only Alex or Kendra can answer merge, new or skip on Abel task cards, so your reply \"' + $json.text + '\" was ignored. Ask one of them to reply.' }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        12736,
+        -3136
+      ],
+      "id": "c56e4286-0ef4-46eb-ada7-3f0da410ddcc",
+      "name": "Ephemeral Note",
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json || {};\nif (!(String($vars.Abel_Dedupe_Enabled ?? '').toLowerCase() === 'true')) return [];\nconst failed = !!j.error || !!j.skipped || Number(j.modelErrors || 0) > 0 || !Array.isArray(j.results);\nif (!failed) return [];\nconst MODE = 'create';\nconst txt = v => (typeof v === 'string' ? v : JSON.stringify(v));\nlet why = j.skipped || (j.error ? txt(j.error.message || j.error) : '');\nlet after = MODE === 'card' ? 'The review card went out without duplicate hints.' : 'Every item was created as a new task.';\nif (!why && Number(j.modelErrors || 0) > 0) { why = j.modelErrors + ' model call(s) failed'; after = 'Those items were created with a possible-duplicate flag.'; }\nif (!why) why = 'the check returned no result';\nreturn [{ json: { text: `:warning: Abel duplicate check failed in ${$workflow.name} (execution ${$execution.id}): ${String(why).replace(/\\s+/g, ' ').slice(0, 200)}. ${after}` } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12736,
+        -2944
+      ],
+      "id": "df605e15-bcc9-415e-93d3-32fd7d5f91d8",
+      "name": "Dedupe Alert Text"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C091K3MRWQ4",
+          "mode": "list",
+          "cachedResultName": "meeting-flups"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        12960,
+        -2944
+      ],
+      "id": "dd5dc5c6-3c99-40ec-812a-65e30ae37630",
+      "name": "Alert Dedupe Failure",
+      "webhookId": "82f80a8e-06e0-4a8a-84d2-306476b35bc3",
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        14304,
+        -3952
+      ],
+      "id": "b00377bb-9e27-4007-8f10-7784601854c7",
+      "name": "Task (pass)",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9344,
+        -3496
+      ],
+      "id": "36b6473a-2777-450b-a982-d6a199da98e2",
+      "name": "Email To-Do (pass)",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const TEAM = (() => {\n  // Slack member id -> name. Defaults: Alex U07ARECGAF8, Kendra U09M2QMJACF. Override with $vars.Abel_Team_Slack_IDs (\"ID:Name,ID:Name\").\n  const t = { U07ARECGAF8: 'Alex Brownstein', U09M2QMJACF: 'Kendra Fidlin' };\n  const raw = String($vars.Abel_Team_Slack_IDs ?? '').trim();\n  if (raw) { for (const k of Object.keys(t)) delete t[k]; for (const p of raw.split(',')) { const [id, ...n] = p.split(':'); if (id && id.trim()) t[id.trim()] = (n.join(':').trim() || id.trim()); } }\n  return t;\n})();\nconst j = JSON.parse(JSON.stringify($input.first().json || {}));\nlet thread = []; try { thread = $('Slack Msgs').first().json.messages || []; } catch (e) {}\nconst isCmd = l => !/^\\s*(>|&gt;)/.test(l) && /^\\s*((merge|new|skip)\\s*#?\\d+\\s*(,|;|and)?\\s*)+$/i.test(l);\nconst rows = {};\nfor (const m of thread) {\n  if (!m.bot_id) continue;\n  for (const blk of m.blocks || []) {\n    if (blk.type !== 'rich_text') continue;\n    for (const sec of blk.elements || []) {\n      const head = (sec.elements || []).find(e => e.type === 'text' && /^\\[\\d+\\]/.test(e.text || ''));\n      if (head) { const mm = head.text.match(/^\\[(\\d+)\\]\\s*(.*)$/s); rows[Number(mm[1])] = mm[2].trim(); }\n    }\n  }\n}\nconst skip = new Set();\nfor (const m of thread) {\n  if (m.bot_id || !TEAM[m.user]) continue;\n  for (const l of String(m.text || '').split(/\\r?\\n/).filter(isCmd)) {\n    const re = /\\bskip\\s*#?(\\d+)\\b/gi; let x; while ((x = re.exec(l)) !== null) skip.add(Number(x[1]));\n  }\n}\nconst norm = s => String(s || '').toLowerCase().replace(/\\s+/g, ' ').trim();\nconst tasks = Array.isArray(j.tasks) ? j.tasks : [];\nconst skipped = [];\nfor (const n of [...skip].sort((p, q) => p - q)) {\n  const title = rows[n];\n  if (!title) { skipped.push({ n, title: '', status: 'no such item on the card' }); continue; }\n  const hit = tasks.filter(t => norm(t.name) === norm(title));\n  skipped.push({ n, title, status: hit.length ? 'skipped' : 'already left out' });\n}\nconst drop = new Set(skipped.filter(s => s.title).map(s => norm(s.title)));\nj.tasks = tasks.filter(t => !drop.has(norm(t.name)));\nj.skipped = skipped;\nreturn [{ json: j }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11616,
+        -3356
+      ],
+      "id": "062f6ce0-5f58-42db-8725-711f23c897a3",
+      "name": "Apply Skips"
     }
   ],
   "connections": {
@@ -1217,7 +1692,7 @@
       "main": [
         [
           {
-            "node": "Task",
+            "node": "Apply Skips",
             "type": "main",
             "index": 0
           }
@@ -1277,7 +1752,7 @@
       "main": [
         [
           {
-            "node": "Merge1",
+            "node": "Task (pass)",
             "type": "main",
             "index": 0
           },
@@ -1462,9 +1937,9 @@
       "main": [
         [
           {
-            "node": "Merge1",
+            "node": "Rejoin",
             "type": "main",
-            "index": 1
+            "index": 0
           }
         ]
       ]
@@ -1484,7 +1959,12 @@
       "main": [
         [
           {
-            "node": "Create Task",
+            "node": "Dedupe Input",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Dedupe Join",
             "type": "main",
             "index": 0
           }
@@ -1582,9 +2062,9 @@
       "main": [
         [
           {
-            "node": "EmailToDoContext",
+            "node": "Email To-Do (pass)",
             "type": "main",
-            "index": 1
+            "index": 0
           }
         ]
       ]
@@ -1615,6 +2095,206 @@
           }
         ]
       ]
+    },
+    "Dedupe Input": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Check",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Ignored Reply Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Check": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Join",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Dedupe Alert Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Join": {
+      "main": [
+        [
+          {
+            "node": "Pick Dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Dedupe": {
+      "main": [
+        [
+          {
+            "node": "Add As Comment?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add As Comment?": {
+      "main": [
+        [
+          {
+            "node": "Comment On Existing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comment On Existing": {
+      "main": [
+        [
+          {
+            "node": "Merged Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Task (fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Task (fallback)": {
+      "main": [
+        [
+          {
+            "node": "Fallback Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merged Result": {
+      "main": [
+        [
+          {
+            "node": "Rejoin",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fallback Result": {
+      "main": [
+        [
+          {
+            "node": "Rejoin",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Restore Order": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Rejoin": {
+      "main": [
+        [
+          {
+            "node": "Restore Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ignored Reply Notes": {
+      "main": [
+        [
+          {
+            "node": "Ephemeral Note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Alert Text": {
+      "main": [
+        [
+          {
+            "node": "Alert Dedupe Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task (pass)": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email To-Do (pass)": {
+      "main": [
+        [
+          {
+            "node": "EmailToDoContext",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Apply Skips": {
+      "main": [
+        [
+          {
+            "node": "Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -1625,7 +2305,7 @@
   },
   "staticData": null,
   "meta": null,
-  "versionId": "b2879a26-3e38-46fb-8982-bf8b79b9b6be",
+  "versionId": "08fb0ac3-a40e-4100-80a6-44c8eeba62b6",
   "activeVersionId": null,
   "triggerCount": 0,
   "tags": [
