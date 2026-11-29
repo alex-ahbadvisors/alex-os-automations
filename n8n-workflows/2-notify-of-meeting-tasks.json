@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-02T20:41:29.681Z",
+  "updatedAt": "2026-11-26T17:55:15.065Z",
   "createdAt": "2025-10-24T15:25:22.886Z",
   "id": "cz9cNXAGAdJqGlS3",
   "name": "[2] Notify of Meeting Tasks",
@@ -16,10 +16,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        5776,
-        180
+        7584,
+        200
       ],
-      "id": "19ef33e8-19cc-47aa-9291-7d2828b83e45",
+      "id": "edf9f4db-9f80-4a6a-abef-4b923478daf3",
       "name": "Tasks Prompt",
       "executeOnce": true,
       "retryOnFail": true,
@@ -42,13 +42,13 @@
           ]
         }
       },
-      "id": "729f4a84-345c-46e1-b156-c22234fd6454",
+      "id": "148998d7-819a-45ae-8734-c7abb9cc6da9",
       "typeVersion": 1.1,
       "name": "Start",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
-        5104,
-        -160
+        7136,
+        -192
       ]
     },
     {
@@ -73,19 +73,18 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        5328,
-        -160
+        7360,
+        -192
       ],
-      "id": "4f77ef46-f20d-47d7-9727-9ab2f503caa6",
+      "id": "6c8ffc99-a682-43c3-85c6-80d888089e10",
       "name": "Meeting Note"
     },
     {
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5",
-          "mode": "list",
-          "cachedResultName": "gpt-5"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
         "options": {
           "reasoningEffort": "medium",
@@ -95,10 +94,10 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        6072,
-        404
+        7880,
+        424
       ],
-      "id": "f597940e-97d0-4c02-a454-44908b4b4a4e",
+      "id": "2b691cd4-6377-4fd2-a808-6f7fb1d6791d",
       "name": "OpenAI Chat Model",
       "credentials": {
         "openAiApi": {
@@ -112,16 +111,16 @@
         "promptType": "define",
         "text": "=<TRANSCRIPT>\n{{ $('Meeting Note').item.json.transcript.base64Decode() }}\n</TRANSCRIPT>",
         "options": {
-          "systemMessage": "={{ $json.markdown_description }}"
+          "systemMessage": "={{ $json.markdown_description }}\n\n## Abel additions (n8n, 2026-11-25)\n\nOwner. Set each task's assignee to exactly one of: Alex Brownstein, Kendra Fidlin, Jay Acosta, AHB-Agents (a Pantheon agent or the client EM does the work), or FYI, no owner (information only; nobody acts). If the owner is someone else or unclear, write the name as heard followed by \" (unmatched)\". Never default an unclear owner to Alex.\n\nPriority and due date. Take both from the source text when someone states them (\"urgent\", \"low priority\", \"by Friday\", \"next week\"). Priority is one of Urgent, High, Normal, Low; use High when nothing is stated. Add due_date as YYYY-MM-DD, resolved against the meeting or email date, or null when no date is stated. Never invent a date."
         }
       },
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        6000,
-        180
+        7808,
+        200
       ],
-      "id": "8db949c8-df91-464b-bfbb-d94292dc8e36",
+      "id": "bf9fce80-425e-4c90-8c06-ada668ec03bb",
       "name": "Task Extractor Agent"
     },
     {
@@ -133,10 +132,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        6352,
-        180
+        8160,
+        200
       ],
-      "id": "d4d40d42-6811-4f4f-b725-83199b8be9dd",
+      "id": "92af6bfd-7b85-4123-bbd0-2e0898f5e0e7",
       "name": "Tasks",
       "alwaysOutputData": true
     },
@@ -294,10 +293,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        6576,
-        -208
+        9728,
+        -212
       ],
-      "id": "66595f86-ecdc-44c9-b094-b6d42ed8099a",
+      "id": "e1bec53f-b793-4ebd-8a79-10c459d096e5",
       "name": "Update Meeting Note with Slack Thread"
     },
     {
@@ -310,7 +309,7 @@
           "cachedResultName": "meeting-flups"
         },
         "messageType": "block",
-        "blocksUi": "={\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":wave: <@U07ARECGAF8>, *if something needs editing, reply in this thread with your feedback.\"\n      }\n    },\n    { \"type\": \"divider\" },\n    {\n      \"type\": \"rich_text\",\n      \"elements\": [\n        {{ \n          $json.tasks.map((task,i) => ({\n            \"type\": \"rich_text_section\",\n            \"elements\": [\n              { \"type\": \"text\", \"text\":  `[${i+1}] ${task.title}`, \"style\": { \"bold\": true } },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Owner: \" },\n              { \"type\": \"text\", \"text\": (task.assignee || \"—\") },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Priority: \" },\n              { \"type\": \"text\", \"text\": (task.priority || \"—\") },\n              ...(task.depends_on ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": \"Depends on: \" },\n                { \"type\": \"text\", \"text\": task.depends_on }\n              ] : []),\n              { \"type\": \"text\", \"text\": \"\\n\\n\" },\n              { \"type\": \"text\", \"text\": (task.description || \"\") },\n              { \"type\": \"text\", \"text\": \"\\n\\n\" }\n            ]\n          }).toJsonString()).join(',') \n        }}\n      ]\n    }\n  ]\n}",
+        "blocksUi": "={\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":wave: <@U07ARECGAF8> <@U09M2QMJACF>, *if something needs editing, reply in this thread with your feedback.* To drop an item, reply `skip N` on its own line.\"\n      }\n    },\n    { \"type\": \"divider\" },\n    {\n      \"type\": \"rich_text\",\n      \"elements\": [\n        {{ \n          $json.tasks.map((task,i) => ({\n            \"type\": \"rich_text_section\",\n            \"elements\": [\n              { \"type\": \"text\", \"text\":  `[${i+1}] ${task.title}`, \"style\": { \"bold\": true } },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Owner: \" },\n              { \"type\": \"text\", \"text\": (task.assignee || \"—\") },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Priority: \" },\n              { \"type\": \"text\", \"text\": (task.priority || \"—\") },\n              ...(task.due_date ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": \"Due: \" },\n                { \"type\": \"text\", \"text\": String(task.due_date) }\n              ] : []),\n              ...(task.possible_match ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": (task.possible_match.band === \"clear\" ? \"↳ Will add as a comment on \" : \"↳ Possible duplicate of \"), \"style\": { \"italic\": true } },\n                { \"type\": \"link\", \"url\": task.possible_match.url, \"text\": task.possible_match.name + (task.possible_match.list ? ` (${task.possible_match.list})` : \"\") },\n                { \"type\": \"text\", \"text\": (task.possible_match.band === \"clear\" ? `. Reply \"new ${i+1}\" to create it instead.` : `. Reply \"merge ${i+1}\" to add it as a comment instead.`), \"style\": { \"italic\": true } }\n              ] : []),\n              ...(task.depends_on ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": \"Depends on: \" },\n                { \"type\": \"text\", \"text\": task.depends_on }\n              ] : []),\n              { \"type\": \"text\", \"text\": \"\\n\\n\" },\n              { \"type\": \"text\", \"text\": (task.description || \"\") },\n              { \"type\": \"text\", \"text\": \"\\n\\n\" }\n            ]\n          }).toJsonString()).join(',') \n        }}\n      ]\n    }\n  ]\n}",
         "text": "=Review tasks for {{ $('Meeting Note').item.json.name }}",
         "otherOptions": {
           "includeLinkToWorkflow": false,
@@ -324,10 +323,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        6800,
-        132
+        9952,
+        200
       ],
-      "id": "e69aff91-b135-40d4-876a-be0a45f976c2",
+      "id": "f1cb8387-4f23-4e89-95a7-9cac63e8bb4f",
       "name": "Review message",
       "webhookId": "82903145-c80e-4173-a754-68a1a0de7b33",
       "credentials": {
@@ -355,10 +354,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5776,
-        -64
+        7872,
+        -96
       ],
-      "id": "6587fca8-2c14-41fd-8ca6-abce68558557",
+      "id": "921a53e9-0bae-4478-a7ad-90ca2f465a39",
       "name": "with Slack Buttons",
       "alwaysOutputData": true
     },
@@ -391,10 +390,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5552,
-        -64
+        7584,
+        -96
       ],
-      "id": "35ecaaea-1ac6-4e5c-a13a-85e7f826ba34",
+      "id": "4896d594-159d-473a-9bc0-e2bba6983251",
       "name": "Prep Buttons"
     },
     {
@@ -420,10 +419,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        5552,
-        -256
+        7584,
+        -288
       ],
-      "id": "d67d7b77-58f7-4f0e-a49b-99dc7775b4bb",
+      "id": "5cbf3d57-370f-4f61-9f97-f1100f2c1856",
       "name": "Available Lists",
       "executeOnce": true,
       "alwaysOutputData": false
@@ -437,11 +436,12 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        6064,
-        -160
+        8160,
+        -212
       ],
-      "id": "5467894d-0d13-45ba-9b37-691a64f49d75",
-      "name": "Merge"
+      "id": "94634bef-f60d-47cf-81be-d1f8b2df3e93",
+      "name": "Merge",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -453,10 +453,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        5552,
-        -448
+        7584,
+        -480
       ],
-      "id": "5256d486-1e66-4069-ba58-eaf7f5bc424d",
+      "id": "b95378f7-55eb-48c8-b40d-3afc54ecf62f",
       "name": "Get a task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -492,10 +492,10 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        5776,
-        -448
+        7872,
+        -480
       ],
-      "id": "9caa4c7f-b221-43be-8324-fd3ca4d3c65e",
+      "id": "e2b5dd6e-8606-4658-989d-466ce06afcb9",
       "name": "Filter"
     },
     {
@@ -511,10 +511,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        6064,
-        -448
+        8160,
+        -480
       ],
-      "id": "f1cb2f3f-bfdd-4c0a-bbdb-76d0fd64fc61",
+      "id": "5ca20f9f-1e01-4637-9bb9-6aa590cefd54",
       "name": "Add transcript url to task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -533,7 +533,7 @@
           "cachedResultName": "meeting-flups"
         },
         "messageType": "block",
-        "blocksUi": "={\"blocks\": [\n      {\n          \"type\": \"section\",\n          \"text\": {\n              \"type\": \"mrkdwn\",\n              \"text\": {{ `Approve tasks for ${$('Meeting Note').item.json.name}`.toJsonString() }}\n          }\n      },\n      {{$json.buttons}},\n      {\n        \"type\": \"section\",\n        \"block_id\": \"assign_meeting_project\",\n        \"text\": {\n          \"type\": \"mrkdwn\",\n          \"text\": \"_Project:_\"\n        },\n        \"accessory\": {{ $json.accessory.toJsonString() }}\n      }\n]}",
+        "blocksUi": "={\"blocks\": [\n      {\n          \"type\": \"section\",\n          \"text\": {\n              \"type\": \"mrkdwn\",\n              \"text\": {{ `Approve tasks for ${$('Meeting Note').item.json.name}`.toJsonString() }}\n          }\n      },\n      {{$json.buttons}},\n      {\n        \"type\": \"section\",\n        \"block_id\": \"abel_task_summary\",\n        \"text\": { \"type\": \"mrkdwn\", \"text\": {{ ((($json.tasks || []).map((t, i) => `[${i+1}] ${t.title} · ${t.priority || 'High'} · due ${t.due_date || 'not stated'}`).join('\\n')) || 'No tasks found.').slice(0, 2900).toJsonString() }} }\n      },\n      {\n        \"type\": \"section\",\n        \"block_id\": \"assign_meeting_project\",\n        \"text\": {\n          \"type\": \"mrkdwn\",\n          \"text\": \"_Project:_\"\n        },\n        \"accessory\": {{ $json.accessory.toJsonString() }}\n      }\n]}",
         "text": "=New meeting notes for {{ $('Meeting Note').item.json.name }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
@@ -542,10 +542,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        6352,
-        -160
+        9504,
+        -164
       ],
-      "id": "ec80d26f-f5ec-49a4-88cb-7f6dcbc9023a",
+      "id": "4682e1a6-a0d6-492f-9631-b6e556c390f5",
       "name": "Send a message",
       "webhookId": "82903145-c80e-4173-a754-68a1a0de7b33",
       "alwaysOutputData": true,
@@ -563,10 +563,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5776,
-        -256
+        7872,
+        -288
       ],
-      "id": "304c8ae4-b901-4170-93f0-f7b85ac0627a",
+      "id": "5a41f9fc-2380-4cb2-a82b-bbe8b72d732b",
       "name": "List Accessory",
       "alwaysOutputData": true
     },
@@ -581,11 +581,145 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        6576,
-        132
+        9728,
+        200
       ],
-      "id": "f754e4f2-a6b5-47f9-9e04-5b4bfd324316",
+      "id": "324df14e-9618-46e1-b131-35ef5fbc8912",
       "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst t = $input.first().json;\nreturn [{ json: { mode: 'card', items: (t.tasks || []).map((x, i) => ({ index: i, title: x.title || '', description: x.description || '', assignee: x.assignee || '' })) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8384,
+        392
+      ],
+      "id": "453d6b88-4a28-41e0-81d6-28286e5d16bd",
+      "name": "Dedupe Card Input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SrZizs7ze60LVULy",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/SrZizs7ze60LVULy",
+          "cachedResultName": "[tool] Abel Find Existing ClickUp Task"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        8608,
+        392
+      ],
+      "id": "1af22bde-4548-4c16-8133-b58e47828c0f",
+      "name": "Dedupe Card Check",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        8832,
+        200
+      ],
+      "id": "c45e8e29-cd51-4822-b885-ea1da32e4f5b",
+      "name": "Dedupe Card Join"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json;\nconst res = Array.isArray(j.results) ? j.results : [];\nconst tasks = (j.tasks || []).map((t, i) => {\n  const r = res.find(x => x.index === i);\n  return (r && r.match && r.action !== 'create') ? { ...t, possible_match: { id: r.match.id, name: r.match.name, url: r.match.url, list: r.match.list || '', band: r.band } } : t;\n});\nconst out = { ...j, tasks };\ndelete out.results; delete out.enabled; delete out.skipped; delete out.mode; delete out.searched; delete out.pages;\nreturn [{ json: out }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9056,
+        200
+      ],
+      "id": "d00f3949-2b02-4af0-abe0-0347a590b77f",
+      "name": "Annotate Tasks",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json || {};\nif (!(String($vars.Abel_Dedupe_Enabled ?? '').toLowerCase() === 'true')) return [];\nconst failed = !!j.error || !!j.skipped || Number(j.modelErrors || 0) > 0 || !Array.isArray(j.results);\nif (!failed) return [];\nconst MODE = 'card';\nconst txt = v => (typeof v === 'string' ? v : JSON.stringify(v));\nlet why = j.skipped || (j.error ? txt(j.error.message || j.error) : '');\nlet after = MODE === 'card' ? 'The review card went out without duplicate hints.' : 'Every item was created as a new task.';\nif (!why && Number(j.modelErrors || 0) > 0) { why = j.modelErrors + ' model call(s) failed'; after = 'Those items were created with a possible-duplicate flag.'; }\nif (!why) why = 'the check returned no result';\nreturn [{ json: { text: `:warning: Abel duplicate check failed in ${$workflow.name} (execution ${$execution.id}): ${String(why).replace(/\\s+/g, ' ').slice(0, 200)}. ${after}` } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8832,
+        392
+      ],
+      "id": "d01aa1a2-067a-4361-a054-8b147e5b743a",
+      "name": "Dedupe Alert Text"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C091K3MRWQ4",
+          "mode": "list",
+          "cachedResultName": "meeting-flups"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        9056,
+        392
+      ],
+      "id": "4e23a251-6836-46b8-8294-44a8c0c148e0",
+      "name": "Alert Dedupe Failure",
+      "webhookId": "2d53d1e3-4ba6-4471-b923-592c5d163753",
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        9280,
+        -164
+      ],
+      "id": "2257f646-5cab-4c77-944f-11a6475f733a",
+      "name": "Picker Join",
+      "alwaysOutputData": true
     }
   ],
   "connections": {
@@ -663,9 +797,14 @@
       "main": [
         [
           {
-            "node": "Merge1",
+            "node": "Dedupe Card Input",
             "type": "main",
-            "index": 1
+            "index": 0
+          },
+          {
+            "node": "Dedupe Card Join",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -707,7 +846,7 @@
       "main": [
         [
           {
-            "node": "Send a message",
+            "node": "Picker Join",
             "type": "main",
             "index": 0
           }
@@ -773,6 +912,82 @@
           }
         ]
       ]
+    },
+    "Dedupe Card Input": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Card Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Card Check": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Card Join",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Dedupe Alert Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Card Join": {
+      "main": [
+        [
+          {
+            "node": "Annotate Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Annotate Tasks": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Picker Join",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Dedupe Alert Text": {
+      "main": [
+        [
+          {
+            "node": "Alert Dedupe Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Picker Join": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -782,7 +997,7 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "f1a73727-2c6e-473b-bfcf-ecc30a8fc816",
+  "versionId": "fb4168fd-2ada-4def-a3ba-21c803a3184b",
   "activeVersionId": null,
   "triggerCount": 0,
   "tags": [
