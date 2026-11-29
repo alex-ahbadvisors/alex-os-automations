@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-12T00:35:25.052Z",
+  "updatedAt": "2026-11-26T18:10:59.332Z",
   "createdAt": "2025-10-24T15:26:09.968Z",
   "id": "b0qRdZcWL16KpRkW",
   "name": "[5] Draft Follow Up Email",
@@ -16,10 +16,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        15936,
-        480
+        24864,
+        3840
       ],
-      "id": "b9373e38-81a3-4691-bae2-dedd9ce02575",
+      "id": "410fb3d3-cd56-4f50-a335-a91c2b786896",
       "name": "Follow Up Email SOP",
       "executeOnce": true,
       "retryOnFail": true,
@@ -35,27 +35,25 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5.1",
-          "mode": "list",
-          "cachedResultName": "gpt-5.1"
+          "value": "={{ $vars.Model_Draft }}",
+          "mode": "id"
         },
         "options": {
-          "reasoningEffort": "medium",
-          "timeout": 120000
+          "maxTokensToSample": 4096
         }
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
       "position": [
-        19888,
-        720
+        28816,
+        4080
       ],
-      "id": "370b389d-6e01-43ca-a52a-4e62e0c08a2c",
-      "name": "OpenAI Chat Model3",
+      "id": "332d031a-a8b5-4716-87a0-21ff9a663e39",
+      "name": "Claude Draft Model",
       "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
+        "anthropicApi": {
+          "id": "PdQDpy0E1BohbFDv",
+          "name": "Anthropic account"
         }
       }
     },
@@ -77,13 +75,13 @@
           ]
         }
       },
-      "id": "406b6c3a-e99d-4aea-924b-aee3e35b2a58",
+      "id": "7829e82a-dc13-494b-8d7b-d13cc0b7f84e",
       "typeVersion": 1.1,
       "name": "Start",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
-        14144,
-        208
+        23072,
+        3568
       ]
     },
     {
@@ -95,10 +93,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        15488,
-        208
+        24416,
+        3568
       ],
-      "id": "26eed35c-41c1-481f-a502-a76ec404328b",
+      "id": "5192e7d6-b447-4ec3-aab5-bd68bcaae722",
       "name": "Get a task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -117,10 +115,10 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        18976,
-        496
+        27904,
+        3856
       ],
-      "id": "4fc206d0-7560-4e15-bdb4-47f6e0c407c8",
+      "id": "75fdc82c-b54a-4ed6-a66b-6eeae55f8a78",
       "name": "Split Out Linked Tasks"
     },
     {
@@ -133,10 +131,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        19200,
-        496
+        28128,
+        3856
       ],
-      "id": "ee5ba4fc-c629-41bb-880b-74fa851607bb",
+      "id": "70e4cd14-00ab-4e0e-98ca-578f3b7213a1",
       "name": "Get Linked Task",
       "retryOnFail": true,
       "maxTries": 2,
@@ -151,9 +149,8 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5.1",
-          "mode": "list",
-          "cachedResultName": "gpt-5.1"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
         "options": {
           "reasoningEffort": "low",
@@ -163,10 +160,10 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        16176,
-        704
+        25104,
+        4064
       ],
-      "id": "d7d89f50-35d7-4115-81f8-3f9e8d4c46ce",
+      "id": "7e0412f1-5813-430d-baf1-c307867c1fc1",
       "name": "OpenAI Chat Model",
       "credentials": {
         "openAiApi": {
@@ -187,10 +184,10 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        16160,
-        480
+        25088,
+        3840
       ],
-      "id": "23c4e665-08a9-488c-b297-8d7e0bfb0f24",
+      "id": "38d24f57-afbb-4bad-b816-28c73ec3069c",
       "name": "Decider"
     },
     {
@@ -203,10 +200,10 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        19424,
-        496
+        28352,
+        3856
       ],
-      "id": "2f7b5456-8bdb-4f79-a97d-ca6780646146",
+      "id": "032d785c-ffe9-4386-9221-b94ddb838366",
       "name": "Linked Tasks"
     },
     {
@@ -217,10 +214,10 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        16304,
-        704
+        25232,
+        4064
       ],
-      "id": "2df9e37f-e32e-4757-9eeb-de6889178a13",
+      "id": "039ab58d-46c1-421a-b2f9-2951506dc976",
       "name": "Structured Output Parser"
     },
     {
@@ -235,10 +232,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        22368,
-        304
+        31296,
+        3664
       ],
-      "id": "b012061b-c8ba-4347-9989-1c60511bd115",
+      "id": "31becc6a-fbc4-49d0-9b5b-c571606a8dae",
       "name": "Create a comment",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -276,10 +273,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        16960,
-        480
+        25888,
+        3840
       ],
-      "id": "3b6896bb-9efd-4e0e-9388-bbf5e644b4f9",
+      "id": "594e1224-21bd-415b-b2fe-67039c62613c",
       "name": "If HITL?"
     },
     {
@@ -307,10 +304,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        17184,
-        336
+        26112,
+        3696
       ],
-      "id": "51c502f1-b43b-4807-a22c-73b9caabc748",
+      "id": "b268bac2-35f0-4d84-86de-467c1ec6ac08",
       "name": "Send a message",
       "webhookId": "fc55568e-4ab6-45d2-a42c-9701e64aa104",
       "credentials": {
@@ -325,10 +322,10 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        18304,
-        496
+        27232,
+        3856
       ],
-      "id": "3cdf16a1-a1cb-462f-9318-802be4540b72",
+      "id": "3bffcd8d-dbce-4346-aac5-b5f94931c1f4",
       "name": "Draft Context"
     },
     {
@@ -343,10 +340,10 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        19872,
-        496
+        28800,
+        3856
       ],
-      "id": "f7658dcc-7b83-475c-a6be-61a024491505",
+      "id": "5ffe7009-a7c1-446a-b7a9-9d3b324ba3d5",
       "name": "Follow Email Draft Agent"
     },
     {
@@ -359,10 +356,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        19648,
-        496
+        28576,
+        3856
       ],
-      "id": "3510b2ba-5051-452e-a2ea-1eb3dcb4a2ee",
+      "id": "5ba97ce3-5d43-4613-b0a3-9f6ad70c4238",
       "name": "Get Template",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -388,10 +385,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        18752,
-        496
+        27680,
+        3856
       ],
-      "id": "132d4487-51b1-44ad-b82e-19a46412f959",
+      "id": "1812b273-243e-446a-a123-c40e1e4f4080",
       "name": "Linked Task Ids"
     },
     {
@@ -402,10 +399,10 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        20016,
-        720
+        28944,
+        4080
       ],
-      "id": "e66074eb-ed5a-46da-a1a4-4e041cc1b5be",
+      "id": "7d4f05b8-8807-4b96-843b-9788dd870ffa",
       "name": "Email Draft Structure"
     },
     {
@@ -424,10 +421,10 @@
       "type": "n8n-nodes-base.markdown",
       "typeVersion": 1,
       "position": [
-        21696,
-        496
+        30624,
+        3856
       ],
-      "id": "98f16c7b-619b-4f62-838f-d5f2b8f56781",
+      "id": "b05ef655-cc8f-48c4-9088-e6a55e7edebf",
       "name": "Markdown"
     },
     {
@@ -444,10 +441,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        17632,
-        240
+        26560,
+        3600
       ],
-      "id": "eaa5c8cf-213b-49a9-8f1b-c8a6f4eac6f6",
+      "id": "92266378-69f5-4d97-a670-e9cfb6b54aef",
       "name": "Remove form",
       "webhookId": "fc55568e-4ab6-45d2-a42c-9701e64aa104",
       "alwaysOutputData": true,
@@ -474,10 +471,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        22368,
-        880
+        31296,
+        4240
       ],
-      "id": "fd6b32a9-40be-4967-8877-166ced0e9a48",
+      "id": "581b62ac-5cbb-4d3d-a7be-29f40174ea3e",
       "name": "Add Inbox Icon",
       "webhookId": "fc55568e-4ab6-45d2-a42c-9701e64aa104",
       "credentials": {
@@ -496,10 +493,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        17856,
-        336
+        26784,
+        3696
       ],
-      "id": "de54cc91-86bf-4b3e-b151-64ae26fc9f92",
+      "id": "05d2673f-689c-41ca-a716-47fb59cf9c7d",
       "name": "Merge1",
       "alwaysOutputData": true
     },
@@ -517,10 +514,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        21920,
-        496
+        30848,
+        3856
       ],
-      "id": "8ea7e60f-19ac-4b50-9b2d-8e9b4652a1e7",
+      "id": "3dddb6ae-65a5-4f2c-bd6f-5f25275d9d59",
       "name": "Draft in Missive",
       "credentials": {
         "httpBearerAuth": {
@@ -559,10 +556,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        21248,
-        496
+        30176,
+        3856
       ],
-      "id": "b9035759-e06b-4d38-842c-6ec783564dbd",
+      "id": "d4b54426-0071-4e38-b9fb-da14647dde5d",
       "name": "Split Internal & External Recipients"
     },
     {
@@ -595,10 +592,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        21472,
-        496
+        30400,
+        3856
       ],
-      "id": "a3f951fd-2063-42c2-a21c-1f1d4436233a",
+      "id": "e50f90ba-16db-4cb2-9738-db419334d602",
       "name": "Set Missive Recipients"
     },
     {
@@ -618,10 +615,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        22144,
-        592
+        31072,
+        3952
       ],
-      "id": "b158a026-5bc7-4875-854a-87d5be17a605",
+      "id": "44a5d17f-1e3c-4b98-960f-82750b40b74b",
       "name": "Missive Confirmation"
     },
     {
@@ -838,10 +835,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        22144,
-        112
+        31072,
+        3472
       ],
-      "id": "09a33832-7a87-4c23-afda-634de4f10dfb",
+      "id": "f30130a3-b79f-4f32-9b8b-116c5e7d2b68",
       "name": "Save Followup Draft Id"
     },
     {
@@ -862,10 +859,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        18080,
-        720
+        27008,
+        4080
       ],
-      "id": "683523bb-d974-4d94-89f9-f4228bdcdeef",
+      "id": "2a413414-b5cb-401c-8942-854643b0dcc3",
       "name": "Edit Fields1"
     },
     {
@@ -905,10 +902,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        15712,
-        144
+        24640,
+        3504
       ],
-      "id": "ca522dc7-c0ee-4bbe-afe2-c2b089c3ebc6",
+      "id": "966ea455-88c7-411b-a1dc-08efe2a41fb8",
       "name": "If"
     },
     {
@@ -918,10 +915,10 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        15936,
-        208
+        24864,
+        3568
       ],
-      "id": "693dcbd7-18e1-4a13-a01a-fc1d3225502d",
+      "id": "1493d5b8-4153-41b7-8ca9-379547eb2173",
       "name": "Wait1",
       "webhookId": "83ae7805-751b-48d7-bae3-60e8ca65800d"
     },
@@ -953,10 +950,10 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        16736,
-        480
+        25664,
+        3840
       ],
-      "id": "64a4ef59-168d-455e-a9c1-e14c367d8683",
+      "id": "b569afa2-f7db-4a52-86f7-bb8560bf5bda",
       "name": "Is Follow Up Needed?"
     },
     {
@@ -996,10 +993,10 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        14816,
-        64
+        23744,
+        3424
       ],
-      "id": "4bc53fc6-a602-4c5f-bb1c-adb0c35da933",
+      "id": "108b5e59-c530-4089-b460-c9383fd81b1a",
       "name": "Find Calendar Events Across Calendars",
       "alwaysOutputData": true
     },
@@ -1020,10 +1017,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        15040,
-        144
+        23968,
+        3504
       ],
-      "id": "d99f5cbb-6d39-4cd5-b20e-27262948608e",
+      "id": "f0d9513a-e7db-429a-aed9-d1980d022426",
       "name": "Set Organized By Alex",
       "alwaysOutputData": true
     },
@@ -1055,10 +1052,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        14592,
-        144
+        23520,
+        3504
       ],
-      "id": "99e412e1-7eee-4902-8e59-9bd5e56c61fe",
+      "id": "c112f06d-925c-4c2f-91bc-93a971821307",
       "name": "HasCalendarEventUid"
     },
     {
@@ -1070,10 +1067,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        15264,
-        208
+        24192,
+        3568
       ],
-      "id": "6061198f-842c-44f5-87bf-ee363669e8d5",
+      "id": "eb7f2a6f-6f80-45b5-a96f-7b93623896be",
       "name": "Meeting Note"
     },
     {
@@ -1099,10 +1096,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        14368,
-        208
+        23296,
+        3568
       ],
-      "id": "685d4637-6662-48a7-9330-24825ba3e102",
+      "id": "bf2c0857-93fe-47a1-a1e9-8f377b1134ec",
       "name": "Find Meeting Note"
     },
     {
@@ -1117,10 +1114,10 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        17408,
-        336
+        26336,
+        3696
       ],
-      "id": "e32269f8-4421-417e-bb9f-a65d04817538",
+      "id": "01051cd0-6541-425e-b83f-db75724ddeef",
       "name": "Wait For Response",
       "webhookId": "b7c37f30-3015-4c64-88b8-217c24485b9c",
       "credentials": {
@@ -1157,10 +1154,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        18528,
-        496
+        27456,
+        3856
       ],
-      "id": "7fe88f13-05ff-46f4-a40d-029ae55dca90",
+      "id": "7cea14d9-1c27-4bac-b8e0-597a4262db8d",
       "name": "Should Create Draft"
     },
     {
@@ -1172,10 +1169,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        18080,
-        400
+        27008,
+        3760
       ],
-      "id": "828e9c55-d745-4545-9fe0-81bed38eb020",
+      "id": "abdd978a-b920-4070-bb4d-74daee36ee87",
       "name": "Merge"
     },
     {
@@ -1213,10 +1210,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        17632,
-        432
+        26560,
+        3792
       ],
-      "id": "0ad694a5-bc5c-4e94-985f-3b882fabe3ab",
+      "id": "d15d8962-fa79-454b-9087-77c78ff3966b",
       "name": "Capture HITL Response",
       "alwaysOutputData": true
     },
@@ -1247,10 +1244,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        22368,
-        112
+        31296,
+        3472
       ],
-      "id": "c5fed834-fd00-4bbf-9b23-7cd131cb64f9",
+      "id": "946969fe-5db2-40a7-a133-0d9e0ab00114",
       "name": "Slack Msgs",
       "credentials": {
         "slackApi": {
@@ -1267,10 +1264,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        22592,
-        112
+        31520,
+        3472
       ],
-      "id": "65f6548f-bf3a-4caa-a695-8f6178d8b833",
+      "id": "45084276-6dc7-4bfb-ac52-ae71b179dfdf",
       "name": "Add Missive Button"
     },
     {
@@ -1293,10 +1290,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        22816,
-        112
+        31744,
+        3472
       ],
-      "id": "dfdebeff-e441-4d82-9d8a-f8cd36d27369",
+      "id": "e02db9f5-08eb-4fd0-9d8e-167827c66572",
       "name": "Update a message",
       "webhookId": "c36706a4-a105-489a-bd52-b5c2c34fe6a9",
       "credentials": {
@@ -1320,10 +1317,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        22368,
-        688
+        31296,
+        4048
       ],
-      "id": "6a493637-5edb-41d5-b493-5f48cceef6ba",
+      "id": "fcd53596-4768-414a-9654-d89d113ed8e4",
       "name": "Missive Notification",
       "credentials": {
         "httpBearerAuth": {
@@ -1342,10 +1339,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        14144,
-        1104
+        23072,
+        4464
       ],
-      "id": "f6f58cb5-58e7-4f2c-bb29-b9a6802c7f7e",
+      "id": "e560a141-43e8-45e7-b2ee-c5ceafdb5907",
       "name": "Missive Labels",
       "credentials": {
         "httpBearerAuth": {
@@ -1371,10 +1368,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        22368,
-        496
+        31296,
+        3856
       ],
-      "id": "7e3b116f-8aac-4b5c-b470-47345fc3e844",
+      "id": "51c5f4ca-be8d-4094-b6c9-732347f09e9d",
       "name": "Create a reminder task",
       "credentials": {
         "clickUpOAuth2Api": {
@@ -1388,13 +1385,13 @@
         "mode": "runOnceForEachItem",
         "jsCode": "// Draft Check: applies the email template's HARD RULES and Alex's scrub list to\n// the drafted email. Violations send the draft back for one redraft; anything\n// still failing, or needing Alex's input, is flagged in Abel's Missive note.\nconst ATTEMPT = 1;\nconst NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };\n\n// Alex's scrub list (skills/alex-profile/references/ai-scrubbing.md in alex-os).\nconst BANNED = [\n  'really', 'just', 'very', 'actually', 'basically', 'literally', 'thing', 'things',\n  \"i'd argue\", 'sort of', 'kind of', 'amazing', 'huge', 'excited to', 'thrilled',\n  'i hope this finds you', 'hope you are well', 'wanted to reach out', 'just following up',\n  'circle back', 'touch base', 'great connecting', 'it was great', 'looking forward to hearing',\n  'feels like', 'i really like', 'delighted', 'synergy', 'leverage', 'sounding board',\n];\n\nfunction body(content) {\n  const lines = String(content || '').trim().split(/\\r?\\n/);\n  // Drop the greeting (\"Brian,\") and the sign-off (\"Alex\", \"Best,\").\n  while (lines.length && /^\\s*$/.test(lines[0])) lines.shift();\n  if (lines.length && /^[^.!?]{1,40},\\s*$/.test(lines[0])) lines.shift();\n  while (lines.length && (/^\\s*$/.test(lines[lines.length - 1]) || /^\\s*(alex|best,?|thanks,?|alex brownstein)\\s*$/i.test(lines[lines.length - 1]))) lines.pop();\n  return lines.join('\\n');\n}\n\nfunction sentenceLimit(template) {\n  const m = String(template || '').match(/\\b(\\w+)\\s+to\\s+(\\w+)\\s+sentences\\b/i);\n  if (!m) return null;\n  const max = NUMBERS[m[2].toLowerCase()] || Number(m[2]);\n  return Number.isFinite(max) ? max : null;\n}\n\nfunction templateBanned(template) {\n  const line = String(template || '').split(/\\r?\\n/).find(l => /banned:/i.test(l)) || '';\n  return [...line.matchAll(/[\"“]([^\"”]+)[\"”]/g)].map(m => m[1].replace(/[.,]$/, '').toLowerCase());\n}\n\nconst template = $('Get Template').item.json.markdown_description || '';\nconst content = String($json.output?.content || '');\nconst text = body(content);\nconst lower = text.toLowerCase();\nconst violations = [];\nconst needs_input = [];\n\nconst max = sentenceLimit(template);\nconst sentences = text.split(/(?<=[.!?])\\s+/).map(s => s.trim()).filter(s => /[a-z]/i.test(s));\nconst words = text.split(/\\s+/).filter(Boolean).length;\n// Short closers (\"No ask here.\", \"Glad we connected.\") don't count toward the limit.\nconst counted = sentences.filter(s => s.split(/\\s+/).length > 4).length;\nif (max && counted > max) violations.push(`${counted} sentences; the template allows ${max}`);\nif (max && words > max * 18) violations.push(`${words} words; keep it under ${max * 18}`);\nconst long = sentences.filter(s => s.split(/\\s+/).length > 30).length;\nif (long) violations.push(`${long} sentence(s) over 30 words`);\nif (/[—–]/.test(text)) violations.push('uses a dash (— or –)');\nif (/;/.test(text)) violations.push('uses a semicolon');\nfor (const phrase of [...new Set([...BANNED, ...templateBanned(template)])]) {\n  const re = new RegExp(`(^|[^a-z'])${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}([^a-z]|$)`, 'i');\n  if (re.test(lower)) violations.push(`banned phrase \"${phrase}\"`);\n}\n// Word ceiling from router SOP 868fkyv39 §B, keyed on the template Get Template fetched.\nconst CEILINGS = {\n  '868fkypqb': { name: 'Client Email Template', ceiling: 200 },\n  '868kwthkm': { name: 'Prospect Discovery Recap Email Template', ceiling: 200 },\n  '868kwth55': { name: 'Networking Thank You', ceiling: 100 },\n  '868kwthvd': { name: 'Intro & Referral Email Template', ceiling: 100 },\n  '868fkyrja': { name: 'Vendor / Partner Email Template', ceiling: 150 },\n  '868fkyjfj': { name: 'Internal Email Template', ceiling: null },\n};\nconst ceilingRow = CEILINGS[String($('Get Template').item.json.id || '')];\nconst ceiling = ceilingRow ? ceilingRow.ceiling : null;\nif (ceiling && words > ceiling) violations.push(`${words} words; the route's ceiling is ${ceiling}`);\nif (/\\[[^\\]]+\\]/.test(text)) needs_input.push('has a [placeholder] for Alex to fill');\nif (!text.trim()) needs_input.push('no draft body');\n\nreturn { json: { ...$json, check: { attempt: ATTEMPT, sentences: sentences.length, words, violations, needs_input } } };\n"
       },
-      "id": "7a2dc8a1-ba90-41fa-b8dc-042c1fa56519",
+      "id": "f0e5a4b8-7a84-42c7-9578-bcd10e3acc32",
       "name": "Draft Check",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        20224,
-        496
+        29152,
+        3856
       ]
     },
     {
@@ -1422,13 +1419,13 @@
         },
         "options": {}
       },
-      "id": "35256cf4-fdaf-43f1-ac22-6c57891883c8",
+      "id": "063f66cc-4f81-4349-bc66-67a723d05a0b",
       "name": "Redraft?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        20448,
-        496
+        29376,
+        3856
       ]
     },
     {
@@ -1443,37 +1440,35 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        20672,
-        384
+        29600,
+        3744
       ],
-      "id": "dd3df860-0542-4e70-928d-63bed53ef9fd",
+      "id": "a7433067-f64c-4b3e-901e-c70cfe9fe07f",
       "name": "Redraft Agent"
     },
     {
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5.1",
-          "mode": "list",
-          "cachedResultName": "gpt-5.1"
+          "value": "={{ $vars.Model_Draft }}",
+          "mode": "id"
         },
         "options": {
-          "reasoningEffort": "medium",
-          "timeout": 120000
+          "maxTokensToSample": 4096
         }
       },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
       "position": [
-        20688,
-        608
+        29616,
+        3968
       ],
-      "id": "e0872b6a-5ef6-4aeb-b213-99da8eca0c11",
-      "name": "OpenAI Chat Model Redraft",
+      "id": "72bc276a-bda5-4a51-a80a-771c28b1b8da",
+      "name": "Claude Redraft Model",
       "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
+        "anthropicApi": {
+          "id": "PdQDpy0E1BohbFDv",
+          "name": "Anthropic account"
         }
       }
     },
@@ -1485,10 +1480,10 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        20816,
-        608
+        29744,
+        3968
       ],
-      "id": "a33a21ea-7d58-44db-a4ad-082a4efca00c",
+      "id": "4fa65381-32e4-410f-aea3-7510183e8eb7",
       "name": "Email Draft Structure Redraft"
     },
     {
@@ -1496,13 +1491,13 @@
         "mode": "runOnceForEachItem",
         "jsCode": "// Draft Check: applies the email template's HARD RULES and Alex's scrub list to\n// the drafted email. Violations send the draft back for one redraft; anything\n// still failing, or needing Alex's input, is flagged in Abel's Missive note.\nconst ATTEMPT = 2;\nconst NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };\n\n// Alex's scrub list (skills/alex-profile/references/ai-scrubbing.md in alex-os).\nconst BANNED = [\n  'really', 'just', 'very', 'actually', 'basically', 'literally', 'thing', 'things',\n  \"i'd argue\", 'sort of', 'kind of', 'amazing', 'huge', 'excited to', 'thrilled',\n  'i hope this finds you', 'hope you are well', 'wanted to reach out', 'just following up',\n  'circle back', 'touch base', 'great connecting', 'it was great', 'looking forward to hearing',\n  'feels like', 'i really like', 'delighted', 'synergy', 'leverage', 'sounding board',\n];\n\nfunction body(content) {\n  const lines = String(content || '').trim().split(/\\r?\\n/);\n  // Drop the greeting (\"Brian,\") and the sign-off (\"Alex\", \"Best,\").\n  while (lines.length && /^\\s*$/.test(lines[0])) lines.shift();\n  if (lines.length && /^[^.!?]{1,40},\\s*$/.test(lines[0])) lines.shift();\n  while (lines.length && (/^\\s*$/.test(lines[lines.length - 1]) || /^\\s*(alex|best,?|thanks,?|alex brownstein)\\s*$/i.test(lines[lines.length - 1]))) lines.pop();\n  return lines.join('\\n');\n}\n\nfunction sentenceLimit(template) {\n  const m = String(template || '').match(/\\b(\\w+)\\s+to\\s+(\\w+)\\s+sentences\\b/i);\n  if (!m) return null;\n  const max = NUMBERS[m[2].toLowerCase()] || Number(m[2]);\n  return Number.isFinite(max) ? max : null;\n}\n\nfunction templateBanned(template) {\n  const line = String(template || '').split(/\\r?\\n/).find(l => /banned:/i.test(l)) || '';\n  return [...line.matchAll(/[\"“]([^\"”]+)[\"”]/g)].map(m => m[1].replace(/[.,]$/, '').toLowerCase());\n}\n\nconst template = $('Get Template').item.json.markdown_description || '';\nconst content = String($json.output?.content || '');\nconst text = body(content);\nconst lower = text.toLowerCase();\nconst violations = [];\nconst needs_input = [];\n\nconst max = sentenceLimit(template);\nconst sentences = text.split(/(?<=[.!?])\\s+/).map(s => s.trim()).filter(s => /[a-z]/i.test(s));\nconst words = text.split(/\\s+/).filter(Boolean).length;\n// Short closers (\"No ask here.\", \"Glad we connected.\") don't count toward the limit.\nconst counted = sentences.filter(s => s.split(/\\s+/).length > 4).length;\nif (max && counted > max) violations.push(`${counted} sentences; the template allows ${max}`);\nif (max && words > max * 18) violations.push(`${words} words; keep it under ${max * 18}`);\nconst long = sentences.filter(s => s.split(/\\s+/).length > 30).length;\nif (long) violations.push(`${long} sentence(s) over 30 words`);\nif (/[—–]/.test(text)) violations.push('uses a dash (— or –)');\nif (/;/.test(text)) violations.push('uses a semicolon');\nfor (const phrase of [...new Set([...BANNED, ...templateBanned(template)])]) {\n  const re = new RegExp(`(^|[^a-z'])${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}([^a-z]|$)`, 'i');\n  if (re.test(lower)) violations.push(`banned phrase \"${phrase}\"`);\n}\n// Word ceiling from router SOP 868fkyv39 §B, keyed on the template Get Template fetched.\nconst CEILINGS = {\n  '868fkypqb': { name: 'Client Email Template', ceiling: 200 },\n  '868kwthkm': { name: 'Prospect Discovery Recap Email Template', ceiling: 200 },\n  '868kwth55': { name: 'Networking Thank You', ceiling: 100 },\n  '868kwthvd': { name: 'Intro & Referral Email Template', ceiling: 100 },\n  '868fkyrja': { name: 'Vendor / Partner Email Template', ceiling: 150 },\n  '868fkyjfj': { name: 'Internal Email Template', ceiling: null },\n};\nconst ceilingRow = CEILINGS[String($('Get Template').item.json.id || '')];\nconst ceiling = ceilingRow ? ceilingRow.ceiling : null;\nif (ceiling && words > ceiling) violations.push(`${words} words; the route's ceiling is ${ceiling}`);\nif (/\\[[^\\]]+\\]/.test(text)) needs_input.push('has a [placeholder] for Alex to fill');\nif (!text.trim()) needs_input.push('no draft body');\n\nreturn { json: { ...$json, check: { attempt: ATTEMPT, sentences: sentences.length, words, violations, needs_input } } };\n"
       },
-      "id": "faf09a81-4cb5-4bbc-b4c8-fc6d6625042a",
+      "id": "09b1d204-3429-46fb-a6b1-08af55272f40",
       "name": "Draft Check 2",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        21024,
-        384
+        29952,
+        3744
       ]
     },
     {
@@ -1510,14 +1505,145 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const TEMPLATES = {\n  '868fkypqb': { name: 'Client Email Template', ceiling: 200 },\n  '868kwthkm': { name: 'Prospect Discovery Recap Email Template', ceiling: 200 },\n  '868kwth55': { name: 'Networking Thank You', ceiling: 100 },\n  '868kwthvd': { name: 'Intro & Referral Email Template', ceiling: 100 },\n  '868fkyrja': { name: 'Vendor / Partner Email Template', ceiling: 150 },\n  '868fkyjfj': { name: 'Internal Email Template', ceiling: null },\n};\n// Route Guard: the Decider (LLM) picks the route; this node makes the template\n// deterministic. The template id is looked up in a fixed table, so a name or link\n// that is not one of the six live templates can never reach Get Template.\n// Source: router SOP 868fkyv39 §B. Change this table when the route table changes.\nconst out = { ...($json.output || {}) };\nconst bucket = String($('Meeting Note').item.json.bucket || '').trim().toLowerCase();\n\nif (bucket === 'personal') {\n  out.needs_follow_up = false;\n  out.reason_for_follow_up = null;\n  out.route_guard = 'personal bucket: never a follow-up';\n  return { json: { ...$json, output: out } };\n}\n\nif (out.needs_follow_up) {\n  const raw = String(out.email_template_clickup_link || '') + ' ' + String(out.email_template_name || '');\n  const m = raw.match(/(?<![a-z0-9])868[a-z0-9]{6}(?![a-z0-9])/);\n  let id = m && TEMPLATES[m[0]] ? m[0] : null;\n  if (!id) {\n    // No valid id: accept an exact template name, nothing fuzzier.\n    const name = String(out.email_template_name || '').trim().toLowerCase();\n    id = Object.keys(TEMPLATES).find(k => TEMPLATES[k].name.toLowerCase() === name) || null;\n  }\n  if (id) {\n    out.email_template_name = TEMPLATES[id].name;\n    out.email_template_clickup_link = 'https://app.clickup.com/t/' + id;\n    out.word_ceiling = TEMPLATES[id].ceiling;\n    out.route_guard = 'ok';\n  } else {\n    out.hitl_needed = true;\n    const got = (out.email_template_name || out.email_template_clickup_link || 'nothing');\n    out.hitl_message = (out.hitl_message ? out.hitl_message + '\\n\\n' : '') +\n      'Abel picked a template that does not exist (\"' + got + '\"). Reply with the template to use: ' +\n      Object.values(TEMPLATES).map(t => t.name).join(', ') + '.';\n    out.route_guard = 'unknown template: ' + got;\n  }\n}\nreturn { json: { ...$json, output: out } };\n"
       },
-      "id": "03840b91-f726-435b-95b7-d6f8161c6876",
+      "id": "7c9eac54-a33f-4f8c-875e-88f4c7707865",
       "name": "Route Guard",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        16512,
-        480
+        25440,
+        3840
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8efe5462-d83e-5a1a-b4bb-574143301e44",
+              "leftValue": "={{ String($vars.GPTZero_Abel_Enabled ?? '').trim() }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        31520,
+        3952
+      ],
+      "id": "04092ac2-8f92-461b-b3f3-2f9ceb202e8f",
+      "name": "GPTZero Enabled?",
+      "notes": "Gate. Variable GPTZero_Abel_Enabled must be exactly 'true'; missing or anything else = off (today's behaviour)."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// GPTZero Extract: the draft body only, for scoring. Deterministic.\n// Drops quoted history, a \"--\" signature, the greeting line and the sign-off.\n// Never throws: any problem becomes a skip reason, and the Line node reports it.\nconst MIN_WORDS = 40;\nconst MAX_WORDS = 1500;\n\nfunction bodyOf(content) {\n  let lines = String(content || '').replace(/\\r\\n?/g, '\\n').split('\\n');\n  // Quoted history: first \"> \" line, \"On ... wrote:\", or an original/forwarded marker.\n  const quote = lines.findIndex(l =>\n    /^\\s*>/.test(l) ||\n    /^\\s*On\\s.{3,200}\\swrote:\\s*$/i.test(l) ||\n    /^\\s*-{2,}\\s*(original message|forwarded message)/i.test(l));\n  if (quote >= 0) lines = lines.slice(0, quote);\n  // Signature delimiter.\n  const sig = lines.findIndex(l => /^\\s*--\\s*$/.test(l));\n  if (sig >= 0) lines = lines.slice(0, sig);\n  const trimEnds = () => {\n    while (lines.length && /^\\s*$/.test(lines[0])) lines.shift();\n    while (lines.length && /^\\s*$/.test(lines[lines.length - 1])) lines.pop();\n  };\n  trimEnds();\n  // Greeting / address line (\"Brian,\" or \"Hi Brian,\").\n  if (lines.length && /^[^.!?]{1,40},\\s*$/.test(lines[0])) lines.shift();\n  // Sign-off: a closing word on its own line ends the body.\n  const close = lines.findIndex((l, i) => i > 0 &&\n    /^\\s*(best|best regards|regards|thanks|thank you|many thanks|cheers|warmly|all the best|talk soon)\\s*[,.!]?\\s*$/i.test(l));\n  if (close >= 0) lines = lines.slice(0, close);\n  trimEnds();\n  // Bare name lines left at the end.\n  while (lines.length && /^\\s*(alex|alex brownstein|alexander brownstein|ahb advisors.*)\\s*$/i.test(lines[lines.length - 1])) lines.pop();\n  trimEnds();\n  return lines.join('\\n')\n    .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, '')\n    .replace(/\\[([^\\]]+)\\]\\([^)]*\\)/g, '$1')\n    .replace(/(\\*\\*|__)(.*?)\\1/g, '$2')\n    .replace(/^\\s{0,3}#{1,6}\\s+/gm, '')\n    .trim();\n}\n\nlet gptzero;\ntry {\n  const content = $('Markdown').item.json.output?.content;\n  const text = bodyOf(content);\n  const words = text ? text.split(/\\s+/).filter(Boolean).length : 0;\n  let skip = null;\n  if (!words) skip = 'no draft text';\n  else if (words < MIN_WORDS) skip = `under ${MIN_WORDS} words: ${words}`;\n  else if (words > MAX_WORDS) skip = `over 1,500 words: ${words}`;\n  gptzero = { text: skip ? '' : text, words, skip };\n} catch (e) {\n  gptzero = { text: '', words: 0, skip: 'could not read the draft' };\n}\nreturn { json: { gptzero } };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        31744,
+        3952
+      ],
+      "id": "4e665329-821e-4386-966d-ba28e2ac5f2e",
+      "name": "GPTZero Extract",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2f04e308-f82b-516b-ab1b-0a3998195e98",
+              "leftValue": "={{ !!($json.gptzero && $json.gptzero.text && !$json.gptzero.skip) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        31968,
+        3952
+      ],
+      "id": "8945ad59-acf2-4894-81bf-02ff5fdef63a",
+      "name": "GPTZero Scoreable?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.gptzero.me/v2/predict/text",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ document: $json.gptzero.text }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        32192,
+        3952
+      ],
+      "id": "157e4a23-80a0-407f-9765-318256c4a2f6",
+      "name": "GPTZero Score",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3zyGoZP1rcSLsUMG",
+          "name": "GPTZero API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// GPTZero Line: appends one line to the Missive notification text only.\n// Serial: reached from exactly one of GPTZero Enabled? (false), GPTZero Scoreable? (false)\n// or GPTZero Score, so it runs once per item. Reads the text from Missive Confirmation.\n// Feature off (GPTZero Extract never ran): the item passes through untouched.\n// Never throws: anything unexpected becomes \"not scored (<reason>)\".\nfunction executed(name) {\n  try { return $(name).isExecuted; } catch (e) { return false; }\n}\nfunction firstJson(name) {\n  try { return $(name).first().json; } catch (e) { return null; }\n}\nconst clip = s => {\n  const t = String(s || '').replace(/\\s+/g, ' ').replace(/\"/g, \"'\").trim();\n  return t.length > 90 ? t.slice(0, 89).trimEnd() + '…' : t;\n};\nfunction shortError(err) {\n  const msg = typeof err === 'string' ? err : String(err?.message || err?.description || JSON.stringify(err || ''));\n  const code = String(err?.httpCode || err?.statusCode || '').match(/\\d{3}/) || msg.match(/\\b([45]\\d\\d)\\b/);\n  if (/timeout|timed out|ETIMEDOUT|ECONNABORTED/i.test(msg)) return 'timeout';\n  if (code) return `HTTP ${code[1] || code[0]}`;\n  return 'API error';\n}\n\nif (!executed('GPTZero Extract')) {\n  return $input.item;\n}\n\nlet line;\ntry {\n  const g = firstJson('GPTZero Extract')?.gptzero;\n  if (!g) {\n    line = 'GPTZero · not scored (could not read the draft)';\n  } else if (g.skip) {\n    line = `GPTZero · not scored (${g.skip})`;\n  } else if (!executed('GPTZero Score')) {\n    line = 'GPTZero · not scored (no response)';\n  } else {\n    const r = firstJson('GPTZero Score') || {};\n    const doc = Array.isArray(r.documents) ? r.documents[0] : null;\n    if (r.error) {\n      line = `GPTZero · not scored (${shortError(r.error)})`;\n    } else if (!doc || !doc.predicted_class) {\n      line = 'GPTZero · not scored (unexpected response)';\n    } else {\n      const ai = Number(doc.class_probabilities?.ai);\n      const parts = ['GPTZero', String(doc.predicted_class)];\n      parts.push(Number.isFinite(ai) ? `AI ${Math.round(ai * 100)}%` : 'AI n/a');\n      parts.push(`${g.words} words`);\n      const flagged = (Array.isArray(doc.sentences) ? doc.sentences : [])\n        .filter(s => s && s.highlight_sentence_for_ai === true && s.sentence)\n        .sort((a, b) => (Number(b.generated_prob) || 0) - (Number(a.generated_prob) || 0))\n        .slice(0, 2)\n        .map(s => `\"${clip(s.sentence)}\"`);\n      if (flagged.length) parts.push(`flagged: ${flagged.join(', ')}`);\n      line = parts.join(' · ');\n    }\n  }\n} catch (e) {\n  line = 'GPTZero · not scored (could not parse the response)';\n}\n\ntry {\n  const base = $('Missive Confirmation').first().json;\n  return { json: { ...base, confirmation: `${base.confirmation}\\n\\n${line}` } };\n} catch (e) {\n  return $input.item;\n}\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32416,
+        4048
+      ],
+      "id": "1273d5c1-3035-449e-a584-6940375b1908",
+      "name": "GPTZero Line"
     }
   ],
   "connections": {
@@ -1532,7 +1658,7 @@
         ]
       ]
     },
-    "OpenAI Chat Model3": {
+    "Claude Draft Model": {
       "ai_languageModel": [
         [
           {
@@ -1805,7 +1931,7 @@
             "index": 0
           },
           {
-            "node": "Missive Notification",
+            "node": "GPTZero Enabled?",
             "type": "main",
             "index": 0
           },
@@ -2068,7 +2194,7 @@
         ]
       ]
     },
-    "OpenAI Chat Model Redraft": {
+    "Claude Redraft Model": {
       "ai_languageModel": [
         [
           {
@@ -2100,6 +2226,75 @@
           }
         ]
       ]
+    },
+    "GPTZero Enabled?": {
+      "main": [
+        [
+          {
+            "node": "GPTZero Extract",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GPTZero Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPTZero Extract": {
+      "main": [
+        [
+          {
+            "node": "GPTZero Scoreable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPTZero Scoreable?": {
+      "main": [
+        [
+          {
+            "node": "GPTZero Score",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GPTZero Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPTZero Score": {
+      "main": [
+        [
+          {
+            "node": "GPTZero Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPTZero Line": {
+      "main": [
+        [
+          {
+            "node": "Missive Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -2112,7 +2307,7 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "91cd27e1-3815-45b2-8c4d-ae67f24d6fa6",
+  "versionId": "3736b0c9-1bad-4d3f-a041-c79c9ec9abd1",
   "activeVersionId": null,
   "triggerCount": 0,
   "tags": [
