@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-03-10T00:14:45.485Z",
+  "updatedAt": "2026-11-26T17:56:42.411Z",
   "createdAt": "2025-12-26T23:24:49.541Z",
   "id": "keaJKDb9Gjd6nMzg",
   "name": "[2] Notify of Email To-Dos",
@@ -17,22 +17,21 @@
           ]
         }
       },
-      "id": "fcb2752d-ccd9-4301-a891-c51084a1e687",
+      "id": "6b7ce340-6b71-4797-a9ab-0031b265a7d4",
       "typeVersion": 1.1,
       "name": "Start",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
-        3040,
-        -384
+        4080,
+        -2016
       ]
     },
     {
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5",
-          "mode": "list",
-          "cachedResultName": "gpt-5"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
         "options": {
           "reasoningEffort": "medium",
@@ -42,10 +41,10 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        4016,
-        96
+        4824,
+        -1496
       ],
-      "id": "e0f1b03f-e369-41b2-ac1f-5ca551854ee7",
+      "id": "9a7abc6f-6882-418b-8e9c-674d3e0c80b9",
       "name": "OpenAI Chat Model",
       "credentials": {
         "openAiApi": {
@@ -59,16 +58,16 @@
         "promptType": "define",
         "text": "=<TRANSCRIPT>\n{{ $('Email To-Dos').item.json.messages_body }}\n</TRANSCRIPT>\n\n<RECIPIENTS>\n{{ $('Email To-Dos').item.json.shared_labels0_name_with_parent_names }}\n</RECIPIENTS>\n\n<SUBTASKS IDENTIFIED FROM FIRST AGENT>\n{{ $('Email To-Dos').item.json.subtasks_first_agent }}\n</SUBTASKS IDENTIFIED FROM FIRST AGENT>\n\n<EMAIL LABELS>\n{{ $('Email To-Dos').item.json.shared_labels0_name_with_parent_names }}\n</EMAIL LABELS>",
         "options": {
-          "systemMessage": "={{ $json.markdown_description }}"
+          "systemMessage": "={{ $json.markdown_description }}\n\n## Abel additions (n8n, 2026-11-25)\n\nOwner. Set each task's assignee to exactly one of: Alex Brownstein, Kendra Fidlin, Jay Acosta, AHB-Agents (a Pantheon agent or the client EM does the work), or FYI, no owner (information only; nobody acts). If the owner is someone else or unclear, write the name as heard followed by \" (unmatched)\". Never default an unclear owner to Alex.\n\nPriority and due date. Take both from the source text when someone states them (\"urgent\", \"low priority\", \"by Friday\", \"next week\"). Priority is one of Urgent, High, Normal, Low; use High when nothing is stated. Add due_date as YYYY-MM-DD, resolved against the meeting or email date, or null when no date is stated. Never invent a date."
         }
       },
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        3936,
-        -144
+        4752,
+        -1720
       ],
-      "id": "ea8b23db-98cd-41c5-8af7-795d1a37dd88",
+      "id": "694b95e4-f503-421f-b77b-9f84f4b9d5a3",
       "name": "Task Extractor Agent"
     },
     {
@@ -80,11 +79,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4288,
-        -144
+        5104,
+        -1720
       ],
-      "id": "ec8ec1af-7c58-4df0-9373-3e898ece0d63",
-      "name": "Tasks"
+      "id": "d1f24192-60a3-4638-8ab7-14435353812d",
+      "name": "Tasks",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -96,7 +96,7 @@
           "cachedResultName": "tasks"
         },
         "messageType": "block",
-        "blocksUi": "={\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":wave: <@U07ARECGAF8>, *if something needs editing, reply in this thread with your feedback.\"\n      }\n    },\n    { \"type\": \"divider\" },\n    {\n      \"type\": \"rich_text\",\n      \"elements\": [\n        {{ \n          $json.tasks.map((task,i) => ({\n            \"type\": \"rich_text_section\",\n            \"elements\": [\n              { \"type\": \"text\", \"text\":  `[${i+1}] ${task.title}`, \"style\": { \"bold\": true } },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Owner: \" },\n              { \"type\": \"text\", \"text\": (task.assignee || \"—\") },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Priority: \" },\n              { \"type\": \"text\", \"text\": (task.priority || \"—\") },\n              ...(task.depends_on ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": \"Depends on: \" },\n                { \"type\": \"text\", \"text\": task.depends_on }\n              ] : []),\n              { \"type\": \"text\", \"text\": \"\\n\\n\" },\n              { \"type\": \"text\", \"text\": (task.description || \"\") },\n              { \"type\": \"text\", \"text\": \"\\n\\n\" }\n            ]\n          }).toJsonString()).join(',') \n        }}\n      ]\n    }\n  ]\n}",
+        "blocksUi": "={\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":wave: <@U07ARECGAF8> <@U09M2QMJACF>, *if something needs editing, reply in this thread with your feedback.* To drop an item, reply `skip N` on its own line.\"\n      }\n    },\n    { \"type\": \"divider\" },\n    {\n      \"type\": \"rich_text\",\n      \"elements\": [\n        {{ \n          $json.tasks.map((task,i) => ({\n            \"type\": \"rich_text_section\",\n            \"elements\": [\n              { \"type\": \"text\", \"text\":  `[${i+1}] ${task.title}`, \"style\": { \"bold\": true } },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Owner: \" },\n              { \"type\": \"text\", \"text\": (task.assignee || \"—\") },\n              { \"type\": \"text\", \"text\": \"\\n\" },\n              { \"type\": \"text\", \"text\": \"Priority: \" },\n              { \"type\": \"text\", \"text\": (task.priority || \"—\") },\n              ...(task.due_date ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": \"Due: \" },\n                { \"type\": \"text\", \"text\": String(task.due_date) }\n              ] : []),\n              ...(task.possible_match ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": (task.possible_match.band === \"clear\" ? \"↳ Will add as a comment on \" : \"↳ Possible duplicate of \"), \"style\": { \"italic\": true } },\n                { \"type\": \"link\", \"url\": task.possible_match.url, \"text\": task.possible_match.name + (task.possible_match.list ? ` (${task.possible_match.list})` : \"\") },\n                { \"type\": \"text\", \"text\": (task.possible_match.band === \"clear\" ? `. Reply \"new ${i+1}\" to create it instead.` : `. Reply \"merge ${i+1}\" to add it as a comment instead.`), \"style\": { \"italic\": true } }\n              ] : []),\n              ...(task.depends_on ? [\n                { \"type\": \"text\", \"text\": \"\\n\" },\n                { \"type\": \"text\", \"text\": \"Depends on: \" },\n                { \"type\": \"text\", \"text\": task.depends_on }\n              ] : []),\n              { \"type\": \"text\", \"text\": \"\\n\\n\" },\n              { \"type\": \"text\", \"text\": (task.description || \"\") },\n              { \"type\": \"text\", \"text\": \"\\n\\n\" }\n            ]\n          }).toJsonString()).join(',') \n        }}\n      ]\n    }\n  ]\n}",
         "text": "=Review tasks for {{ $('Email To-Dos').item.json.name }}",
         "otherOptions": {
           "includeLinkToWorkflow": false,
@@ -110,10 +110,10 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        4736,
-        -192
+        6896,
+        -1720
       ],
-      "id": "fbfb1fba-d8fe-4d07-bf76-561024c75d67",
+      "id": "d0b25641-acbb-4b47-a453-6a5d19963338",
       "name": "Review message",
       "webhookId": "73cb40c2-8050-488c-aced-940c042cc9f3",
       "credentials": {
@@ -141,11 +141,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3712,
-        -384
+        4816,
+        -2016
       ],
-      "id": "0582d167-17ba-4e0b-b5f4-4ec0ad52da50",
-      "name": "with Slack Buttons"
+      "id": "6d67d5fe-9962-4c54-9daa-c59b5760187f",
+      "name": "with Slack Buttons",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -176,10 +177,10 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3488,
-        -384
+        4528,
+        -2016
       ],
-      "id": "32d121a6-1504-49a9-aaee-bc299afe69a8",
+      "id": "0dc4b1ea-7ca6-469c-8335-62fd46e42cab",
       "name": "Prep Buttons"
     },
     {
@@ -205,10 +206,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        3488,
-        -576
+        4528,
+        -2208
       ],
-      "id": "9254ab3f-0884-4683-b5f4-865262678c90",
+      "id": "d4a4c45a-fa29-42a4-9ab1-3fb824e36cee",
       "name": "Available Lists",
       "executeOnce": true,
       "alwaysOutputData": false
@@ -222,11 +223,12 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        4000,
-        -480
+        5104,
+        -2132
       ],
-      "id": "61f7f213-cc57-4ab7-bfe4-c6ec58e674d8",
-      "name": "Merge"
+      "id": "eb396f73-3dcb-42ca-927d-20659b79184a",
+      "name": "Merge",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -238,7 +240,7 @@
           "cachedResultName": "tasks"
         },
         "messageType": "block",
-        "blocksUi": "={\"blocks\": [\n      {\n          \"type\": \"section\",\n          \"text\": {\n              \"type\": \"mrkdwn\",\n              \"text\": {{ `Approve tasks from email: ${$('Email To-Dos').item.json.name}\\nFrom: ${$('Email To-Dos').item.json.messages_from_field_address}\\nLabel: ${$('Email To-Dos').item.json.shared_labels0_name_with_parent_names}`.toJsonString() }}\n          }\n      },\n      {{ $json.buttons }},\n      {\n        \"type\": \"section\",\n        \"block_id\": \"assign_email_project\",\n        \"text\": {\n          \"type\": \"mrkdwn\",\n          \"text\": \"_Project:_\"\n        },\n        \"accessory\": {{ $json.accessory.toJsonString() }}\n      }\n]}",
+        "blocksUi": "={\"blocks\": [\n      {\n          \"type\": \"section\",\n          \"text\": {\n              \"type\": \"mrkdwn\",\n              \"text\": {{ `Approve tasks from email: ${$('Email To-Dos').item.json.name}\\nFrom: ${$('Email To-Dos').item.json.messages_from_field_address}\\nLabel: ${$('Email To-Dos').item.json.shared_labels0_name_with_parent_names}`.toJsonString() }}\n          }\n      },\n      {{ $json.buttons }},\n      {\n        \"type\": \"section\",\n        \"block_id\": \"abel_task_summary\",\n        \"text\": { \"type\": \"mrkdwn\", \"text\": {{ ((($json.tasks || []).map((t, i) => `[${i+1}] ${t.title} · ${t.priority || 'High'} · due ${t.due_date || 'not stated'}`).join('\\n')) || 'No tasks found.').slice(0, 2900).toJsonString() }} }\n      },\n      {\n        \"type\": \"section\",\n        \"block_id\": \"assign_email_project\",\n        \"text\": {\n          \"type\": \"mrkdwn\",\n          \"text\": \"_Project:_\"\n        },\n        \"accessory\": {{ $json.accessory.toJsonString() }}\n      }\n]}",
         "text": "=New email to-dos for {{ $('Email To-Dos').item.json.name }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
@@ -247,12 +249,13 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        4288,
-        -480
+        6448,
+        -2084
       ],
-      "id": "76534075-a37d-4496-8f59-dad380570167",
+      "id": "f4c4882c-db3e-43dd-8ff0-dbddb857c0b1",
       "name": "Send a message",
       "webhookId": "282b9112-da18-484f-95e8-b792a96643b6",
+      "alwaysOutputData": true,
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
@@ -267,11 +270,12 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3712,
-        -576
+        4816,
+        -2208
       ],
-      "id": "ee3fd4f7-045a-49fc-bce4-8413301ba09e",
-      "name": "List Accessory"
+      "id": "befff503-436f-4893-a72a-baddd5b5ceab",
+      "name": "List Accessory",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -284,10 +288,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        4512,
-        -192
+        6672,
+        -1720
       ],
-      "id": "77fe8358-282f-4060-8324-d10e892cf3f6",
+      "id": "f5fcb2ba-522c-47eb-a596-01f933a76fa6",
       "name": "Merge1"
     },
     {
@@ -300,10 +304,10 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        3712,
-        -144
+        4528,
+        -1720
       ],
-      "id": "137ce206-5ef2-4efa-be79-0db5bdc6f49d",
+      "id": "5fa20a09-d9dc-4307-97fc-602bd57b1f59",
       "name": "Email To-Dos Prompt",
       "executeOnce": true,
       "retryOnFail": true,
@@ -337,10 +341,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        3264,
-        -384
+        4304,
+        -2016
       ],
-      "id": "6dd02295-4e87-472d-97cd-691ace3c773e",
+      "id": "928b4212-3fac-4495-bade-3205692f4a46",
       "name": "Email To-Dos"
     },
     {
@@ -497,11 +501,145 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        4512,
-        -528
+        6672,
+        -2132
       ],
-      "id": "ec635c30-14cd-4e83-81c5-6428ba1700e9",
+      "id": "f2038f2e-64f3-4106-b9f9-8e15f5e69e1c",
       "name": "Update Email To Do Note with Slack Thread"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst t = $input.first().json;\nreturn [{ json: { mode: 'card', items: (t.tasks || []).map((x, i) => ({ index: i, title: x.title || '', description: x.description || '', assignee: x.assignee || '' })) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5328,
+        -1528
+      ],
+      "id": "27fa81a1-6ec3-49df-9104-92b4672389f3",
+      "name": "Dedupe Card Input"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "SrZizs7ze60LVULy",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/SrZizs7ze60LVULy",
+          "cachedResultName": "[tool] Abel Find Existing ClickUp Task"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5552,
+        -1528
+      ],
+      "id": "7a1aed48-be8e-430d-912f-0c11bcf04ffc",
+      "name": "Dedupe Card Check",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        5776,
+        -1720
+      ],
+      "id": "5cb5bf06-ef33-41c1-a6d6-1829cd0ea9d5",
+      "name": "Dedupe Card Join"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json;\nconst res = Array.isArray(j.results) ? j.results : [];\nconst tasks = (j.tasks || []).map((t, i) => {\n  const r = res.find(x => x.index === i);\n  return (r && r.match && r.action !== 'create') ? { ...t, possible_match: { id: r.match.id, name: r.match.name, url: r.match.url, list: r.match.list || '', band: r.band } } : t;\n});\nconst out = { ...j, tasks };\ndelete out.results; delete out.enabled; delete out.skipped; delete out.mode; delete out.searched; delete out.pages;\nreturn [{ json: out }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6000,
+        -1720
+      ],
+      "id": "543efb43-e1b8-4c04-96ce-a633d8aaeeb7",
+      "name": "Annotate Tasks",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json || {};\nif (!(String($vars.Abel_Dedupe_Enabled ?? '').toLowerCase() === 'true')) return [];\nconst failed = !!j.error || !!j.skipped || Number(j.modelErrors || 0) > 0 || !Array.isArray(j.results);\nif (!failed) return [];\nconst MODE = 'card';\nconst txt = v => (typeof v === 'string' ? v : JSON.stringify(v));\nlet why = j.skipped || (j.error ? txt(j.error.message || j.error) : '');\nlet after = MODE === 'card' ? 'The review card went out without duplicate hints.' : 'Every item was created as a new task.';\nif (!why && Number(j.modelErrors || 0) > 0) { why = j.modelErrors + ' model call(s) failed'; after = 'Those items were created with a possible-duplicate flag.'; }\nif (!why) why = 'the check returned no result';\nreturn [{ json: { text: `:warning: Abel duplicate check failed in ${$workflow.name} (execution ${$execution.id}): ${String(why).replace(/\\s+/g, ' ').slice(0, 200)}. ${after}` } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5776,
+        -1528
+      ],
+      "id": "601e5b55-138b-4c5a-b0c7-c05a47dafcf3",
+      "name": "Dedupe Alert Text"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C091K3MRWQ4",
+          "mode": "list",
+          "cachedResultName": "meeting-flups"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        6000,
+        -1528
+      ],
+      "id": "0038202a-8d87-499f-9da0-f99205adb0e4",
+      "name": "Alert Dedupe Failure",
+      "webhookId": "b152c057-b730-4c9b-887a-b51af86614f7",
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        6224,
+        -2084
+      ],
+      "id": "be4ac630-db2d-4509-817b-28fe0e348ea9",
+      "name": "Picker Join",
+      "alwaysOutputData": true
     }
   ],
   "connections": {
@@ -542,9 +680,14 @@
       "main": [
         [
           {
-            "node": "Merge1",
+            "node": "Dedupe Card Input",
             "type": "main",
-            "index": 1
+            "index": 0
+          },
+          {
+            "node": "Dedupe Card Join",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -582,16 +725,11 @@
         ]
       ]
     },
-    "Review message": {
-      "main": [
-        []
-      ]
-    },
     "Merge": {
       "main": [
         [
           {
-            "node": "Send a message",
+            "node": "Picker Join",
             "type": "main",
             "index": 0
           }
@@ -668,9 +806,80 @@
         ]
       ]
     },
-    "Update Email To Do Note with Slack Thread": {
+    "Dedupe Card Input": {
       "main": [
-        []
+        [
+          {
+            "node": "Dedupe Card Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Card Check": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Card Join",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Dedupe Alert Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Card Join": {
+      "main": [
+        [
+          {
+            "node": "Annotate Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Annotate Tasks": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "Picker Join",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Dedupe Alert Text": {
+      "main": [
+        [
+          {
+            "node": "Alert Dedupe Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Picker Join": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
@@ -681,7 +890,7 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "e7baee67-5a2a-4b0b-bd9a-661ee31115c2",
+  "versionId": "9cd08fcc-bf02-4d39-9b42-a42a4c771b1f",
   "activeVersionId": null,
   "triggerCount": 0,
   "tags": [
