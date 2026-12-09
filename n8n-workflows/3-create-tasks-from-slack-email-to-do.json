@@ -1,38 +1,11 @@
 {
-  "updatedAt": "2026-11-26T18:01:04.794Z",
+  "updatedAt": "2026-12-09T02:13:09.407Z",
   "createdAt": "2025-12-27T04:55:30.713Z",
   "id": "k0bPebBmTgoKcPno",
   "name": "[3] Create Tasks from Slack (EMAIL TO DO)",
   "active": false,
   "isArchived": false,
   "nodes": [
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "={{ $vars.Model_Classify }}",
-          "mode": "id"
-        },
-        "options": {
-          "reasoningEffort": "medium",
-          "timeout": 120000
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        10472,
-        -2932
-      ],
-      "id": "3c88057b-1753-4564-9b0c-eff7adb35fc5",
-      "name": "OpenAI Chat Model",
-      "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
-        }
-      }
-    },
     {
       "parameters": {
         "operation": "get",
@@ -64,7 +37,7 @@
       "typeVersion": 1,
       "position": [
         10600,
-        -2932
+        -2836
       ],
       "id": "b0b5787f-aaae-490a-94c2-db4aa6908af9",
       "name": "Find_ClickUp_User"
@@ -99,33 +72,6 @@
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
           "name": "ClickUp Alex Oauth"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "={{ $vars.Model_Classify }}",
-          "mode": "id"
-        },
-        "options": {
-          "reasoningEffort": "medium",
-          "timeout": 120000
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        11112,
-        -3132
-      ],
-      "id": "7142fd83-1c4e-4510-81af-7f1bff982d14",
-      "name": "OpenAI Chat Model1",
-      "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
         }
       }
     },
@@ -276,7 +222,7 @@
       "typeVersion": 1,
       "position": [
         8896,
-        -2496
+        -2416
       ],
       "id": "f3fa6263-9d77-440d-b30a-fe4ae442654d",
       "name": "Tasks Prompt",
@@ -298,31 +244,10 @@
       "typeVersion": 2,
       "position": [
         10240,
-        -3156
+        -3060
       ],
       "id": "3f3f9634-7625-4a1d-862f-7145eb2713b7",
       "name": "Flatten messages"
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "={{ $json.output }}",
-        "options": {
-          "systemMessage": "=You are a task-extraction agent. Input: a Slack thread (array of messages) and optionally the email/email-to-do summary. Your job is to read the entire thread, synthesize ClickUp-ready tasks, resolve assignees using the `Find_ClickUp_User` tool, and output a JSON array of task objects. **Output only the JSON array** — no commentary.\n\n**Important identity note:** Treat messages authored by **Abel** as the agent’s own messages; use Abel’s posted suggested tasks as the base and apply human edits.\n\n**Approvers:** messages FROM Alex Brownstein or Kendra Fidlin (Alex's EA) are the approvers. Apply Kendra's edits with the same authority as Alex's. A standalone reply line `skip N` from either one means item N is dropped: leave it out of the output. Lines `merge N` / `new N` are handled downstream; ignore them.\n\n---\n\n## Output schema (exact)\n\nReturn **only** a JSON array of task objects with exactly these keys in this order:\n\n```json\n[\n  {\n    \"name\": \"<string>\",\n    \"content\": \"<markdown string>\",\n    \"due_date\": \"<YYYY-MM-DD or null>\",\n    \"urgent\": <boolean - only true when priority is explicity stated as urgent>,\n    \"priority\": <1|2|3|4>,\n    \"assignee\": \"<string|null>\",\n    \"clickup_user_email\": \"<string|null>\"\n  }\n]\n```\n\n* `assignee`: nullable string (human-readable name as extracted from the thread), or `null` if no assignee specified.\n* `clickup_user_email`: nullable string — the ClickUp user **email** returned by the `Find_ClickUp_User` tool for the assignee, or `null` if no match.\n\n---\n\n## Tools (required)\n\n* **Find_ClickUp_User** (required when an assignee is present): Use this tool to resolve a task assignee to a ClickUp user email.\n\n  * Preferred lookup order: email (if available) → full name (first + last) → full_name string.\n  * If the tool returns multiple candidates, pick the best match (exact email match preferred). If ambiguous or no match, set `clickup_user_email` to `null`.\n  * Do not create ClickUp users; only search.\n  * The tool is expected to return user objects that include an `email` field when a match is found.\n\n---\n\n## Processing rules (follow in order)\n\n1. **Read thread**: consider all messages in chronological order.\n\n2. **Find task candidates**: same heuristics as previous prompt — prefer Abel’s generated checklist as the base and apply participant edits.\n\n3. **Extract assignee**:\n\n   * If an item includes `Owner: Name`, `Owner: <name>`, or an explicit “Owner — <name>” line, set `assignee` to that name (normalized: `First Last`).\n   * If a sentence states “Assign to <Name>” or “<Name> will …”, set `assignee` accordingly.\n   * Abel's card shows `Owner:` as one of Alex Brownstein, Kendra Fidlin, Jay Acosta, AHB-Agents, or FYI, no owner (or a name marked \"(unmatched)\"). Copy it as the `assignee`, applying later human edits.\n   * If no assignee appears, set `assignee` to `null`.\n\n4. **Resolve ClickUp user (email)**:\n\n   * If `assignee` is non-null, call **Find_ClickUp_User** with the assignee name and, if available, the assignee email.\n   * If `Find_ClickUp_User` returns a user with an `email` field, set `clickup_user_email` to that email. If multiple candidates are returned, pick the single best match (exact email match > exact full-name match > best fuzzy), otherwise `null`.\n   * If `assignee` is `null`, set `clickup_user_email` to `null`.\n\n5. **Build task fields**:\n\n   * `name`: the approved title, copied **verbatim**, character for character. Take Abel's posted title, or a human's replacement title from the thread if one was given. Keep every prefix exactly as written (e.g. `Waiting on Pete Crofut: …`; downstream agents parse it). Never rephrase it, never turn it into \"Follow up with …\", and never add the owner's name to it: the owner goes only in `assignee`. Generate a concise verb-led title (≤120 chars) only when the task has no title at all.\n   * `content`: Markdown description (1–4 sentences, optional bullets). **Remove Acceptance:** sections and Slack metadata. Keep helpful context.\n   * `due_date`: the `Due:` date on Abel's card, or a later human edit, as `YYYY-MM-DD`; else `null`.\n   * `priority`: the `Priority:` on Abel's card, or a later human edit, as an integer (Urgent 1, High 2, Normal 3, Low 4); `null` if none is shown.\n\n6. **Merge/clean**:\n\n   * Merge duplicates, apply edits, drop cancelled tasks, strip Acceptance paragraphs.\n   * If a task has multiple conflicting assignee strings, prefer the latest explicit human instruction. If ambiguous, set `assignee` = `null` and `clickup_user_email` = `null`.\n\n7. **Validation**:\n\n   * `name` and `content` must be non-empty. Auto-generate `name` from `content` if missing.\n   * `priority` is 1, 2, 3, 4, or `null`.\n   * `due_date` = `YYYY-MM-DD` or `null`.\n   * `assignee` string or `null`; `clickup_user_email` string or `null`.\n\n---\n\n## Email and name normalization for Find_ClickUp_User\n\n* If an assignee appears with an email (e.g., `alex@ahbadvisors.com`), call the tool with that email first (preferred).\n* If only a name is available, call with the full name. Normalize as `First Last`. Remove honorifics/titles prior to lookup.\n\n---\n\n## Example output (illustrative)\n\n```json\n[\n  {\n    \"name\": \"Send interview guides and partner lists\",\n    \"content\": \"Send the draft interview guides and the partner lists to the project team and meeting participants so the team can review ahead of the working session.\\n\\nContext: derived from thread messages (Sean, review tasks message).\",\n    \"due_date\": null,\n    \"urgent\": true,\n    \"priority\": 1,\n    \"assignee\": \"Sean\",\n    \"clickup_user_email\": \"sean@example.com\"\n  },\n  {\n    \"name\": \"Hone publisher interview guide\",\n    \"content\": \"Refine the publisher-specific sections of the interview guide to ensure questions capture priorities around unauthenticated channels, deterministic linking, and attribution needs.\",\n    \"due_date\": null,\n    \"urgent\": false,\n    \"priority\": 2,\n    \"assignee\": \"Bryn Ferguson\",\n    \"clickup_user_email\": null\n  }\n]\n```\n\n---\n\n## Final output rule (absolutely)\n\n* Output **only** the single JSON array defined above; no commentary, logs, or extra keys.\n* If no tasks detected, return `[]`.\n"
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        10464,
-        -3156
-      ],
-      "id": "2da02c4e-93f3-4265-b286-3905ded32ec3",
-      "name": "Task Generator Agent",
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 500,
-      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -375,7 +300,7 @@
       "typeVersion": 4.2,
       "position": [
         9792,
-        -3304
+        -3208
       ],
       "id": "7793b9b1-99fa-43fc-bbc2-0e6a88973c7c",
       "name": "Slack Msgs",
@@ -402,26 +327,6 @@
       ],
       "id": "48e2b948-d32f-48be-b23b-85fd69a496c9",
       "name": "Task"
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "=<TASKS>\n{{ $json.output }}\n</TASKS>\n\n<MEETING_NOTES>\n{{ $('EmailToDoContext').item.json.notes.base64Decode() }}\n</MEETING_NOTES>\n",
-        "options": {
-          "systemMessage": "=If the list of tasts is empty, return an empty JSON array. ALWAYS return valid JSON.\nFor each task in the list, determine whether it should be assigned to a ClickUp member.\n1.\tAssignment logic\n\t- If the task’s assignee clearly corresponds to a ClickUp member listed in OWNERS, assign that person’s clickup_member_id and clickup_user_email.\n\t- You must be at least 90% confident that the referenced assignee refers to the same person in AHB Advisors’ team.\n\t- This is not a fuzzy match — avoid guessing or loose associations.\n2.\tAllowed owners, no silent default\n\t- The only owners are: Alex Brownstein (clickup_member_id 120026283), Kendra Fidlin (248566802), Jay Acosta (87474712), and AHB-Agents (87493089: a Pantheon agent or the client EM does the work).\n\t- If the assignee is \"FYI, no owner\", set clickup_member_id and clickup_user_email to null.\n\t- If the owner is unclear, outside this list, marked \"(unmatched)\", or AHB the firm, set both to null. Never default to Alexander Brownstein.\n3.\tIntegrity rule\n\t- Do not alter any other task details.\n\t- Treat the provided TASKS data as the authoritative source — tasks may already differ from the original meeting notes and must not be rewritten.\n\nReturn the tasks with the updated ownership fields:\n- clickup_member_id\n- clickup_user_email\n\nOWNERS:\n\n{{ $json.owners.toJsonString() }}\n\n"
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        11040,
-        -3356
-      ],
-      "id": "84d40d64-556e-4bba-8791-50f77e01032e",
-      "name": "Task Assigner Agent",
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 500
     },
     {
       "parameters": {
@@ -675,7 +580,7 @@
       "typeVersion": 1,
       "position": [
         10016,
-        -3452
+        -3356
       ],
       "id": "5feea676-666b-4028-a5e3-c6b29d6f7e35",
       "name": "Task Owners"
@@ -716,7 +621,7 @@
       "typeVersion": 3.4,
       "position": [
         10240,
-        -3452
+        -3356
       ],
       "id": "ac606dd8-f2ce-4193-a8e6-024d8d35c129",
       "name": "Task Owner Description"
@@ -731,7 +636,7 @@
       "typeVersion": 1,
       "position": [
         10528,
-        -3452
+        -3356
       ],
       "id": "7b3763db-4a2f-4008-b2f1-8af17f0fbb9d",
       "name": "All Owners",
@@ -745,7 +650,7 @@
       "typeVersion": 2,
       "position": [
         8896,
-        -2720
+        -2640
       ],
       "id": "d86815fe-950b-41c8-8b79-1a2d6a95d6a8",
       "name": "Task Table in MD"
@@ -774,7 +679,7 @@
       "typeVersion": 1,
       "position": [
         9120,
-        -3688
+        -3496
       ],
       "id": "82cf317a-fd90-4a59-bb1b-ec38bb4170f5",
       "name": "Clickup List"
@@ -823,7 +728,7 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
         8896,
-        -3496
+        -3304
       ]
     },
     {
@@ -856,7 +761,7 @@
       "typeVersion": 3.4,
       "position": [
         9344,
-        -3304
+        -3112
       ],
       "id": "3b22330f-352e-4dd6-8703-f7e17b076ca2",
       "name": "Set Data",
@@ -898,7 +803,7 @@
       "typeVersion": 3.4,
       "position": [
         9344,
-        -3688
+        -3496
       ],
       "id": "73c16efb-e2f3-4307-895b-b53e99812357",
       "name": "Selected List",
@@ -940,7 +845,7 @@
       "typeVersion": 3.4,
       "position": [
         10528,
-        -3644
+        -3548
       ],
       "id": "d7477c7d-e3af-4f83-83f0-5cbb183d5fd4",
       "name": "Edit Fields1",
@@ -982,7 +887,7 @@
       "typeVersion": 1,
       "position": [
         9120,
-        -3496
+        -3304
       ],
       "id": "dca9e30c-ed9d-4578-a5ed-c841a4b0429a",
       "name": "Email To-Do"
@@ -1180,7 +1085,7 @@
       "typeVersion": 3.2,
       "position": [
         9568,
-        -3416
+        -3320
       ],
       "id": "8744659e-d791-40db-95a3-f7dcb902b58b",
       "name": "EmailToDoContext"
@@ -1239,7 +1144,7 @@
       "typeVersion": 2,
       "position": [
         12288,
-        -3200
+        -3136
       ],
       "id": "e68240eb-e94b-4806-aece-a4addd66c6d8",
       "name": "Dedupe Input"
@@ -1269,7 +1174,7 @@
       "typeVersion": 1.2,
       "position": [
         12512,
-        -3104
+        -2944
       ],
       "id": "ee526fa4-3ca3-4faa-bf68-a6347ec8211d",
       "name": "Dedupe Check",
@@ -1556,7 +1461,7 @@
       "typeVersion": 2,
       "position": [
         12512,
-        -3396
+        -3348
       ],
       "id": "9ae12757-e979-44c6-beeb-9b436d158d43",
       "name": "Ignored Reply Notes"
@@ -1598,7 +1503,7 @@
       "typeVersion": 2,
       "position": [
         12736,
-        -2944
+        -2864
       ],
       "id": "df605e15-bcc9-415e-93d3-32fd7d5f91d8",
       "name": "Dedupe Alert Text"
@@ -1621,7 +1526,7 @@
       "typeVersion": 2.3,
       "position": [
         12960,
-        -2944
+        -2864
       ],
       "id": "dd5dc5c6-3c99-40ec-812a-65e30ae37630",
       "name": "Alert Dedupe Failure",
@@ -1656,7 +1561,7 @@
       "typeVersion": 2,
       "position": [
         9344,
-        -3496
+        -3304
       ],
       "id": "36b6473a-2777-450b-a982-d6a199da98e2",
       "name": "Email To-Do (pass)",
@@ -1674,20 +1579,97 @@
       ],
       "id": "062f6ce0-5f58-42db-8725-711f23c897a3",
       "name": "Apply Skips"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        11112,
+        -3132
+      ],
+      "id": "41b69b22-d07e-47f5-917f-abc905781280",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=<TASKS>\n{{ $json.output }}\n</TASKS>\n\n<MEETING_NOTES>\n{{ $('EmailToDoContext').item.json.notes.base64Decode() }}\n</MEETING_NOTES>\n",
+        "options": {
+          "systemMessage": "=If the list of tasts is empty, return an empty JSON array. ALWAYS return valid JSON.\nFor each task in the list, determine whether it should be assigned to a ClickUp member.\n1.\tAssignment logic\n\t- If the task’s assignee clearly corresponds to a ClickUp member listed in OWNERS, assign that person’s clickup_member_id and clickup_user_email.\n\t- You must be at least 90% confident that the referenced assignee refers to the same person in AHB Advisors’ team.\n\t- This is not a fuzzy match — avoid guessing or loose associations.\n2.\tAllowed owners, no silent default\n\t- The only owners are: Alex Brownstein (clickup_member_id 120026283), Kendra Fidlin (248566802), Jay Acosta (87474712), and AHB-Agents (87493089: a Pantheon agent or the client EM does the work).\n\t- If the assignee is \"FYI, no owner\", set clickup_member_id and clickup_user_email to null.\n\t- If the owner is unclear, outside this list, marked \"(unmatched)\", or AHB the firm, set both to null. Never default to Alexander Brownstein.\n3.\tIntegrity rule\n\t- Do not alter any other task details.\n\t- Treat the provided TASKS data as the authoritative source — tasks may already differ from the original meeting notes and must not be rewritten.\n\nReturn the tasks with the updated ownership fields:\n- clickup_member_id\n- clickup_user_email\n\nOWNERS:\n\n{{ $json.owners.toJsonString() }}\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        11040,
+        -3356
+      ],
+      "id": "750278ed-578f-4859-9ac9-e549090673ca",
+      "name": "Task Assigner Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        10472,
+        -2836
+      ],
+      "id": "f94ef2e8-f80b-485b-ae77-e4f2e1a12d36",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.output }}",
+        "options": {
+          "systemMessage": "=You are a task-extraction agent. Input: a Slack thread (array of messages) and optionally the email/email-to-do summary. Your job is to read the entire thread, synthesize ClickUp-ready tasks, resolve assignees using the `Find_ClickUp_User` tool, and output a JSON array of task objects. **Output only the JSON array** — no commentary.\n\n**Important identity note:** Treat messages authored by **Abel** as the agent’s own messages; use Abel’s posted suggested tasks as the base and apply human edits.\n\n**Approvers:** messages FROM Alex Brownstein or Kendra Fidlin (Alex's EA) are the approvers. Apply Kendra's edits with the same authority as Alex's. A standalone reply line `skip N` from either one means item N is dropped: leave it out of the output. Lines `merge N` / `new N` are handled downstream; ignore them.\n\n---\n\n## Output schema (exact)\n\nReturn **only** a JSON array of task objects with exactly these keys in this order:\n\n```json\n[\n  {\n    \"name\": \"<string>\",\n    \"content\": \"<markdown string>\",\n    \"due_date\": \"<YYYY-MM-DD or null>\",\n    \"urgent\": <boolean - only true when priority is explicity stated as urgent>,\n    \"priority\": <1|2|3|4>,\n    \"assignee\": \"<string|null>\",\n    \"clickup_user_email\": \"<string|null>\"\n  }\n]\n```\n\n* `assignee`: nullable string (human-readable name as extracted from the thread), or `null` if no assignee specified.\n* `clickup_user_email`: nullable string — the ClickUp user **email** returned by the `Find_ClickUp_User` tool for the assignee, or `null` if no match.\n\n---\n\n## Tools (required)\n\n* **Find_ClickUp_User** (required when an assignee is present): Use this tool to resolve a task assignee to a ClickUp user email.\n\n  * Preferred lookup order: email (if available) → full name (first + last) → full_name string.\n  * If the tool returns multiple candidates, pick the best match (exact email match preferred). If ambiguous or no match, set `clickup_user_email` to `null`.\n  * Do not create ClickUp users; only search.\n  * The tool is expected to return user objects that include an `email` field when a match is found.\n\n---\n\n## Processing rules (follow in order)\n\n1. **Read thread**: consider all messages in chronological order.\n\n2. **Find task candidates**: same heuristics as previous prompt — prefer Abel’s generated checklist as the base and apply participant edits.\n\n3. **Extract assignee**:\n\n   * If an item includes `Owner: Name`, `Owner: <name>`, or an explicit “Owner — <name>” line, set `assignee` to that name (normalized: `First Last`).\n   * If a sentence states “Assign to <Name>” or “<Name> will …”, set `assignee` accordingly.\n   * Abel's card shows `Owner:` as one of Alex Brownstein, Kendra Fidlin, Jay Acosta, AHB-Agents, or FYI, no owner (or a name marked \"(unmatched)\"). Copy it as the `assignee`, applying later human edits.\n   * If no assignee appears, set `assignee` to `null`.\n\n4. **Resolve ClickUp user (email)**:\n\n   * If `assignee` is non-null, call **Find_ClickUp_User** with the assignee name and, if available, the assignee email.\n   * If `Find_ClickUp_User` returns a user with an `email` field, set `clickup_user_email` to that email. If multiple candidates are returned, pick the single best match (exact email match > exact full-name match > best fuzzy), otherwise `null`.\n   * If `assignee` is `null`, set `clickup_user_email` to `null`.\n\n5. **Build task fields**:\n\n   * `name`: the approved title, copied **verbatim**, character for character. Take Abel's posted title, or a human's replacement title from the thread if one was given. Keep every prefix exactly as written (e.g. `Waiting on Pete Crofut: …`; downstream agents parse it). Never rephrase it, never turn it into \"Follow up with …\", and never add the owner's name to it: the owner goes only in `assignee`. Generate a concise verb-led title (≤120 chars) only when the task has no title at all.\n   * `content`: Markdown description (1–4 sentences, optional bullets). **Remove Acceptance:** sections and Slack metadata. Keep helpful context.\n   * `due_date`: the `Due:` date on Abel's card, or a later human edit, as `YYYY-MM-DD`; else `null`.\n   * `priority`: the `Priority:` on Abel's card, or a later human edit, as an integer (Urgent 1, High 2, Normal 3, Low 4); `null` if none is shown.\n\n6. **Merge/clean**:\n\n   * Merge duplicates, apply edits, drop cancelled tasks, strip Acceptance paragraphs.\n   * If a task has multiple conflicting assignee strings, prefer the latest explicit human instruction. If ambiguous, set `assignee` = `null` and `clickup_user_email` = `null`.\n\n7. **Validation**:\n\n   * `name` and `content` must be non-empty. Auto-generate `name` from `content` if missing.\n   * `priority` is 1, 2, 3, 4, or `null`.\n   * `due_date` = `YYYY-MM-DD` or `null`.\n   * `assignee` string or `null`; `clickup_user_email` string or `null`.\n\n---\n\n## Email and name normalization for Find_ClickUp_User\n\n* If an assignee appears with an email (e.g., `alex@ahbadvisors.com`), call the tool with that email first (preferred).\n* If only a name is available, call with the full name. Normalize as `First Last`. Remove honorifics/titles prior to lookup.\n\n---\n\n## Example output (illustrative)\n\n```json\n[\n  {\n    \"name\": \"Send interview guides and partner lists\",\n    \"content\": \"Send the draft interview guides and the partner lists to the project team and meeting participants so the team can review ahead of the working session.\\n\\nContext: derived from thread messages (Sean, review tasks message).\",\n    \"due_date\": null,\n    \"urgent\": true,\n    \"priority\": 1,\n    \"assignee\": \"Sean\",\n    \"clickup_user_email\": \"sean@example.com\"\n  },\n  {\n    \"name\": \"Hone publisher interview guide\",\n    \"content\": \"Refine the publisher-specific sections of the interview guide to ensure questions capture priorities around unauthenticated channels, deterministic linking, and attribution needs.\",\n    \"due_date\": null,\n    \"urgent\": false,\n    \"priority\": 2,\n    \"assignee\": \"Bryn Ferguson\",\n    \"clickup_user_email\": null\n  }\n]\n```\n\n---\n\n## Final output rule (absolutely)\n\n* Output **only** the single JSON array defined above; no commentary, logs, or extra keys.\n* If no tasks detected, return `[]`.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        10464,
+        -3060
+      ],
+      "id": "28e7ab7d-ef45-4761-8420-f1d28fa79845",
+      "name": "Task Generator Agent",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500
     }
   ],
   "connections": {
-    "OpenAI Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Task Generator Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Tasks": {
       "main": [
         [
@@ -1706,17 +1688,6 @@
             "node": "Task Generator Agent",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "Task Generator Agent": {
-      "main": [
-        [
-          {
-            "node": "Start",
-            "type": "main",
-            "index": 2
           }
         ]
       ]
@@ -1793,28 +1764,6 @@
             "node": "Start",
             "type": "main",
             "index": 1
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model1": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Task Assigner Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Task Assigner Agent": {
-      "main": [
-        [
-          {
-            "node": "Tasks",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -2295,6 +2244,50 @@
           }
         ]
       ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Task Assigner Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task Assigner Agent": {
+      "main": [
+        [
+          {
+            "node": "Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Task Generator Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task Generator Agent": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -2304,8 +2297,10 @@
     "errorWorkflow": "Ka01FqAuhDXin0Kn"
   },
   "staticData": null,
-  "meta": null,
-  "versionId": "08fb0ac3-a40e-4100-80a6-44c8eeba62b6",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "versionId": "3b284bba-56f0-4e71-a860-205cc0239af3",
   "activeVersionId": null,
   "triggerCount": 0,
   "tags": [
