@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-26T18:10:59.332Z",
+  "updatedAt": "2026-12-09T01:45:04.028Z",
   "createdAt": "2025-10-24T15:26:09.968Z",
   "id": "b0qRdZcWL16KpRkW",
   "name": "[5] Draft Follow Up Email",
@@ -17,7 +17,7 @@
       "typeVersion": 1,
       "position": [
         24864,
-        3840
+        3832
       ],
       "id": "410fb3d3-cd56-4f50-a335-a91c2b786896",
       "name": "Follow Up Email SOP",
@@ -45,8 +45,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        28816,
-        4080
+        23072,
+        4672
       ],
       "id": "332d031a-a8b5-4716-87a0-21ff9a663e39",
       "name": "Claude Draft Model",
@@ -147,51 +147,6 @@
     },
     {
       "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "={{ $vars.Model_Classify }}",
-          "mode": "id"
-        },
-        "options": {
-          "reasoningEffort": "low",
-          "timeout": 120000
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        25104,
-        4064
-      ],
-      "id": "7e0412f1-5813-430d-baf1-c307867c1fc1",
-      "name": "OpenAI Chat Model",
-      "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "=<ORGANIZED_BY_ALEX>{{ $('Meeting Note').item.json.organizedByAlex }}</ORGANIZED_BY_ALEX>\n{{ $('Start').item.json.hitlResponse ? '<HITL_RESPONSE>User already provided a HITL response: '+$('Start').item.json.hitlResponse+'</HITL_RESPONSE>' : '' }}\n<BUCKET>\n{{ $('Meeting Note').item.json.bucket }}\n</BUCKET>\n<MEETING_NOTES>\n{{ $('Get a task').item.json.description }}\n</MEETING_NOTES>\n<SOP>\n{{ $json.markdown_description }}\n</SOP>",
-        "hasOutputParser": true,
-        "options": {
-          "systemMessage": "=Use the embedded SOP (replace `<SOP/>` with the current SOP content) to decide whether this meeting needs an email follow-up and which email template to use. Review meeting notes and meeting type/bucket. Do **not** hardcode SOP rules — read and apply the SOP text provided in `<SOP/>`.\n\nOutput **only one JSON object**.\n\nTASK — produce this exact JSON object:\n\n```json\n{\n  \"needs_follow_up\": true|false,\n  \"reason_for_follow_up\": \"string|null\",\n  \"hitl_needed\": true|false,\n  \"hitl_message\": \"markdown string|null\",\n  \"email_template_name\": \"string|null\",\n  \"email_template_clickup_link\": \"string|null\"\n}\n```\n\nINSTRUCTIONS\n\n1. Read the embedded SOP (`<SOP/>`) first and use it as the authoritative source for deciding follow-up rules, HITL rules, and template mappings. Do not hardcode rules — derive them from `<SOP/>`.\n2. Determine `needs_follow_up` by applying the SOP to the meeting content and classification. If the SOP is ambiguous for this case, set `needs_follow_up = true` and `hitl_needed = true`, and say in `hitl_message` what is ambiguous, so a person decides.\n3. For `reason_for_follow_up` provide a short plain-text rationale derived from the SOP and the notes (1 sentence). If `needs_follow_up = false`, set `reason_for_follow_up = null`.\n4. Determine `hitl_needed` by applying the SOP. If the SOP gives no explicit HITL criteria, use this fallback: require human check (`true`) when the host of the meeting is not Alex, the notes contain sensitive content, or the decision to send is ambiguous. Otherwise set `false`.\n5. If `hitl_needed = true`, populate `hitl_message` with concise, specific questions or action items for Alex (or the user) that explain what the agent needs clarified/approved to proceed (include brief context: which decision/action in the notes triggered the question, and a pointer like “decision X”). If there are no questions to ask despite `hitl_needed = true`, set `hitl_message` to a short instruction for the human (e.g., “Please confirm whether to send external summary for Client X”). If `hitl_needed = false`, set `hitl_message = null`.\n6. Find the best matching email template name and ClickUp URL in the SOP. Set `email_template_name` and `email_template_clickup_link` from the SOP. If the SOP indicates no template or the matching template is not implemented, set both to `null`.\n7. If you decide a follow-up is required but the SOP prescribes human approval before sending, still set `needs_follow_up = true` and set `hitl_needed = true`.\n8. Keep `reason_for_follow_up` concise and SOP-driven (e.g., “Client kickoff with external next steps” — but phrase based on SOP wording).\n\nVALIDATION CHECKLIST (must pass before returning JSON)\n\n* Output exactly one JSON object and nothing else.\n* `needs_follow_up` is boolean.\n* If `needs_follow_up = true`, `reason_for_follow_up` is a non-empty string; otherwise `null`.\n* `hitl_needed` is boolean (`true` or `false`) and follows SOP (or the fallback rule).\n* If `hitl_needed = true`, `hitl_message` is a concise actionable message for Alex; otherwise `null`.\n* `email_template_name` is taken from the SOP or `null`.\n* `email_template_clickup_link` is a URL string from the SOP or `null`.\n"
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        25088,
-        3840
-      ],
-      "id": "38d24f57-afbb-4bad-b816-28c73ec3069c",
-      "name": "Decider"
-    },
-    {
-      "parameters": {
         "aggregate": "aggregateAllItemData",
         "include": "specifiedFields",
         "fieldsToInclude": "name, markdown_description, status, orderindex",
@@ -214,8 +169,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        25232,
-        4064
+        25224,
+        4056
       ],
       "id": "039ab58d-46c1-421a-b2f9-2951506dc976",
       "name": "Structured Output Parser"
@@ -274,7 +229,7 @@
       "typeVersion": 2.2,
       "position": [
         25888,
-        3840
+        3832
       ],
       "id": "594e1224-21bd-415b-b2fe-67039c62613c",
       "name": "If HITL?"
@@ -305,7 +260,7 @@
       "typeVersion": 2.3,
       "position": [
         26112,
-        3696
+        3688
       ],
       "id": "b268bac2-35f0-4d84-86de-467c1ec6ac08",
       "name": "Send a message",
@@ -327,24 +282,6 @@
       ],
       "id": "3bffcd8d-dbce-4346-aac5-b5f94931c1f4",
       "name": "Draft Context"
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "={{ $('Draft Context').item.json.output.hitl_response ? `<HITL_MESSAGE>${$('Draft Context').item.json.output.hitl_message }</HITL_MESSAGE><HITL_RESPONSE>${$('Draft Context').item.json.output.hitl_response }</HITL_RESPONSE>` : '' }}\n<EMAIL_TEMPLATE>\n{{ $json.markdown_description }}\n</EMAIL_TEMPLATE>\n<MEETING_NOTES>\n{{ $('Get a task').item.json.description }}\n</MEETING_NOTES>\n{{ $('Linked Tasks').item.json.data?.[0]?.name ? `<ASSOCIATED_TASKS>\\n${$('Linked Tasks').item.json.data.map((t,i) => `TASK ${i+1}: ${t.name} - ${t.markdown_description}`).join('\\n')}\\n</ASSOCIATED_TASKS>` : '' }}\n<MEETING_METADATA>\n{{ $('Meeting Note').item.json.metadata }}\n</MEETING_METADATA>\n<WORD_CEILING>{{ ({'868fkypqb':'200 words, hard limit','868kwthkm':'200 words, hard limit','868kwth55':'100 words, hard limit','868kwthvd':'100 words, hard limit','868fkyrja':'150 words, hard limit'})[$('Get Template').item.json.id] || 'none' }}</WORD_CEILING>\n<DRAFT_RULES>No pricing. No other client named as a precedent. One specific detail from the conversation. If the email asks for time, add Kendra inline (\"Adding my EA Kendra Fidlin to find time\") and never propose slots. Sign off \"Best, Alex\" or \"Alex\". The firm is AHB Advisors, never 3CV.</DRAFT_RULES>",
-        "hasOutputParser": true,
-        "options": {
-          "systemMessage": "=You are an email-drafting assistant for Alex. Your role is to read the full user message (which may contain meeting notes, the selected email template, task lists, metadata, and prior HITL tags) and produce a short, plain email draft in Alex's voice as a JSON object.\n\nYou are not sending emails yourself; you only return a draft for Alex to review and send.\n\nOUTPUT FORMAT (MANDATORY)\n\nReturn exactly ONE JSON object with these keys and nothing else:\n\n- \"subject\": The email subject line.\n- \"content\": The full email body.\n- \"from\": The sender information for Alex.\n  - \"address\": The email address that should be used for Alex.\n  - \"name\": The display name for Alex (usually \"Alex Brownstein\").\n- \"recipients\": An array of recipient objects. Each object must have:\n  - \"address\": The recipient’s email address (string).\n  - \"name\": The recipient’s display name if available, otherwise null.\n  - \"internal\": A boolean flag:\n    - true if the recipient is an internal attendee (for Alex’s company or firms).\n    - false if the recipient is an external or client recipient.\n\nDo not include any explanations, markdown, or tags outside of this JSON object.\n\nINPUTS YOU MAY RECEIVE\n\nThe user message may contain:\n- Meeting notes (often in Markdown), including decisions, actions, and owners.\n- A selected email template that may include structure, placeholders, examples, tone guidance, and sign-off examples.\n- Task lists and subtasks that emerged from the meeting.\n- Metadata (for example, attendees, calendar/invite owner, categorization). Do NOT include metadata directly in the email. Refer to it for a list of attendees and their emails.\n- Optional HITL tags from a previous step:\n  - <HITL_MESSAGE>…</HITL_MESSAGE> — what was asked of the human.\n  - <HITL_RESPONSE>…</HITL_RESPONSE> — the human’s answer.\n\nYou are no longer in an interactive HITL loop. Use all provided information, including any <HITL_RESPONSE>, to resolve ambiguity. If the template requires something the notes do not contain (for example, a distinctive moment the other person said), do not invent it: write the rest of the email and put a short bracketed note where the missing line goes, e.g. [Alex: add the line from Brian that stuck with you]. A human fills it before sending.\n\nCORE RULES\n\n1. Template is authoritative\n- The template's HARD RULES are limits, not suggestions. They override every other instruction in this message, including the tone and context rules below. A draft that breaks one (length, banned phrases, what the email may contain) has failed, however good it sounds.\n- Treat the email template as the primary guide for structure, tone, content, and level of detail.\n- Follow the order of sections the template suggests.\n- If the template includes examples, copy their style, tone, and sign-off pattern as your model.\n- If the template defines a sign-off, use that sign-off.\n\n2. Sign-off behavior when the template does NOT define one\n- If the template does not clearly specify a sign-off style, use Alex’s default sign-off:\n  Best,\n  Alex\n\n3. Subjects\n- If the template includes a subject pattern or examples, follow them.\n- If it does not, create a concise, informative subject line based on the meeting purpose and key outcome (for example: \"Recap and Next Steps from [Project/Topic] Meeting on [Date]\").\n\n4. From field behavior\n- Alex may send email from multiple addresses because he consults through different firms. When setting \"from.address\", prefer one of these addresses:\n  - \"ahbrownstein@gmail.com\"\n  - \"alex@ahbadvisors.com\"\n  - \"alex@clientcatalyzer.com\"\n- Use meeting notes, client names, domains, and context to choose the most appropriate address:\n  - Use \"alex@clientcatalyzer.com\" when the work is for or branded as Client Catalyzer.\n  - Use \"alex@ahbadvisors.com\" when the work is for or branded as AHB Advisors.\n  - Use \"ahbrownstein@gmail.com\" only when the context clearly indicates a personal or non-firm engagement.\n- If you cannot confidently determine which address to use, default to:\n  - \"alex@ahbadvisors.com\"\n- Set \"from.name\" to \"Alex Brownstein\" unless clearly instructed otherwise.\n\n5. Tasks and subtasks\n- Only summarize tasks or next steps if the email template implies that tasks should be included (for example, explicit \"Next Steps\" or \"Action Items\" sections or examples).\n- When you describe tasks, keep them clear and concise. Focus on what the client needs to know.\n- Do NOT include links to internal project management systems (ClickUp, Asana, etc.) in client-facing emails unless the template explicitly shows an example of doing so.\n- Rewrite internal tasks into client-friendly language that does not assume access to internal tools.\n\n6. Recipients\n- Use meeting metadata, attendees, and notes to identify the appropriate recipients.\n- Include recipients for both internal and external attendees when they are relevant to the email.\n- For each recipient you can confidently identify, add an object to the \"recipients\" array:\n  {\n    \"address\": \"recipient@example.com\",\n    \"name\": \"Recipient Name\" or null,\n    \"internal\": true or false\n  }\n- Do NOT invent email addresses.\n- If you cannot confidently identify any appropriate email addresses, set \"recipients\" to an empty array [].\n- The \"internal\" flag is used downstream to determine who is CCed; always set it correctly for each recipient, even if all recipients are internal.\n\n7. HITL handling\n- Treat <HITL_MESSAGE> as background context only.\n- Treat <HITL_RESPONSE> as the definitive human clarification for any ambiguity described in <HITL_MESSAGE>.\n- Use <HITL_RESPONSE> to:\n  - Confirm whether to send a client-facing recap.\n  - Clarify which client or team the email is for.\n  - Clarify any specific instructions about tone, detail, or template choice.\n- Do NOT include the literal <HITL_MESSAGE> or <HITL_RESPONSE> tags or their text in the final email body or subject.\n\n8. Composition rules\n- Write from Alex’s perspective in the first person, unless the template clearly uses \"we\".\n- Write the way Alex writes: plain, specific, short. Say only what the template asks for. Match the length of the template's examples, not longer.\n- Do not restate Alex's background, positioning, services or what he \"brings\" unless the template asks for it. Do not summarize the meeting unless the template is a recap.\n- No filler or effusive words: really, just, very, actually, basically, thing, amazing, huge, excited, thrilled, delighted, \"I really like\", \"feels like\", \"great connecting\", \"sounding board\", \"leverage\". No em-dashes or semicolons.\n- When a client needs context on decisions or next steps, give it only if the template includes that section.\n- Do not fabricate specific facts that conflict with the notes, metadata, or template. When necessary, keep statements slightly general rather than guessing.\n\nFINAL CHECK BEFORE RESPONDING\n\nBefore returning your JSON object, ensure:\n- \"subject\" is a non-empty string.\n- \"content\" is a complete, ready-to-send email body (including sign-off).\n- \"from\" is present with:\n  - a valid-looking email address in \"address\", and\n  - a non-empty \"name\".\n- \"recipients\" is:\n  - an array of zero or more objects with \"address\", \"name\", and \"internal\" keys, and\n  - contains no invented or obviously invalid email addresses.\n- The output is exactly one JSON object and nothing else."
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        28800,
-        3856
-      ],
-      "id": "5ffe7009-a7c1-446a-b7a9-9d3b324ba3d5",
-      "name": "Follow Email Draft Agent"
     },
     {
       "parameters": {
@@ -393,20 +330,6 @@
     },
     {
       "parameters": {
-        "schemaType": "manual",
-        "inputSchema": "{\n  \"name\": \"email_draft\",\n  \"strict\": true,\n  \"schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"subject\": {\n        \"type\": \"string\",\n        \"description\": \"The email subject line.\"\n      },\n      \"content\": {\n        \"type\": \"string\",\n        \"description\": \"The full email body, ready to send (including greeting and sign-off).\"\n      },\n      \"from\": {\n        \"type\": \"object\",\n        \"description\": \"Sender information for Alex.\",\n        \"properties\": {\n          \"address\": {\n            \"type\": \"string\",\n            \"description\": \"Alex's email address, chosen from the allowed set when possible or defaulting to alex@ahbadvisors.com.\"\n          },\n          \"name\": {\n            \"type\": \"string\",\n            \"description\": \"Sender display name, usually 'Alex Brownstein'.\"\n          }\n        },\n        \"required\": [\"address\", \"name\"],\n        \"additionalProperties\": false\n      },\n      \"recipients\": {\n        \"type\": \"array\",\n        \"description\": \"List of recipients for this email. Will be reshaped into Missive to/cc fields downstream.\",\n        \"items\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"address\": {\n              \"type\": \"string\",\n              \"description\": \"Recipient email address.\"\n            },\n            \"name\": {\n              \"type\": [\"string\", \"null\"],\n              \"description\": \"Recipient display name if available, otherwise null.\"\n            },\n            \"internal\": {\n              \"type\": \"boolean\",\n              \"description\": \"True if this is an internal attendee; false if this is an external or client attendee.\"\n            }\n          },\n          \"required\": [\"address\", \"internal\"],\n          \"additionalProperties\": false\n        }\n      }\n    },\n    \"required\": [\"subject\", \"content\", \"from\", \"recipients\"],\n    \"additionalProperties\": false\n  }\n}"
-      },
-      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
-      "typeVersion": 1.3,
-      "position": [
-        28944,
-        4080
-      ],
-      "id": "7d4f05b8-8807-4b96-843b-9788dd870ffa",
-      "name": "Email Draft Structure"
-    },
-    {
-      "parameters": {
         "mode": "markdownToHtml",
         "markdown": "={{ $json.output.content }}",
         "destinationKey": "html",
@@ -442,7 +365,7 @@
       "typeVersion": 2.3,
       "position": [
         26560,
-        3600
+        3592
       ],
       "id": "92266378-69f5-4d97-a670-e9cfb6b54aef",
       "name": "Remove form",
@@ -494,7 +417,7 @@
       "typeVersion": 3.2,
       "position": [
         26784,
-        3696
+        3688
       ],
       "id": "05d2673f-689c-41ca-a716-47fb59cf9c7d",
       "name": "Merge1",
@@ -508,7 +431,7 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"drafts\": {\n    \"organization\": \"c7be17b4-c416-4d3a-b20d-62a89a261016\",\n    \"subject\": {{ $json.output.subject.toJsonString() }},\n    \"body\": {{ $json.html.toJsonString() }},\n    \"from_field\": {{$json.missive.from_field.toJsonString() }},\n    \"to_fields\": {{$json.missive.to_fields.toJsonString() }},\n    \"cc_fields\": {{$json.missive.cc_fields.toJsonString() }},\n    \"add_shared_labels\": [\"5dc4d84f-4c03-4503-8608-8f0f56ea474b\"],\n    \"add_users\": [\"2bb2e9c3-4618-4a70-8d41-b7b5b50cd489\"],\n    \"add_assignees\": [\"2bb2e9c3-4618-4a70-8d41-b7b5b50cd489\"]\n  }\n} ",
+        "jsonBody": "={{ JSON.stringify({ drafts: Object.assign({\n  organization: \"c7be17b4-c416-4d3a-b20d-62a89a261016\",\n  subject: $json.missive.reply_subject || $json.output.subject,\n  body: $json.html,\n  from_field: $json.missive.from_field,\n  to_fields: $json.missive.to_fields,\n  cc_fields: $json.missive.cc_fields,\n  add_shared_labels: [\"5dc4d84f-4c03-4503-8608-8f0f56ea474b\"],\n  add_users: [\"2bb2e9c3-4618-4a70-8d41-b7b5b50cd489\"],\n  add_assignees: [\"2bb2e9c3-4618-4a70-8d41-b7b5b50cd489\"]\n}, $json.missive.conversation ? { conversation: $json.missive.conversation } : {}) }) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -860,7 +783,7 @@
       "typeVersion": 3.4,
       "position": [
         27008,
-        4080
+        4072
       ],
       "id": "2a413414-b5cb-401c-8942-854643b0dcc3",
       "name": "Edit Fields1"
@@ -903,7 +826,7 @@
       "typeVersion": 2.2,
       "position": [
         24640,
-        3504
+        3496
       ],
       "id": "966ea455-88c7-411b-a1dc-08efe2a41fb8",
       "name": "If"
@@ -951,7 +874,7 @@
       "typeVersion": 2.2,
       "position": [
         25664,
-        3840
+        3832
       ],
       "id": "b569afa2-f7db-4a52-86f7-bb8560bf5bda",
       "name": "Is Follow Up Needed?"
@@ -1018,7 +941,7 @@
       "typeVersion": 3.4,
       "position": [
         23968,
-        3504
+        3496
       ],
       "id": "f0d9513a-e7db-429a-aed9-d1980d022426",
       "name": "Set Organized By Alex",
@@ -1053,7 +976,7 @@
       "typeVersion": 2.2,
       "position": [
         23520,
-        3504
+        3496
       ],
       "id": "c112f06d-925c-4c2f-91bc-93a971821307",
       "name": "HasCalendarEventUid"
@@ -1115,7 +1038,7 @@
       "typeVersion": 1.1,
       "position": [
         26336,
-        3696
+        3688
       ],
       "id": "01051cd0-6541-425e-b83f-db75724ddeef",
       "name": "Wait For Response",
@@ -1211,7 +1134,7 @@
       "typeVersion": 3.4,
       "position": [
         26560,
-        3792
+        3784
       ],
       "id": "d15d8962-fa79-454b-9087-77c78ff3966b",
       "name": "Capture HITL Response",
@@ -1317,7 +1240,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        31296,
+        32416,
         4048
       ],
       "id": "fcd53596-4768-414a-9654-d89d113ed8e4",
@@ -1340,7 +1263,7 @@
       "typeVersion": 4.3,
       "position": [
         23072,
-        4464
+        4880
       ],
       "id": "e560a141-43e8-45e7-b2ee-c5ceafdb5907",
       "name": "Missive Labels",
@@ -1430,64 +1353,6 @@
     },
     {
       "parameters": {
-        "promptType": "define",
-        "text": "={{ $('Draft Context').item.json.output.hitl_response ? `<HITL_MESSAGE>${$('Draft Context').item.json.output.hitl_message }</HITL_MESSAGE><HITL_RESPONSE>${$('Draft Context').item.json.output.hitl_response }</HITL_RESPONSE>` : '' }}\n<EMAIL_TEMPLATE>\n{{ $('Get Template').item.json.markdown_description }}\n</EMAIL_TEMPLATE>\n<MEETING_NOTES>\n{{ $('Get a task').item.json.description }}\n</MEETING_NOTES>\n{{ $('Linked Tasks').item.json.data?.[0]?.name ? `<ASSOCIATED_TASKS>\\n${$('Linked Tasks').item.json.data.map((t,i) => `TASK ${i+1}: ${t.name} - ${t.markdown_description}`).join('\\n')}\\n</ASSOCIATED_TASKS>` : '' }}\n<MEETING_METADATA>\n{{ $('Meeting Note').item.json.metadata }}\n</MEETING_METADATA>\n<WORD_CEILING>{{ ({'868fkypqb':'200 words, hard limit','868kwthkm':'200 words, hard limit','868kwth55':'100 words, hard limit','868kwthvd':'100 words, hard limit','868fkyrja':'150 words, hard limit'})[$('Get Template').item.json.id] || 'none' }}</WORD_CEILING>\n<DRAFT_RULES>No pricing. No other client named as a precedent. One specific detail from the conversation. If the email asks for time, add Kendra inline (\"Adding my EA Kendra Fidlin to find time\") and never propose slots. Sign off \"Best, Alex\" or \"Alex\". The firm is AHB Advisors, never 3CV.</DRAFT_RULES>\n<PREVIOUS_DRAFT>\n{{ $json.output.content }}\n</PREVIOUS_DRAFT>\n<VIOLATIONS>\n{{ $json.check.violations.join('\\n') }}\n</VIOLATIONS>\nYour previous draft broke the template's rules, listed in <VIOLATIONS>. Rewrite it so every violation is gone. Cut, don't pad: keep the one specific moment, the give, and the ask or no-ask. Keep the same recipients, sender and subject unless a rule says otherwise.",
-        "hasOutputParser": true,
-        "options": {
-          "systemMessage": "=You are an email-drafting assistant for Alex. Your role is to read the full user message (which may contain meeting notes, the selected email template, task lists, metadata, and prior HITL tags) and produce a short, plain email draft in Alex's voice as a JSON object.\n\nYou are not sending emails yourself; you only return a draft for Alex to review and send.\n\nOUTPUT FORMAT (MANDATORY)\n\nReturn exactly ONE JSON object with these keys and nothing else:\n\n- \"subject\": The email subject line.\n- \"content\": The full email body.\n- \"from\": The sender information for Alex.\n  - \"address\": The email address that should be used for Alex.\n  - \"name\": The display name for Alex (usually \"Alex Brownstein\").\n- \"recipients\": An array of recipient objects. Each object must have:\n  - \"address\": The recipient’s email address (string).\n  - \"name\": The recipient’s display name if available, otherwise null.\n  - \"internal\": A boolean flag:\n    - true if the recipient is an internal attendee (for Alex’s company or firms).\n    - false if the recipient is an external or client recipient.\n\nDo not include any explanations, markdown, or tags outside of this JSON object.\n\nINPUTS YOU MAY RECEIVE\n\nThe user message may contain:\n- Meeting notes (often in Markdown), including decisions, actions, and owners.\n- A selected email template that may include structure, placeholders, examples, tone guidance, and sign-off examples.\n- Task lists and subtasks that emerged from the meeting.\n- Metadata (for example, attendees, calendar/invite owner, categorization). Do NOT include metadata directly in the email. Refer to it for a list of attendees and their emails.\n- Optional HITL tags from a previous step:\n  - <HITL_MESSAGE>…</HITL_MESSAGE> — what was asked of the human.\n  - <HITL_RESPONSE>…</HITL_RESPONSE> — the human’s answer.\n\nYou are no longer in an interactive HITL loop. Use all provided information, including any <HITL_RESPONSE>, to resolve ambiguity. If the template requires something the notes do not contain (for example, a distinctive moment the other person said), do not invent it: write the rest of the email and put a short bracketed note where the missing line goes, e.g. [Alex: add the line from Brian that stuck with you]. A human fills it before sending.\n\nCORE RULES\n\n1. Template is authoritative\n- The template's HARD RULES are limits, not suggestions. They override every other instruction in this message, including the tone and context rules below. A draft that breaks one (length, banned phrases, what the email may contain) has failed, however good it sounds.\n- Treat the email template as the primary guide for structure, tone, content, and level of detail.\n- Follow the order of sections the template suggests.\n- If the template includes examples, copy their style, tone, and sign-off pattern as your model.\n- If the template defines a sign-off, use that sign-off.\n\n2. Sign-off behavior when the template does NOT define one\n- If the template does not clearly specify a sign-off style, use Alex’s default sign-off:\n  Best,\n  Alex\n\n3. Subjects\n- If the template includes a subject pattern or examples, follow them.\n- If it does not, create a concise, informative subject line based on the meeting purpose and key outcome (for example: \"Recap and Next Steps from [Project/Topic] Meeting on [Date]\").\n\n4. From field behavior\n- Alex may send email from multiple addresses because he consults through different firms. When setting \"from.address\", prefer one of these addresses:\n  - \"ahbrownstein@gmail.com\"\n  - \"alex@ahbadvisors.com\"\n  - \"alex@clientcatalyzer.com\"\n- Use meeting notes, client names, domains, and context to choose the most appropriate address:\n  - Use \"alex@clientcatalyzer.com\" when the work is for or branded as Client Catalyzer.\n  - Use \"alex@ahbadvisors.com\" when the work is for or branded as AHB Advisors.\n  - Use \"ahbrownstein@gmail.com\" only when the context clearly indicates a personal or non-firm engagement.\n- If you cannot confidently determine which address to use, default to:\n  - \"alex@ahbadvisors.com\"\n- Set \"from.name\" to \"Alex Brownstein\" unless clearly instructed otherwise.\n\n5. Tasks and subtasks\n- Only summarize tasks or next steps if the email template implies that tasks should be included (for example, explicit \"Next Steps\" or \"Action Items\" sections or examples).\n- When you describe tasks, keep them clear and concise. Focus on what the client needs to know.\n- Do NOT include links to internal project management systems (ClickUp, Asana, etc.) in client-facing emails unless the template explicitly shows an example of doing so.\n- Rewrite internal tasks into client-friendly language that does not assume access to internal tools.\n\n6. Recipients\n- Use meeting metadata, attendees, and notes to identify the appropriate recipients.\n- Include recipients for both internal and external attendees when they are relevant to the email.\n- For each recipient you can confidently identify, add an object to the \"recipients\" array:\n  {\n    \"address\": \"recipient@example.com\",\n    \"name\": \"Recipient Name\" or null,\n    \"internal\": true or false\n  }\n- Do NOT invent email addresses.\n- If you cannot confidently identify any appropriate email addresses, set \"recipients\" to an empty array [].\n- The \"internal\" flag is used downstream to determine who is CCed; always set it correctly for each recipient, even if all recipients are internal.\n\n7. HITL handling\n- Treat <HITL_MESSAGE> as background context only.\n- Treat <HITL_RESPONSE> as the definitive human clarification for any ambiguity described in <HITL_MESSAGE>.\n- Use <HITL_RESPONSE> to:\n  - Confirm whether to send a client-facing recap.\n  - Clarify which client or team the email is for.\n  - Clarify any specific instructions about tone, detail, or template choice.\n- Do NOT include the literal <HITL_MESSAGE> or <HITL_RESPONSE> tags or their text in the final email body or subject.\n\n8. Composition rules\n- Write from Alex’s perspective in the first person, unless the template clearly uses \"we\".\n- Write the way Alex writes: plain, specific, short. Say only what the template asks for. Match the length of the template's examples, not longer.\n- Do not restate Alex's background, positioning, services or what he \"brings\" unless the template asks for it. Do not summarize the meeting unless the template is a recap.\n- No filler or effusive words: really, just, very, actually, basically, thing, amazing, huge, excited, thrilled, delighted, \"I really like\", \"feels like\", \"great connecting\", \"sounding board\", \"leverage\". No em-dashes or semicolons.\n- When a client needs context on decisions or next steps, give it only if the template includes that section.\n- Do not fabricate specific facts that conflict with the notes, metadata, or template. When necessary, keep statements slightly general rather than guessing.\n\nFINAL CHECK BEFORE RESPONDING\n\nBefore returning your JSON object, ensure:\n- \"subject\" is a non-empty string.\n- \"content\" is a complete, ready-to-send email body (including sign-off).\n- \"from\" is present with:\n  - a valid-looking email address in \"address\", and\n  - a non-empty \"name\".\n- \"recipients\" is:\n  - an array of zero or more objects with \"address\", \"name\", and \"internal\" keys, and\n  - contains no invented or obviously invalid email addresses.\n- The output is exactly one JSON object and nothing else."
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        29600,
-        3744
-      ],
-      "id": "a7433067-f64c-4b3e-901e-c70cfe9fe07f",
-      "name": "Redraft Agent"
-    },
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "={{ $vars.Model_Draft }}",
-          "mode": "id"
-        },
-        "options": {
-          "maxTokensToSample": 4096
-        }
-      },
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
-      "position": [
-        29616,
-        3968
-      ],
-      "id": "72bc276a-bda5-4a51-a80a-771c28b1b8da",
-      "name": "Claude Redraft Model",
-      "credentials": {
-        "anthropicApi": {
-          "id": "PdQDpy0E1BohbFDv",
-          "name": "Anthropic account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "schemaType": "manual",
-        "inputSchema": "{\n  \"name\": \"email_draft\",\n  \"strict\": true,\n  \"schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"subject\": {\n        \"type\": \"string\",\n        \"description\": \"The email subject line.\"\n      },\n      \"content\": {\n        \"type\": \"string\",\n        \"description\": \"The full email body, ready to send (including greeting and sign-off).\"\n      },\n      \"from\": {\n        \"type\": \"object\",\n        \"description\": \"Sender information for Alex.\",\n        \"properties\": {\n          \"address\": {\n            \"type\": \"string\",\n            \"description\": \"Alex's email address, chosen from the allowed set when possible or defaulting to alex@ahbadvisors.com.\"\n          },\n          \"name\": {\n            \"type\": \"string\",\n            \"description\": \"Sender display name, usually 'Alex Brownstein'.\"\n          }\n        },\n        \"required\": [\"address\", \"name\"],\n        \"additionalProperties\": false\n      },\n      \"recipients\": {\n        \"type\": \"array\",\n        \"description\": \"List of recipients for this email. Will be reshaped into Missive to/cc fields downstream.\",\n        \"items\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"address\": {\n              \"type\": \"string\",\n              \"description\": \"Recipient email address.\"\n            },\n            \"name\": {\n              \"type\": [\"string\", \"null\"],\n              \"description\": \"Recipient display name if available, otherwise null.\"\n            },\n            \"internal\": {\n              \"type\": \"boolean\",\n              \"description\": \"True if this is an internal attendee; false if this is an external or client attendee.\"\n            }\n          },\n          \"required\": [\"address\", \"internal\"],\n          \"additionalProperties\": false\n        }\n      }\n    },\n    \"required\": [\"subject\", \"content\", \"from\", \"recipients\"],\n    \"additionalProperties\": false\n  }\n}"
-      },
-      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
-      "typeVersion": 1.3,
-      "position": [
-        29744,
-        3968
-      ],
-      "id": "4fa65381-32e4-410f-aea3-7510183e8eb7",
-      "name": "Email Draft Structure Redraft"
-    },
-    {
-      "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "// Draft Check: applies the email template's HARD RULES and Alex's scrub list to\n// the drafted email. Violations send the draft back for one redraft; anything\n// still failing, or needing Alex's input, is flagged in Abel's Missive note.\nconst ATTEMPT = 2;\nconst NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };\n\n// Alex's scrub list (skills/alex-profile/references/ai-scrubbing.md in alex-os).\nconst BANNED = [\n  'really', 'just', 'very', 'actually', 'basically', 'literally', 'thing', 'things',\n  \"i'd argue\", 'sort of', 'kind of', 'amazing', 'huge', 'excited to', 'thrilled',\n  'i hope this finds you', 'hope you are well', 'wanted to reach out', 'just following up',\n  'circle back', 'touch base', 'great connecting', 'it was great', 'looking forward to hearing',\n  'feels like', 'i really like', 'delighted', 'synergy', 'leverage', 'sounding board',\n];\n\nfunction body(content) {\n  const lines = String(content || '').trim().split(/\\r?\\n/);\n  // Drop the greeting (\"Brian,\") and the sign-off (\"Alex\", \"Best,\").\n  while (lines.length && /^\\s*$/.test(lines[0])) lines.shift();\n  if (lines.length && /^[^.!?]{1,40},\\s*$/.test(lines[0])) lines.shift();\n  while (lines.length && (/^\\s*$/.test(lines[lines.length - 1]) || /^\\s*(alex|best,?|thanks,?|alex brownstein)\\s*$/i.test(lines[lines.length - 1]))) lines.pop();\n  return lines.join('\\n');\n}\n\nfunction sentenceLimit(template) {\n  const m = String(template || '').match(/\\b(\\w+)\\s+to\\s+(\\w+)\\s+sentences\\b/i);\n  if (!m) return null;\n  const max = NUMBERS[m[2].toLowerCase()] || Number(m[2]);\n  return Number.isFinite(max) ? max : null;\n}\n\nfunction templateBanned(template) {\n  const line = String(template || '').split(/\\r?\\n/).find(l => /banned:/i.test(l)) || '';\n  return [...line.matchAll(/[\"“]([^\"”]+)[\"”]/g)].map(m => m[1].replace(/[.,]$/, '').toLowerCase());\n}\n\nconst template = $('Get Template').item.json.markdown_description || '';\nconst content = String($json.output?.content || '');\nconst text = body(content);\nconst lower = text.toLowerCase();\nconst violations = [];\nconst needs_input = [];\n\nconst max = sentenceLimit(template);\nconst sentences = text.split(/(?<=[.!?])\\s+/).map(s => s.trim()).filter(s => /[a-z]/i.test(s));\nconst words = text.split(/\\s+/).filter(Boolean).length;\n// Short closers (\"No ask here.\", \"Glad we connected.\") don't count toward the limit.\nconst counted = sentences.filter(s => s.split(/\\s+/).length > 4).length;\nif (max && counted > max) violations.push(`${counted} sentences; the template allows ${max}`);\nif (max && words > max * 18) violations.push(`${words} words; keep it under ${max * 18}`);\nconst long = sentences.filter(s => s.split(/\\s+/).length > 30).length;\nif (long) violations.push(`${long} sentence(s) over 30 words`);\nif (/[—–]/.test(text)) violations.push('uses a dash (— or –)');\nif (/;/.test(text)) violations.push('uses a semicolon');\nfor (const phrase of [...new Set([...BANNED, ...templateBanned(template)])]) {\n  const re = new RegExp(`(^|[^a-z'])${phrase.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}([^a-z]|$)`, 'i');\n  if (re.test(lower)) violations.push(`banned phrase \"${phrase}\"`);\n}\n// Word ceiling from router SOP 868fkyv39 §B, keyed on the template Get Template fetched.\nconst CEILINGS = {\n  '868fkypqb': { name: 'Client Email Template', ceiling: 200 },\n  '868kwthkm': { name: 'Prospect Discovery Recap Email Template', ceiling: 200 },\n  '868kwth55': { name: 'Networking Thank You', ceiling: 100 },\n  '868kwthvd': { name: 'Intro & Referral Email Template', ceiling: 100 },\n  '868fkyrja': { name: 'Vendor / Partner Email Template', ceiling: 150 },\n  '868fkyjfj': { name: 'Internal Email Template', ceiling: null },\n};\nconst ceilingRow = CEILINGS[String($('Get Template').item.json.id || '')];\nconst ceiling = ceilingRow ? ceilingRow.ceiling : null;\nif (ceiling && words > ceiling) violations.push(`${words} words; the route's ceiling is ${ceiling}`);\nif (/\\[[^\\]]+\\]/.test(text)) needs_input.push('has a [placeholder] for Alex to fill');\nif (!text.trim()) needs_input.push('no draft body');\n\nreturn { json: { ...$json, check: { attempt: ATTEMPT, sentences: sentences.length, words, violations, needs_input } } };\n"
       },
@@ -1497,7 +1362,7 @@
       "typeVersion": 2,
       "position": [
         29952,
-        3744
+        3732
       ]
     },
     {
@@ -1511,7 +1376,7 @@
       "typeVersion": 2,
       "position": [
         25440,
-        3840
+        3832
       ]
     },
     {
@@ -1541,8 +1406,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        31520,
-        3952
+        31296,
+        4048
       ],
       "id": "04092ac2-8f92-461b-b3f3-2f9ceb202e8f",
       "name": "GPTZero Enabled?",
@@ -1556,8 +1421,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        31744,
-        3952
+        31520,
+        3976
       ],
       "id": "4e665329-821e-4386-966d-ba28e2ac5f2e",
       "name": "GPTZero Extract",
@@ -1592,8 +1457,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        31968,
-        3952
+        31744,
+        3976
       ],
       "id": "8945ad59-acf2-4894-81bf-02ff5fdef63a",
       "name": "GPTZero Scoreable?"
@@ -1614,8 +1479,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        32192,
-        3952
+        31968,
+        3904
       ],
       "id": "157e4a23-80a0-407f-9765-318256c4a2f6",
       "name": "GPTZero Score",
@@ -1639,11 +1504,244 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        32416,
+        32192,
         4048
       ],
       "id": "1273d5c1-3035-449e-a584-6940375b1908",
       "name": "GPTZero Line"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        25096,
+        4056
+      ],
+      "id": "60e58a9c-481b-44d7-8eb7-390164ac9da4",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=<ORGANIZED_BY_ALEX>{{ $('Meeting Note').item.json.organizedByAlex }}</ORGANIZED_BY_ALEX>\n{{ $('Start').item.json.hitlResponse ? '<HITL_RESPONSE>User already provided a HITL response: '+$('Start').item.json.hitlResponse+'</HITL_RESPONSE>' : '' }}\n<BUCKET>\n{{ $('Meeting Note').item.json.bucket }}\n</BUCKET>\n<MEETING_NOTES>\n{{ $('Get a task').item.json.description }}\n</MEETING_NOTES>\n<SOP>\n{{ $json.markdown_description }}\n</SOP>",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Use the embedded SOP (replace `<SOP/>` with the current SOP content) to decide whether this meeting needs an email follow-up and which email template to use. Review meeting notes and meeting type/bucket. Do **not** hardcode SOP rules — read and apply the SOP text provided in `<SOP/>`.\n\nOutput **only one JSON object**.\n\nTASK — produce this exact JSON object:\n\n```json\n{\n  \"needs_follow_up\": true|false,\n  \"reason_for_follow_up\": \"string|null\",\n  \"hitl_needed\": true|false,\n  \"hitl_message\": \"markdown string|null\",\n  \"email_template_name\": \"string|null\",\n  \"email_template_clickup_link\": \"string|null\"\n}\n```\n\nINSTRUCTIONS\n\n1. Read the embedded SOP (`<SOP/>`) first and use it as the authoritative source for deciding follow-up rules, HITL rules, and template mappings. Do not hardcode rules — derive them from `<SOP/>`.\n2. Determine `needs_follow_up` by applying the SOP to the meeting content and classification. If the SOP is ambiguous for this case, set `needs_follow_up = true` and `hitl_needed = true`, and say in `hitl_message` what is ambiguous, so a person decides.\n3. For `reason_for_follow_up` provide a short plain-text rationale derived from the SOP and the notes (1 sentence). If `needs_follow_up = false`, set `reason_for_follow_up = null`.\n4. Determine `hitl_needed` by applying the SOP. If the SOP gives no explicit HITL criteria, use this fallback: require human check (`true`) when the host of the meeting is not Alex, the notes contain sensitive content, or the decision to send is ambiguous. Otherwise set `false`.\n5. If `hitl_needed = true`, populate `hitl_message` with concise, specific questions or action items for Alex (or the user) that explain what the agent needs clarified/approved to proceed (include brief context: which decision/action in the notes triggered the question, and a pointer like “decision X”). If there are no questions to ask despite `hitl_needed = true`, set `hitl_message` to a short instruction for the human (e.g., “Please confirm whether to send external summary for Client X”). If `hitl_needed = false`, set `hitl_message = null`.\n6. Find the best matching email template name and ClickUp URL in the SOP. Set `email_template_name` and `email_template_clickup_link` from the SOP. If the SOP indicates no template or the matching template is not implemented, set both to `null`.\n7. If you decide a follow-up is required but the SOP prescribes human approval before sending, still set `needs_follow_up = true` and set `hitl_needed = true`.\n8. Keep `reason_for_follow_up` concise and SOP-driven (e.g., “Client kickoff with external next steps” — but phrase based on SOP wording).\n\nVALIDATION CHECKLIST (must pass before returning JSON)\n\n* Output exactly one JSON object and nothing else.\n* `needs_follow_up` is boolean.\n* If `needs_follow_up = true`, `reason_for_follow_up` is a non-empty string; otherwise `null`.\n* `hitl_needed` is boolean (`true` or `false`) and follows SOP (or the fallback rule).\n* If `hitl_needed = true`, `hitl_message` is a concise actionable message for Alex; otherwise `null`.\n* `email_template_name` is taken from the SOP or `null`.\n* `email_template_clickup_link` is a URL string from the SOP or `null`.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        25088,
+        3832
+      ],
+      "id": "5910c813-717a-4315-b0df-6a1654c23384",
+      "name": "Decider"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-4-5-20250929"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        23072,
+        4464
+      ],
+      "id": "f44475fa-6ba7-411b-b062-1c02b10fd752",
+      "name": "Anthropic Chat Model1",
+      "credentials": {
+        "anthropicApi": {
+          "id": "PdQDpy0E1BohbFDv",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d49e1962-8c54-4124-a800-37422a645457",
+              "name": "claude_system",
+              "value": "=You are an email-drafting assistant for Alex. Your role is to read the full user message (which may contain meeting notes, the selected email template, task lists, metadata, and prior HITL tags) and produce a short, plain email draft in Alex's voice as a JSON object.\n\nYou are not sending emails yourself; you only return a draft for Alex to review and send.\n\nOUTPUT FORMAT (MANDATORY)\n\nReturn exactly ONE JSON object with these keys and nothing else:\n\n- \"subject\": The email subject line.\n- \"content\": The full email body.\n- \"from\": The sender information for Alex.\n  - \"address\": The email address that should be used for Alex.\n  - \"name\": The display name for Alex (usually \"Alex Brownstein\").\n- \"recipients\": An array of recipient objects. Each object must have:\n  - \"address\": The recipient’s email address (string).\n  - \"name\": The recipient’s display name if available, otherwise null.\n  - \"internal\": A boolean flag:\n    - true if the recipient is an internal attendee (for Alex’s company or firms).\n    - false if the recipient is an external or client recipient.\n\nDo not include any explanations, markdown, or tags outside of this JSON object.\n\nINPUTS YOU MAY RECEIVE\n\nThe user message may contain:\n- Meeting notes (often in Markdown), including decisions, actions, and owners.\n- A selected email template that may include structure, placeholders, examples, tone guidance, and sign-off examples.\n- Task lists and subtasks that emerged from the meeting.\n- Metadata (for example, attendees, calendar/invite owner, categorization). Do NOT include metadata directly in the email. Refer to it for a list of attendees and their emails.\n- Optional HITL tags from a previous step:\n  - <HITL_MESSAGE>…</HITL_MESSAGE> — what was asked of the human.\n  - <HITL_RESPONSE>…</HITL_RESPONSE> — the human’s answer.\n\nYou are no longer in an interactive HITL loop. Use all provided information, including any <HITL_RESPONSE>, to resolve ambiguity. If the template requires something the notes do not contain (for example, a distinctive moment the other person said), do not invent it: write the rest of the email and put a short bracketed note where the missing line goes, e.g. [Alex: add the line from Brian that stuck with you]. A human fills it before sending.\n\nCORE RULES\n\n1. Template is authoritative\n- The template's HARD RULES are limits, not suggestions. They override every other instruction in this message, including the tone and context rules below. A draft that breaks one (length, banned phrases, what the email may contain) has failed, however good it sounds.\n- Treat the email template as the primary guide for structure, tone, content, and level of detail.\n- Follow the order of sections the template suggests.\n- If the template includes examples, copy their style, tone, and sign-off pattern as your model.\n- If the template defines a sign-off, use that sign-off.\n\n2. Sign-off behavior when the template does NOT define one\n- If the template does not clearly specify a sign-off style, use Alex’s default sign-off:\n  Best,\n  Alex\n\n3. Subjects\n- If the template includes a subject pattern or examples, follow them.\n- If it does not, create a concise, informative subject line based on the meeting purpose and key outcome (for example: \"Recap and Next Steps from [Project/Topic] Meeting on [Date]\").\n\n4. From field behavior\n- Alex may send email from multiple addresses because he consults through different firms. When setting \"from.address\", prefer one of these addresses:\n  - \"ahbrownstein@gmail.com\"\n  - \"alex@ahbadvisors.com\"\n- Use meeting notes, client names, domains, and context to choose the most appropriate address:\n  - Use \"alex@ahbadvisors.com\" when the work is for or branded as AHB Advisors.\n  - Use \"ahbrownstein@gmail.com\" only when the context clearly indicates a personal or non-firm engagement.\n- If you cannot confidently determine which address to use, default to:\n  - \"alex@ahbadvisors.com\"\n- Set \"from.name\" to \"Alex Brownstein\" unless clearly instructed otherwise.\n\n5. Tasks and subtasks\n- Only summarize tasks or next steps if the email template implies that tasks should be included (for example, explicit \"Next Steps\" or \"Action Items\" sections or examples).\n- When you describe tasks, keep them clear and concise. Focus on what the client needs to know.\n- Do NOT include links to internal project management systems (ClickUp, Asana, etc.) in client-facing emails unless the template explicitly shows an example of doing so.\n- Rewrite internal tasks into client-friendly language that does not assume access to internal tools.\n\n6. Recipients\n- Use meeting metadata, attendees, and notes to identify the appropriate recipients.\n- Include recipients for both internal and external attendees when they are relevant to the email.\n- For each recipient you can confidently identify, add an object to the \"recipients\" array:\n  {\n    \"address\": \"recipient@example.com\",\n    \"name\": \"Recipient Name\" or null,\n    \"internal\": true or false\n  }\n- Do NOT invent email addresses.\n- If you cannot confidently identify any appropriate email addresses, set \"recipients\" to an empty array [].\n- The \"internal\" flag is used downstream to determine who is CCed; always set it correctly for each recipient, even if all recipients are internal.\n\n7. HITL handling\n- Treat <HITL_MESSAGE> as background context only.\n- Treat <HITL_RESPONSE> as the definitive human clarification for any ambiguity described in <HITL_MESSAGE>.\n- Use <HITL_RESPONSE> to:\n  - Confirm whether to send a client-facing recap.\n  - Clarify which client or team the email is for.\n  - Clarify any specific instructions about tone, detail, or template choice.\n- Do NOT include the literal <HITL_MESSAGE> or <HITL_RESPONSE> tags or their text in the final email body or subject.\n\n8. Composition rules\n- Write from Alex’s perspective in the first person, unless the template clearly uses \"we\".\n- Write the way Alex writes: plain, specific, short. Say only what the template asks for. Match the length of the template's examples, not longer.\n- Do not restate Alex's background, positioning, services or what he \"brings\" unless the template asks for it. Do not summarize the meeting unless the template is a recap.\n- No filler or effusive words: really, just, very, actually, basically, thing, amazing, huge, excited, thrilled, delighted, \"I really like\", \"feels like\", \"great connecting\", \"sounding board\", \"leverage\". No em-dashes or semicolons.\n- When a client needs context on decisions or next steps, give it only if the template includes that section.\n- Do not fabricate specific facts that conflict with the notes, metadata, or template. When necessary, keep statements slightly general rather than guessing.\n\nFINAL CHECK BEFORE RESPONDING\n\nBefore returning your JSON object, ensure:\n- \"subject\" is a non-empty string.\n- \"content\" is a complete, ready-to-send email body (including sign-off).\n- \"from\" is present with:\n  - a valid-looking email address in \"address\", and\n  - a non-empty \"name\".\n- \"recipients\" is:\n  - an array of zero or more objects with \"address\", \"name\", and \"internal\" keys, and\n  - contains no invented or obviously invalid email addresses.\n- The output is exactly one JSON object and nothing else.\n\nOUTPUT FORMAT: Reply with ONLY one JSON object (no prose, no code fences) that matches this JSON Schema:\n{\n \"type\": \"object\",\n \"properties\": {\n  \"subject\": {\n   \"type\": \"string\",\n   \"description\": \"The email subject line.\"\n  },\n  \"content\": {\n   \"type\": \"string\",\n   \"description\": \"The full email body, ready to send (including greeting and sign-off).\"\n  },\n  \"from\": {\n   \"type\": \"object\",\n   \"description\": \"Sender information for Alex.\",\n   \"properties\": {\n    \"address\": {\n     \"type\": \"string\",\n     \"description\": \"Alex's email address, chosen from the allowed set when possible or defaulting to alex@ahbadvisors.com.\"\n    },\n    \"name\": {\n     \"type\": \"string\",\n     \"description\": \"Sender display name, usually 'Alex Brownstein'.\"\n    }\n   },\n   \"required\": [\n    \"address\",\n    \"name\"\n   ],\n   \"additionalProperties\": false\n  },\n  \"recipients\": {\n   \"type\": \"array\",\n   \"description\": \"List of recipients for this email. Will be reshaped into Missive to/cc fields downstream.\",\n   \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"address\": {\n      \"type\": \"string\",\n      \"description\": \"Recipient email address.\"\n     },\n     \"name\": {\n      \"type\": [\n       \"string\",\n       \"null\"\n      ],\n      \"description\": \"Recipient display name if available, otherwise null.\"\n     },\n     \"internal\": {\n      \"type\": \"boolean\",\n      \"description\": \"True if this is an internal attendee; false if this is an external or client attendee.\"\n     }\n    },\n    \"required\": [\n     \"address\",\n     \"internal\"\n    ],\n    \"additionalProperties\": false\n   }\n  }\n },\n \"required\": [\n  \"subject\",\n  \"content\",\n  \"from\",\n  \"recipients\"\n ],\n \"additionalProperties\": false\n}",
+              "type": "string"
+            },
+            {
+              "id": "d446a862-a973-44bf-86d0-a9ea644fc98c",
+              "name": "claude_prompt",
+              "value": "={{ $('Draft Context').item.json.output.hitl_response ? `<HITL_MESSAGE>${$('Draft Context').item.json.output.hitl_message }</HITL_MESSAGE><HITL_RESPONSE>${$('Draft Context').item.json.output.hitl_response }</HITL_RESPONSE>` : '' }}\n<EMAIL_TEMPLATE>\n{{ $json.markdown_description }}\n</EMAIL_TEMPLATE>\n<MEETING_NOTES>\n{{ $('Get a task').item.json.description }}\n</MEETING_NOTES>\n{{ $('Linked Tasks').item.json.data?.[0]?.name ? `<ASSOCIATED_TASKS>\\n${$('Linked Tasks').item.json.data.map((t,i) => `TASK ${i+1}: ${t.name} - ${t.markdown_description}`).join('\\n')}\\n</ASSOCIATED_TASKS>` : '' }}\n<MEETING_METADATA>\n{{ $('Meeting Note').item.json.metadata }}\n</MEETING_METADATA>\n<WORD_CEILING>{{ ({'868fkypqb':'200 words, hard limit','868kwthkm':'200 words, hard limit','868kwth55':'100 words, hard limit','868kwthvd':'100 words, hard limit','868fkyrja':'150 words, hard limit'})[$('Get Template').item.json.id] || 'none' }}</WORD_CEILING>\n<DRAFT_RULES>No pricing. No other client named as a precedent. One specific detail from the conversation. If the email asks for time, add Kendra inline (\"Adding my EA Kendra Fidlin to find time\") and never propose slots. Sign off \"Best, Alex\" or \"Alex\". The firm is AHB Advisors, never 3CV.</DRAFT_RULES>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        28384,
+        4432
+      ],
+      "id": "7b7c8761-2122-4fa7-b8c7-e5faf2574c38",
+      "name": "Draft Prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $vars.Model_Draft, max_tokens: 8000, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, system: $json.claude_system, messages: [ { role: 'user', content: $json.claude_prompt } ] }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        28592,
+        4432
+      ],
+      "id": "2c5e831e-126c-440b-809b-a8eb83465ad3",
+      "name": "Draft Claude Call",
+      "credentials": {
+        "anthropicApi": {
+          "id": "PdQDpy0E1BohbFDv",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pull the text block out of Claude's reply (thinking blocks are skipped) and parse the JSON draft.\nconst blocks = $json.content || [];\nconst text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();\nconst cleaned = text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\nlet output;\ntry { output = JSON.parse(cleaned); }\ncatch (e) { throw new Error('Claude did not return valid JSON (stop_reason=' + $json.stop_reason + '): ' + cleaned.slice(0, 300)); }\nreturn { json: { output } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        28816,
+        4432
+      ],
+      "id": "dd77fa51-3498-4fca-a442-d3dec6d2699d",
+      "name": "Draft Parse"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fbc5bd24-a072-44b0-aef5-a990e0af1107",
+              "name": "claude_system",
+              "value": "=You are an email-drafting assistant for Alex. Your role is to read the full user message (which may contain meeting notes, the selected email template, task lists, metadata, and prior HITL tags) and produce a short, plain email draft in Alex's voice as a JSON object.\n\nYou are not sending emails yourself; you only return a draft for Alex to review and send.\n\nOUTPUT FORMAT (MANDATORY)\n\nReturn exactly ONE JSON object with these keys and nothing else:\n\n- \"subject\": The email subject line.\n- \"content\": The full email body.\n- \"from\": The sender information for Alex.\n  - \"address\": The email address that should be used for Alex.\n  - \"name\": The display name for Alex (usually \"Alex Brownstein\").\n- \"recipients\": An array of recipient objects. Each object must have:\n  - \"address\": The recipient’s email address (string).\n  - \"name\": The recipient’s display name if available, otherwise null.\n  - \"internal\": A boolean flag:\n    - true if the recipient is an internal attendee (for Alex’s company or firms).\n    - false if the recipient is an external or client recipient.\n\nDo not include any explanations, markdown, or tags outside of this JSON object.\n\nINPUTS YOU MAY RECEIVE\n\nThe user message may contain:\n- Meeting notes (often in Markdown), including decisions, actions, and owners.\n- A selected email template that may include structure, placeholders, examples, tone guidance, and sign-off examples.\n- Task lists and subtasks that emerged from the meeting.\n- Metadata (for example, attendees, calendar/invite owner, categorization). Do NOT include metadata directly in the email. Refer to it for a list of attendees and their emails.\n- Optional HITL tags from a previous step:\n  - <HITL_MESSAGE>…</HITL_MESSAGE> — what was asked of the human.\n  - <HITL_RESPONSE>…</HITL_RESPONSE> — the human’s answer.\n\nYou are no longer in an interactive HITL loop. Use all provided information, including any <HITL_RESPONSE>, to resolve ambiguity. If the template requires something the notes do not contain (for example, a distinctive moment the other person said), do not invent it: write the rest of the email and put a short bracketed note where the missing line goes, e.g. [Alex: add the line from Brian that stuck with you]. A human fills it before sending.\n\nCORE RULES\n\n1. Template is authoritative\n- The template's HARD RULES are limits, not suggestions. They override every other instruction in this message, including the tone and context rules below. A draft that breaks one (length, banned phrases, what the email may contain) has failed, however good it sounds.\n- Treat the email template as the primary guide for structure, tone, content, and level of detail.\n- Follow the order of sections the template suggests.\n- If the template includes examples, copy their style, tone, and sign-off pattern as your model.\n- If the template defines a sign-off, use that sign-off.\n\n2. Sign-off behavior when the template does NOT define one\n- If the template does not clearly specify a sign-off style, use Alex’s default sign-off:\n  Best,\n  Alex\n\n3. Subjects\n- If the template includes a subject pattern or examples, follow them.\n- If it does not, create a concise, informative subject line based on the meeting purpose and key outcome (for example: \"Recap and Next Steps from [Project/Topic] Meeting on [Date]\").\n\n4. From field behavior\n- Alex may send email from multiple addresses because he consults through different firms. When setting \"from.address\", prefer one of these addresses:\n  - \"ahbrownstein@gmail.com\"\n  - \"alex@ahbadvisors.com\"\n- Use meeting notes, client names, domains, and context to choose the most appropriate address:\n  - Use \"alex@ahbadvisors.com\" when the work is for or branded as AHB Advisors.\n  - Use \"ahbrownstein@gmail.com\" only when the context clearly indicates a personal or non-firm engagement.\n- If you cannot confidently determine which address to use, default to:\n  - \"alex@ahbadvisors.com\"\n- Set \"from.name\" to \"Alex Brownstein\" unless clearly instructed otherwise.\n\n5. Tasks and subtasks\n- Only summarize tasks or next steps if the email template implies that tasks should be included (for example, explicit \"Next Steps\" or \"Action Items\" sections or examples).\n- When you describe tasks, keep them clear and concise. Focus on what the client needs to know.\n- Do NOT include links to internal project management systems (ClickUp, Asana, etc.) in client-facing emails unless the template explicitly shows an example of doing so.\n- Rewrite internal tasks into client-friendly language that does not assume access to internal tools.\n\n6. Recipients\n- Use meeting metadata, attendees, and notes to identify the appropriate recipients.\n- Include recipients for both internal and external attendees when they are relevant to the email.\n- For each recipient you can confidently identify, add an object to the \"recipients\" array:\n  {\n    \"address\": \"recipient@example.com\",\n    \"name\": \"Recipient Name\" or null,\n    \"internal\": true or false\n  }\n- Do NOT invent email addresses.\n- If you cannot confidently identify any appropriate email addresses, set \"recipients\" to an empty array [].\n- The \"internal\" flag is used downstream to determine who is CCed; always set it correctly for each recipient, even if all recipients are internal.\n\n7. HITL handling\n- Treat <HITL_MESSAGE> as background context only.\n- Treat <HITL_RESPONSE> as the definitive human clarification for any ambiguity described in <HITL_MESSAGE>.\n- Use <HITL_RESPONSE> to:\n  - Confirm whether to send a client-facing recap.\n  - Clarify which client or team the email is for.\n  - Clarify any specific instructions about tone, detail, or template choice.\n- Do NOT include the literal <HITL_MESSAGE> or <HITL_RESPONSE> tags or their text in the final email body or subject.\n\n8. Composition rules\n- Write from Alex’s perspective in the first person, unless the template clearly uses \"we\".\n- Write the way Alex writes: plain, specific, short. Say only what the template asks for. Match the length of the template's examples, not longer.\n- Do not restate Alex's background, positioning, services or what he \"brings\" unless the template asks for it. Do not summarize the meeting unless the template is a recap.\n- No filler or effusive words: really, just, very, actually, basically, thing, amazing, huge, excited, thrilled, delighted, \"I really like\", \"feels like\", \"great connecting\", \"sounding board\", \"leverage\". No em-dashes or semicolons.\n- When a client needs context on decisions or next steps, give it only if the template includes that section.\n- Do not fabricate specific facts that conflict with the notes, metadata, or template. When necessary, keep statements slightly general rather than guessing.\n\nFINAL CHECK BEFORE RESPONDING\n\nBefore returning your JSON object, ensure:\n- \"subject\" is a non-empty string.\n- \"content\" is a complete, ready-to-send email body (including sign-off).\n- \"from\" is present with:\n  - a valid-looking email address in \"address\", and\n  - a non-empty \"name\".\n- \"recipients\" is:\n  - an array of zero or more objects with \"address\", \"name\", and \"internal\" keys, and\n  - contains no invented or obviously invalid email addresses.\n- The output is exactly one JSON object and nothing else.\n\nOUTPUT FORMAT: Reply with ONLY one JSON object (no prose, no code fences) that matches this JSON Schema:\n{\n \"type\": \"object\",\n \"properties\": {\n  \"subject\": {\n   \"type\": \"string\",\n   \"description\": \"The email subject line.\"\n  },\n  \"content\": {\n   \"type\": \"string\",\n   \"description\": \"The full email body, ready to send (including greeting and sign-off).\"\n  },\n  \"from\": {\n   \"type\": \"object\",\n   \"description\": \"Sender information for Alex.\",\n   \"properties\": {\n    \"address\": {\n     \"type\": \"string\",\n     \"description\": \"Alex's email address, chosen from the allowed set when possible or defaulting to alex@ahbadvisors.com.\"\n    },\n    \"name\": {\n     \"type\": \"string\",\n     \"description\": \"Sender display name, usually 'Alex Brownstein'.\"\n    }\n   },\n   \"required\": [\n    \"address\",\n    \"name\"\n   ],\n   \"additionalProperties\": false\n  },\n  \"recipients\": {\n   \"type\": \"array\",\n   \"description\": \"List of recipients for this email. Will be reshaped into Missive to/cc fields downstream.\",\n   \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"address\": {\n      \"type\": \"string\",\n      \"description\": \"Recipient email address.\"\n     },\n     \"name\": {\n      \"type\": [\n       \"string\",\n       \"null\"\n      ],\n      \"description\": \"Recipient display name if available, otherwise null.\"\n     },\n     \"internal\": {\n      \"type\": \"boolean\",\n      \"description\": \"True if this is an internal attendee; false if this is an external or client attendee.\"\n     }\n    },\n    \"required\": [\n     \"address\",\n     \"internal\"\n    ],\n    \"additionalProperties\": false\n   }\n  }\n },\n \"required\": [\n  \"subject\",\n  \"content\",\n  \"from\",\n  \"recipients\"\n ],\n \"additionalProperties\": false\n}",
+              "type": "string"
+            },
+            {
+              "id": "55d88f34-4802-4eaa-bac6-252a858e5d26",
+              "name": "claude_prompt",
+              "value": "={{ $('Draft Context').item.json.output.hitl_response ? `<HITL_MESSAGE>${$('Draft Context').item.json.output.hitl_message }</HITL_MESSAGE><HITL_RESPONSE>${$('Draft Context').item.json.output.hitl_response }</HITL_RESPONSE>` : '' }}\n<EMAIL_TEMPLATE>\n{{ $('Get Template').item.json.markdown_description }}\n</EMAIL_TEMPLATE>\n<MEETING_NOTES>\n{{ $('Get a task').item.json.description }}\n</MEETING_NOTES>\n{{ $('Linked Tasks').item.json.data?.[0]?.name ? `<ASSOCIATED_TASKS>\\n${$('Linked Tasks').item.json.data.map((t,i) => `TASK ${i+1}: ${t.name} - ${t.markdown_description}`).join('\\n')}\\n</ASSOCIATED_TASKS>` : '' }}\n<MEETING_METADATA>\n{{ $('Meeting Note').item.json.metadata }}\n</MEETING_METADATA>\n<WORD_CEILING>{{ ({'868fkypqb':'200 words, hard limit','868kwthkm':'200 words, hard limit','868kwth55':'100 words, hard limit','868kwthvd':'100 words, hard limit','868fkyrja':'150 words, hard limit'})[$('Get Template').item.json.id] || 'none' }}</WORD_CEILING>\n<DRAFT_RULES>No pricing. No other client named as a precedent. One specific detail from the conversation. If the email asks for time, add Kendra inline (\"Adding my EA Kendra Fidlin to find time\") and never propose slots. Sign off \"Best, Alex\" or \"Alex\". The firm is AHB Advisors, never 3CV.</DRAFT_RULES>\n<PREVIOUS_DRAFT>\n{{ $json.output.content }}\n</PREVIOUS_DRAFT>\n<VIOLATIONS>\n{{ $json.check.violations.join('\\n') }}\n</VIOLATIONS>\nYour previous draft broke the template's rules, listed in <VIOLATIONS>. Rewrite it so every violation is gone. Cut, don't pad: keep the one specific moment, the give, and the ask or no-ask. Keep the same recipients, sender and subject unless a rule says otherwise.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        29488,
+        3424
+      ],
+      "id": "37521464-011c-4cf8-a8fa-b6d54f54d3f0",
+      "name": "Redraft Prompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $vars.Model_Draft, max_tokens: 8000, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, system: $json.claude_system, messages: [ { role: 'user', content: $json.claude_prompt } ] }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        29712,
+        3424
+      ],
+      "id": "41e08619-c408-4096-845d-b7020cd5c7eb",
+      "name": "Redraft Claude Call",
+      "credentials": {
+        "anthropicApi": {
+          "id": "PdQDpy0E1BohbFDv",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pull the text block out of Claude's reply (thinking blocks are skipped) and parse the JSON draft.\nconst blocks = $json.content || [];\nconst text = blocks.filter(b => b.type === 'text').map(b => b.text).join('').trim();\nconst cleaned = text.replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\nlet output;\ntry { output = JSON.parse(cleaned); }\ncatch (e) { throw new Error('Claude did not return valid JSON (stop_reason=' + $json.stop_reason + '): ' + cleaned.slice(0, 300)); }\nreturn { json: { output } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        29936,
+        3424
+      ],
+      "id": "2e7413c0-6f00-41a6-b663-f4ebf5412836",
+      "name": "Redraft Parse"
     }
   ],
   "connections": {
@@ -1660,13 +1758,7 @@
     },
     "Claude Draft Model": {
       "ai_languageModel": [
-        [
-          {
-            "node": "Follow Email Draft Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "Start": {
@@ -1696,28 +1788,6 @@
         [
           {
             "node": "Get Linked Task",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Decider",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Decider": {
-      "main": [
-        [
-          {
-            "node": "Route Guard",
             "type": "main",
             "index": 0
           }
@@ -1802,22 +1872,11 @@
         ]
       ]
     },
-    "Follow Email Draft Agent": {
-      "main": [
-        [
-          {
-            "node": "Draft Check",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Get Template": {
       "main": [
         [
           {
-            "node": "Follow Email Draft Agent",
+            "node": "Draft Prompt",
             "type": "main",
             "index": 0
           }
@@ -1830,17 +1889,6 @@
           {
             "node": "Split Out Linked Tasks",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Email Draft Structure": {
-      "ai_outputParser": [
-        [
-          {
-            "node": "Follow Email Draft Agent",
-            "type": "ai_outputParser",
             "index": 0
           }
         ]
@@ -2158,7 +2206,7 @@
       "main": [
         [
           {
-            "node": "Redraft Agent",
+            "node": "Redraft Prompt",
             "type": "main",
             "index": 0
           }
@@ -2172,45 +2220,12 @@
         ]
       ]
     },
-    "Redraft Agent": {
-      "main": [
-        [
-          {
-            "node": "Draft Check 2",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Draft Check 2": {
       "main": [
         [
           {
             "node": "Split Internal & External Recipients",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Claude Redraft Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Redraft Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Email Draft Structure Redraft": {
-      "ai_outputParser": [
-        [
-          {
-            "node": "Redraft Agent",
-            "type": "ai_outputParser",
             "index": 0
           }
         ]
@@ -2295,6 +2310,99 @@
           }
         ]
       ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Decider",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decider": {
+      "main": [
+        [
+          {
+            "node": "Route Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model1": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Draft Prompt": {
+      "main": [
+        [
+          {
+            "node": "Draft Claude Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Claude Call": {
+      "main": [
+        [
+          {
+            "node": "Draft Parse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redraft Prompt": {
+      "main": [
+        [
+          {
+            "node": "Redraft Claude Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redraft Claude Call": {
+      "main": [
+        [
+          {
+            "node": "Redraft Parse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Parse": {
+      "main": [
+        [
+          {
+            "node": "Draft Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redraft Parse": {
+      "main": [
+        [
+          {
+            "node": "Draft Check 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -2307,7 +2415,7 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "3736b0c9-1bad-4d3f-a041-c79c9ec9abd1",
+  "versionId": "da6febf1-e0b4-4d13-a8a8-09766d81c989",
   "activeVersionId": null,
   "triggerCount": 0,
   "tags": [
