@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-02T20:42:33.472Z",
+  "updatedAt": "2026-12-11T21:15:37.881Z",
   "createdAt": "2025-09-29T18:24:20.615Z",
   "id": "CSUlliGpgb4JDqBE",
   "name": "[1] Capture Transcript",
@@ -71,10 +71,10 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5-mini",
-          "mode": "list",
-          "cachedResultName": "gpt-5-mini"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
+        "builtInTools": {},
         "options": {
           "reasoningEffort": "low"
         }
@@ -82,9 +82,9 @@
       "id": "9015a44a-982f-45a8-b9bf-c172b91bdd5d",
       "name": "OpenAI Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "typeVersion": 1.3,
       "position": [
-        5416,
+        5424,
         -16
       ],
       "credentials": {
@@ -157,10 +157,10 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5.1",
-          "mode": "list",
-          "cachedResultName": "gpt-5.1"
+          "value": "={{ $vars.Model_Agent }}",
+          "mode": "id"
         },
+        "builtInTools": {},
         "options": {
           "reasoningEffort": "medium",
           "timeout": 200000
@@ -169,7 +169,7 @@
       "id": "992698d6-5dfd-49cf-9f11-9b90277df6aa",
       "name": "OpenAI Chat Model1",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "typeVersion": 1.3,
       "position": [
         5984,
         -16
@@ -267,9 +267,9 @@
       "id": "35d8bfce-c910-43f2-ba76-8b11e278abf0",
       "name": "Meeting Note Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
+      "typeVersion": 3,
       "position": [
-        6040,
+        6048,
         -240
       ],
       "retryOnFail": true,
@@ -288,7 +288,7 @@
       "id": "72394195-e60a-4488-9a10-40b2285b1d96",
       "name": "Categorization Agent",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
+      "typeVersion": 3,
       "position": [
         5408,
         -240
@@ -361,7 +361,7 @@
       "typeVersion": 1,
       "position": [
         7248,
-        -388
+        -384
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -716,7 +716,7 @@
       "typeVersion": 1,
       "position": [
         7696,
-        -292
+        -288
       ]
     },
     {
@@ -849,10 +849,10 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "gpt-5-nano",
-          "mode": "list",
-          "cachedResultName": "gpt-5-nano"
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
         },
+        "builtInTools": {},
         "options": {
           "reasoningEffort": "low"
         }
@@ -860,9 +860,9 @@
       "id": "f9cd26c5-9c0a-44ab-bf5b-bc6ba16e87a3",
       "name": "OpenAI Chat Model2",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
+      "typeVersion": 1.3,
       "position": [
-        6968,
+        6976,
         80
       ],
       "credentials": {
@@ -884,7 +884,7 @@
       "id": "0ff666e7-7ab9-44d5-bdf0-9eb0261fa56a",
       "name": "Meeting Overview",
       "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
+      "typeVersion": 3,
       "position": [
         6896,
         -144
@@ -965,7 +965,7 @@
       "typeVersion": 3.2,
       "position": [
         7472,
-        -292
+        -288
       ]
     },
     {
@@ -999,7 +999,7 @@
       "typeVersion": 2.2,
       "position": [
         6960,
-        -440
+        -448
       ]
     },
     {
@@ -1467,7 +1467,7 @@
       "typeVersion": 1,
       "position": [
         7248,
-        -580
+        -576
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -1825,7 +1825,7 @@
       "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1,
       "position": [
-        5544,
+        5552,
         -16
       ]
     },
@@ -2493,7 +2493,7 @@
   },
   "staticData": {
     "node:New Transcript": {
-      "lastTimeChecked": "2026-11-08T09:00:05Z"
+      "lastTimeChecked": "2026-12-13T09:00:38Z"
     },
     "node:Schedule Trigger": {
       "recurrenceRules": [
@@ -2504,8 +2504,8 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "876b14a9-a571-40b8-85be-729c75cbabd1",
-  "activeVersionId": "876b14a9-a571-40b8-85be-729c75cbabd1",
+  "versionId": "915110e8-db21-4179-809d-c0aae3f3c4ca",
+  "activeVersionId": "915110e8-db21-4179-809d-c0aae3f3c4ca",
   "triggerCount": 3,
   "tags": [
     {
