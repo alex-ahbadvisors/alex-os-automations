@@ -11,8 +11,8 @@
         "rule": {
           "interval": [
             {
-              "triggerAtHour": 7,
-              "triggerAtMinute": 45
+              "field": "cronExpression",
+              "expression": "45 7 * * 1-5"
             }
           ]
         }
@@ -20,7 +20,7 @@
       "id": "9c58d8ef-4fc6-474a-ae05-62e742394381",
       "name": "7:45 AM Weekday Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
+      "typeVersion": 1.3,
       "position": [
         10384,
         8048
@@ -547,28 +547,33 @@
     },
     {
       "parameters": {
-        "operation": "createFromText",
-        "content": "={{ $('Build Metadata').first().json.briefMarkdown }}",
-        "name": "={{ DateTime.now().setZone('America/New_York').toFormat('yyyy-MM-dd') + \" — COS Brief\" }}",
-        "driveId": {
-          "__rl": true,
-          "value": "My Drive",
-          "mode": "list",
-          "cachedResultName": "My Drive",
-          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "uploadType",
+              "value": "multipart"
+            },
+            {
+              "name": "fields",
+              "value": "id,webViewLink"
+            }
+          ]
         },
-        "folderId": {
-          "__rl": true,
-          "value": "1jJHZSfUUBfXnHQyAFqAxP4n76MOwZf20",
-          "mode": "id",
-          "cachedResultName": "/ (Root folder)"
-        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "=multipart/related; boundary=cos_brief_{{ $execution.id }}",
+        "body": "=--cos_brief_{{ $execution.id }}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{\"name\":\"{{ $json.date }} — COS Brief.md\",\"mimeType\":\"text/markdown\",\"parents\":[\"1jJHZSfUUBfXnHQyAFqAxP4n76MOwZf20\"]}\r\n--cos_brief_{{ $execution.id }}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n{{ $json.briefMarkdown }}\r\n--cos_brief_{{ $execution.id }}--\r\n",
         "options": {}
       },
       "id": "5358668e-1078-40dc-b405-3b45d35e4c00",
-      "name": "Create file from text",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "name": "Upload COS brief markdown",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         12176,
         8048
@@ -652,7 +657,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Collect URLs from created artifacts for downstream notifications\nconst metadata = $('Build Metadata').first().json;\nconst cuTask = $('Create a task').first().json;\nconst gdriveDoc = $('Create file from text').first().json;\n\nconst clickupUrl = cuTask.url || ('https://app.clickup.com/t/' + (cuTask.id || ''));\nconst gdriveUrl = gdriveDoc.webViewLink || gdriveDoc.alternateLink || '';\n\nreturn [{\n  json: {\n    ...metadata,\n    clickupUrl,\n    gdriveUrl\n  }\n}];"
+        "jsCode": "// Collect URLs from created artifacts for downstream notifications\nconst metadata = $('Build Metadata').first().json;\nconst cuTask = $('Create a task').first().json;\nconst gdriveDoc = $('Upload COS brief markdown').first().json;\n\nconst clickupUrl = cuTask.url || ('https://app.clickup.com/t/' + (cuTask.id || ''));\nconst gdriveUrl = gdriveDoc.webViewLink || (gdriveDoc.id ? 'https://drive.google.com/file/d/' + gdriveDoc.id + '/view' : '');\n\nreturn [{\n  json: {\n    ...metadata,\n    clickupUrl,\n    gdriveUrl\n  }\n}];"
       },
       "id": "a95147fd-058e-4db4-abfb-658e8a04facc",
       "name": "Collect Artifact URLs",
@@ -1342,7 +1347,7 @@
       "main": [
         [
           {
-            "node": "Create file from text",
+            "node": "Upload COS brief markdown",
             "type": "main",
             "index": 0
           },
@@ -1376,7 +1381,7 @@
         ]
       ]
     },
-    "Create file from text": {
+    "Upload COS brief markdown": {
       "main": [
         [
           {
@@ -1474,7 +1479,8 @@
     "executionOrder": "v1",
     "errorWorkflow": "Ka01FqAuhDXin0Kn",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "timezone": "America/New_York"
   },
   "staticData": {
     "node:7:45 AM Weekday Trigger": {
