@@ -35,6 +35,8 @@ Covers:
      byte-identical to the workflow node's jsCode (round 2 -- the standalone
      file had drifted stale and would reintroduce the old bug if restored).
 """
+from email import policy
+from email.parser import BytesParser
 import json
 import os
 import subprocess
@@ -127,6 +129,49 @@ if len(fields) == 5:
 check(TRIGGER.get("typeVersion") == 1.3,
       "trigger uses typeVersion 1.3, matching this repo's other working "
       "cronExpression trigger, not left on the old node's 1.2: %r" % TRIGGER.get("typeVersion"))
+
+# The importable workflow and the historical migration fixture are different exports.
+with open(os.path.join(HERE, "..", "..", "n8n-workflows", "8-daily-brief.json"), encoding="utf-8") as fh:
+    live_export = json.load(fh)
+nodes = {n["name"]: n for n in live_export["nodes"]}
+scheduled = [n for n in nodes.values() if n["type"] == "n8n-nodes-base.scheduleTrigger"]
+check(len(scheduled) == 1 and scheduled[0]["typeVersion"] == 1.3
+      and scheduled[0]["parameters"]["rule"]["interval"] == [
+          {"field": "cronExpression", "expression": "45 7 * * 1-5"}]
+      and live_export["settings"]["timezone"] == "America/New_York",
+      "importable daily brief fires only at 07:45 ET Monday to Friday")
+
+upload = nodes["Upload COS brief markdown"]
+params = upload["parameters"]
+query = {pair["name"]: pair["value"] for pair in params["queryParameters"]["parameters"]}
+check(params["method"] == "POST" and params["url"] == "https://www.googleapis.com/upload/drive/v3/files"
+      and query == {"uploadType": "multipart", "fields": "id,webViewLink"},
+      "Drive multipart upload requests the ID and reading link")
+sample = "# COS Brief\n\n## Decisions\n\n- Café — review"
+def render_upload(expression):
+    return (expression.removeprefix("=").replace("{{ $execution.id }}", "123")
+            .replace("{{ $json.date }}", "2026-12-14").replace("{{ $json.briefMarkdown }}", sample))
+
+wire = "Content-Type: " + render_upload(params["rawContentType"]) + "\r\n\r\n" + render_upload(params["body"])
+multipart = BytesParser(policy=policy.default).parsebytes(wire.encode("utf-8"))
+metadata, content = multipart.iter_parts()
+check(json.loads(metadata.get_content()) == {"name": "2026-12-14 — COS Brief.md", "mimeType": "text/markdown",
+                                             "parents": ["1jJHZSfUUBfXnHQyAFqAxP4n76MOwZf20"]}
+      and content.get_content_type() == "text/markdown" and content.get_content() == sample,
+      "Drive receives the full UTF-8 Markdown brief in the dated folder")
+chain = ["Build Metadata", upload["name"], "Create a task", "Collect Artifact URLs"]
+for source, dest in zip(chain, chain[1:]):
+    check(dest in [c["node"] for c in live_export["connections"][source]["main"][0]],
+          f"{source} feeds {dest}")
+collector = nodes[chain[-1]]["parameters"]["jsCode"]
+for response, expected in [({"id": "doc", "webViewLink": "https://example.org/brief"}, "https://example.org/brief"),
+                           ({"id": "doc"}, "https://drive.google.com/file/d/doc/view")]:
+    inputs = {"Build Metadata": {"date": "2026-12-14"}, upload["name"]: response, "Create a task": {"id": "task"}}
+    harness = "const inputs = " + json.dumps(inputs) + "; const $ = n => ({first: () => ({json: inputs[n]})});"
+    result = subprocess.check_output(["node", "-e", harness + "console.log(JSON.stringify((() => {" +
+                                      collector + "})()[0].json))"], text=True)
+    check(json.loads(result) == {"date": "2026-12-14", "clickupUrl": "https://app.clickup.com/t/task",
+                                 "gdriveUrl": expected}, "collector preserves both dated artifact links")
 
 check(ASSEMBLY is not None, "Deterministic Assembly node exists")
 JS_CODE = ASSEMBLY["parameters"]["jsCode"]
