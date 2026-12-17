@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""build-calendar-workflows.py: assemble the calendar-rules n8n workflows.
+
+Writes, under --out (default: this repo):
+  n8n-workflows/c1-calendar-rule-check.json   new  [C1] Calendar Rule Check
+  n8n-workflows/c2-calendar-buffers.json      new  [C2] Calendar Buffers (dry run)
+  n8n-workflows/r2c-scheduling-draft-assistant.json  patched (slot selection only)
+  n8n-workflows/8-daily-brief.json             patched (one brief line from C1)
+  n8n-workflows/r2d-detect-conflicting-events.json  patched (ignores C2 buffers)
+
+The shared JavaScript lives in n8n/code-nodes/ (calendar-rules-engine.js plus one
+wrapper per Code node). Every Code node is engine + wrapper, so the rules logic
+exists once. Edit the .js files and re-run; never hand-edit the Code nodes.
+
+R2c and 8 are patched from --base (default: this repo) by node NAME, so the
+script is idempotent: re-running on already-patched files gives the same output.
+
+No network, no n8n API. Python 3.9+.
+"""
+import argparse
+import copy
+import json
+import os
+import sys
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+
+CAL_CRED = {"googleCalendarOAuth2Api": {"id": "NWVOUqg1ysw03vVr", "name": "AHB Advisors Calendar"}}
+SLACK_CRED = {"slackApi": {"id": "DvovCyTPlCPUoL2k", "name": "Abel N8N Token"}}
+CALENDAR_ID = "alex@ahbadvisors.com"
+KENDRA_SLACK = "U09M2QMJACF"
+RULES_TABLE = "={{ $vars.Calendar_Rules_Table_Id }}"
+C1_WORKFLOW_VAR = "={{ $vars.Calendar_Rules_C1_Workflow_Id }}"
+
+
+def nid(seed):
+    """Stable node id from a seed, so rebuilds do not churn the JSON."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "aos-calendar-rules/" + seed))
+
+
+def read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def code(src_dir, wrapper):
+    engine = read(os.path.join(src_dir, "calendar-rules-engine.js"))
+    body = read(os.path.join(src_dir, wrapper))
+    return engine.rstrip("\n") + "\n\n" + body
+
+
+def node(name, ntype, version, pos, params, **extra):
+    n = {"parameters": params, "id": nid(name + "|" + extra.pop("seed", "")), "name": name,
+         "type": ntype, "typeVersion": version, "position": pos}
+    n.update(extra)
+    return n
+
+
+def cal_trigger(name, trigger_on, pos):
+    return node(name, "n8n-nodes-base.googleCalendarTrigger", 1, pos, {
+        "pollTimes": {"item": [{"mode": "everyMinute"}]},
+        "calendarId": {"__rl": True, "mode": "list", "value": CALENDAR_ID, "cachedResultName": CALENDAR_ID},
+        "triggerOn": trigger_on,
+        "options": {},
+    }, credentials=CAL_CRED)
+
+
+def rules_table(name, pos):
+    return node(name, "n8n-nodes-base.dataTable", 1, pos, {
+        "operation": "get",
+        "dataTableId": {"__rl": True, "mode": "id", "value": RULES_TABLE},
+        "returnAll": True,
+    }, executeOnce=True, alwaysOutputData=True, retryOnFail=True, maxTries=3, waitBetweenTries=2000)
+
+
+def cal_get_all(name, pos, time_min, time_max):
+    return node(name, "n8n-nodes-base.googleCalendar", 1.3, pos, {
+        "operation": "getAll",
+        "calendar": {"__rl": True, "mode": "id", "value": CALENDAR_ID, "cachedResultName": CALENDAR_ID},
+        "returnAll": True,
+        "timeMin": time_min,
+        "timeMax": time_max,
+        "options": {"recurringEventHandling": "expand",
+                    "timeZone": {"__rl": True, "mode": "list", "value": "America/New_York"}},
+    }, credentials=CAL_CRED, executeOnce=True, alwaysOutputData=True, retryOnFail=True, maxTries=3,
+        waitBetweenTries=2000)
+
+
+def slack_dm(name, pos, text_expr):
+    return node(name, "n8n-nodes-base.slack", 2.3, pos, {
+        "select": "user",
+        "user": {"__rl": True, "mode": "id", "value": KENDRA_SLACK},
+        "text": text_expr,
+        "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
+    }, credentials=SLACK_CRED, webhookId=nid(name + "|webhook"))
+
+
+def if_true(name, pos, expr):
+    return node(name, "n8n-nodes-base.if", 2.2, pos, {
+        "conditions": {
+            "options": {"caseSensitive": True, "leftValue": "", "typeValidation": "loose", "version": 2},
+            "conditions": [{"id": nid(name + "|cond"), "leftValue": expr, "rightValue": True,
+                            "operator": {"type": "boolean", "operation": "true", "singleValue": True}}],
+            "combinator": "and"},
+        "options": {}})
+
+
+def code_node(name, pos, js, **extra):
+    return node(name, "n8n-nodes-base.code", 2, pos, {"jsCode": js}, **extra)
+
+
+def link(conns, src, dst, out=0, inp=0):
+    outs = conns.setdefault(src, {"main": []})["main"]
+    while len(outs) <= out:
+        outs.append([])
+    outs[out].append({"node": dst, "type": "main", "index": inp})
+
+
+def note(name, pos, text, w=520, h=300):
+    return node(name, "n8n-nodes-base.stickyNote", 1, pos, {"content": text, "width": w, "height": h})
+
+
+# --------------------------------------------------------------------- C1
+def build_c1(src):
+    N, C = [], {}
+    N.append(note("About C1", [-460, -120],
+        "## [C1] Calendar Rule Check\nRead-only. Never edits the calendar.\n\n"
+        "**Path 1** (top): a new or changed event on Alex's calendar is checked against the "
+        "n8n Data Table **Calendar Rules** (days, buffers, important-meeting gaps, client vs BD days, "
+        "lunch vs Alex Time). New breaks go to Kendra as one Slack DM per event. Double-bookings are "
+        "[R2d]'s job, so they are not repeated here.\n\n"
+        "**Path 2** (bottom): [8] Daily Brief calls this workflow at 7:45 and gets one line back, "
+        "e.g. \"Calendar: 2 rule breaks in the next 7 days (...)\".\n\n"
+        "Logic: `n8n/code-nodes/` in alex-os-automations (build script, do not edit here).", 560, 340))
+    N.append(cal_trigger("Event Created", "eventCreated", [0, 0]))
+    N.append(cal_trigger("Event Updated", "eventUpdated", [0, 200]))
+    N.append(code_node("Normalize Trigger", [240, 100], code(src, "c1-normalize-trigger.js")))
+    N.append(if_true("Anything To Check?", [460, 100], "={{ $json.process }}"))
+    N.append(rules_table("Get Calendar Rules", [680, 80]))
+    N.append(cal_get_all("Get Day Events", [900, 80],
+                         "={{ $('Normalize Trigger').first().json.timeMin }}",
+                         "={{ $('Normalize Trigger').first().json.timeMax }}"))
+    N.append(code_node("Check Rules", [1120, 80], code(src, "c1-check-rules.js")))
+    N.append(slack_dm("DM Kendra", [1340, 80], "={{ $json.text }}"))
+    N.append(node("Nothing To Check", "n8n-nodes-base.noOp", 1, [680, 260], {}))
+    link(C, "Event Created", "Normalize Trigger")
+    link(C, "Event Updated", "Normalize Trigger")
+    link(C, "Normalize Trigger", "Anything To Check?")
+    link(C, "Anything To Check?", "Get Calendar Rules", 0)
+    link(C, "Anything To Check?", "Nothing To Check", 1)
+    link(C, "Get Calendar Rules", "Get Day Events")
+    link(C, "Get Day Events", "Check Rules")
+    link(C, "Check Rules", "DM Kendra")
+
+    N.append(node("Brief Line Request", "n8n-nodes-base.executeWorkflowTrigger", 1.1, [0, 520],
+                  {"inputSource": "passthrough"}))
+    N.append(rules_table("Get Calendar Rules (Brief)", [240, 520]))
+    N.append(cal_get_all("Get Next 7 Days", [460, 520], "={{ $now.toISO() }}",
+                         "={{ $now.plus({ days: 7 }).toISO() }}"))
+    N.append(code_node("Brief Line", [680, 520], code(src, "c1-brief-line.js")))
+    link(C, "Brief Line Request", "Get Calendar Rules (Brief)")
+    link(C, "Get Calendar Rules (Brief)", "Get Next 7 Days")
+    link(C, "Get Next 7 Days", "Brief Line")
+    return {"name": "[C1] Calendar Rule Check", "nodes": N, "connections": C, "active": False,
+            "settings": {"executionOrder": "v1", "timezone": "America/New_York",
+                         "callerPolicy": "workflowsFromSameOwner", "saveDataSuccessExecution": "none"},
+            "tags": [], "pinData": {}, "meta": {"templateCredsSetupCompleted": True}}
+
+
+# --------------------------------------------------------------------- C2
+def gcal_http(name, pos, method, url, body_expr=None, **extra):
+    params = {"method": method, "url": url, "authentication": "predefinedCredentialType",
+              "nodeCredentialType": "googleCalendarOAuth2Api", "options": {}}
+    if body_expr:
+        params.update({"sendBody": True, "specifyBody": "json", "jsonBody": body_expr})
+    return node(name, "n8n-nodes-base.httpRequest", 4.3, pos, params, credentials=CAL_CRED,
+                retryOnFail=True, maxTries=3, waitBetweenTries=2000, **extra)
+
+
+WRITERS = ("Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",
+           "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer")
+
+
+def fail_dm(writer):
+    return "DM Kendra (" + writer + " Failed)"
+
+
+def build_c2(src):
+    N, C = [], {}
+    base = "https://www.googleapis.com/calendar/v3/calendars/" + CALENDAR_ID.replace("@", "%40") + "/events"
+    N.append(note("About C2", [-460, -160],
+        "## [C2] Calendar Buffers: DRY RUN until Alex flips it\n"
+        "Replaces Reclaim's Decompress and Travel blocks. When a meeting of a buffered type "
+        "(Calendar Rules column `creates_buffers` = true) is created, moved or deleted, C2 works out its "
+        "\"Buffer: <meeting>\" events before and after.\n\n"
+        "**Dry run** (default): n8n variable `Calendar_Buffers_Dry_Run` is anything but `false`. "
+        "Nothing is written; Kendra gets a DM with the changes it would make.\n\n"
+        "**Live**: set the variable to `false`. Buffers are created busy and tagged in "
+        "`extendedProperties.private` (aosBufferOwner = c2-calendar-buffers, aosBufferParent = meeting id, "
+        "aosBufferSide = before/after); Google assigns their ids. C2 finds a meeting's buffers by those tags "
+        "and only ever moves or deletes events carrying them for that meeting.\n\n"
+        "The meeting itself carries `aosBufferMade_<side>` (the buffer C2 made) and "
+        "`aosBufferSuppressed_<side>` (set when that buffer was deleted by hand; C2 never adds it back). "
+        "No buffer state is kept in n8n, so a failed run loses nothing: the next run re-plans from the calendar. "
+        "A write that fails after retries skips only the step that needs it and DMs Kendra. "
+        "C2 plans from the meeting as re-read now (Get Meeting), never from the trigger's copy; every write "
+        "chain ends with a write to the meeting, so one more run checks the result.\n\n"
+        "Kill switch: deactivate this workflow, or set the variable back to `true`.\n\n"
+        "v1 limits: recurring-series masters get no buffers; a buffer is re-planned only when its own "
+        "meeting changes, not when a neighbour moves.", 600, 420))
+    N.append(cal_trigger("Event Created", "eventCreated", [0, 0]))
+    N.append(cal_trigger("Event Updated", "eventUpdated", [0, 180]))
+    N.append(cal_trigger("Event Cancelled", "eventCancelled", [0, 360]))
+    N.append(code_node("Normalize Trigger", [240, 180], code(src, "c2-normalize-trigger.js")))
+    N.append(rules_table("Get Calendar Rules", [680, 180]))
+    N.append(gcal_http("Find Existing Buffers", [460, 180], "GET",
+        "=" + base + "?privateExtendedProperty=aosBufferOwner%3Dc2-calendar-buffers"
+        "&privateExtendedProperty=aosBufferParent%3D{{ encodeURIComponent($('Normalize Trigger').item.json.parentId) }}"
+        "&showDeleted=false&maxResults=50", alwaysOutputData=True))
+    # Read the meeting again after the buffer query: Plan Buffers compares its
+    # Made tag with the trigger's copy to tell a hand delete from C2's own work.
+    N.append(gcal_http("Get Meeting", [570, 340], "GET",
+        "=" + base + "/{{ encodeURIComponent($('Normalize Trigger').item.json.parentId) }}",
+        alwaysOutputData=True, onError="continueRegularOutput"))
+    N.append(code_node("Plan Window", [680, 340], code(src, "c2-plan-window.js")))
+    N.append(cal_get_all("Get Nearby Events", [900, 180],
+                         "={{ $('Plan Window').first().json.timeMin }}",
+                         "={{ $('Plan Window').first().json.timeMax }}"))
+    N.append(code_node("Plan Buffers", [1120, 180], code(src, "c2-plan-buffers.js")))
+    N.append(if_true("Any Changes?", [1340, 180], "={{ $json.anyChanges }}"))
+    N.append(if_true("Dry Run?", [1560, 160], "={{ $json.dryRun }}"))
+    N.append(slack_dm("DM Kendra (Dry Run)", [1780, 60], "={{ $json.dmText }}"))
+    N.append(node("Split Actions", "n8n-nodes-base.splitOut", 1, [1780, 280],
+                  {"fieldToSplitOut": "actions", "options": {}}))
+    N.append(node("Route Action", "n8n-nodes-base.switch", 3.2, [2000, 280], {
+        "rules": {"values": [
+            {"conditions": {"options": {"caseSensitive": True, "leftValue": "", "typeValidation": "strict", "version": 2},
+                            "conditions": [{"id": nid("route|" + op), "leftValue": "={{ $json.op }}", "rightValue": op,
+                                            "operator": {"type": "string", "operation": "equals"}}],
+                            "combinator": "and"},
+             "renameOutput": True, "outputKey": op}
+            for op in ("create", "move", "delete", "retire", "tag", "purge", "notify")]},
+        "options": {}}))
+    parent_url = "=" + base + "/{{ encodeURIComponent($json.parentId) }}"
+    N.append(gcal_http("Tag Meeting", [2240, 20], "PATCH", parent_url, "={{ JSON.stringify($json.body) }}"))
+    N.append(gcal_http("Create Buffer", [2240, 160], "POST", base, "={{ JSON.stringify($json.body) }}"))
+    # The created buffer's id (assigned by Google) is recorded on its meeting.
+    N.append(gcal_http("Mark Buffer Made", [2460, 160], "PATCH",
+        "=" + base + "/{{ encodeURIComponent($json.extendedProperties.private.aosBufferParent) }}",
+        "={{ JSON.stringify({ extendedProperties: { private: Object.fromEntries([['aosBufferMade_' + "
+        "$json.extendedProperties.private.aosBufferSide, $json.id]]) } }) }}"))
+    N.append(gcal_http("Move Buffer", [2240, 300], "PATCH",
+                       "=" + base + "/{{ encodeURIComponent($json.bufferId) }}",
+                       "={{ JSON.stringify($json.body) }}"))
+    N.append(gcal_http("Delete Buffer", [2240, 440], "DELETE",
+                       "=" + base + "/{{ encodeURIComponent($json.bufferId) }}"))
+    # Retire: clear the meeting's Made tag first, then delete. If the delete
+    # fails the buffer is still there and the next run deletes it again; the
+    # order never leaves a Made tag pointing at a buffer C2 deleted.
+    N.append(gcal_http("Unmark Buffer Made", [2240, 580], "PATCH", parent_url,
+                       "={{ JSON.stringify($json.unmarkBody) }}"))
+    # Every write continues on error: a write that still fails after retries
+    # skips only the step that needs it (Mark after Create, Delete after
+    # Unmark, so a Made tag never names a buffer C2 deleted) and tells Kendra.
+    # The calendar stays consistent; C2 tries again on the meeting's next change.
+    N.append(gcal_http("Delete Retired Buffer", [2460, 580], "DELETE",
+                       "=" + base + "/{{ encodeURIComponent($('Split Actions').item.json.bufferId) }}"))
+    # Move and dedupe Delete end with a write to the meeting (Create, Retire and
+    # Tag already write it). That update triggers one more C2 run, which
+    # re-plans from the meeting as it is then: if the meeting changed while this
+    # run was writing, that run puts the buffers right.
+    stamp = ("=" + base + "/{{ encodeURIComponent($('Split Actions').item.json.parentId) }}",
+             "={{ JSON.stringify($('Split Actions').item.json.stampBody) }}")
+    N.append(gcal_http("Stamp After Move", [2460, 300], "PATCH", *stamp))
+    N.append(gcal_http("Stamp After Delete", [2460, 440], "PATCH", *stamp))
+    # A meeting Google no longer has at all: its buffers go, nothing to stamp.
+    N.append(gcal_http("Delete Orphan Buffer", [2240, 880], "DELETE",
+                       "=" + base + "/{{ encodeURIComponent($json.bufferId) }}"))
+    N.append(slack_dm("DM Kendra (C2 Notice)", [2240, 1020], "={{ $json.line }}"))
+    # One DM node per writer (no convergence point; each fires once per failed item).
+    pos = {n["name"]: n["position"] for n in N}
+    for w in WRITERS:
+        N.append(slack_dm(fail_dm(w), [pos[w][0] + 110, pos[w][1] + 90],
+            "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (" + w + "):\\n' + "
+            "($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + "
+            "'\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a "
+            "Buffer event is still there, delete it by hand.' }}"))
+    N.append(node("No Buffer Changes", "n8n-nodes-base.noOp", 1, [1560, 360], {}))
+    for t in ("Event Created", "Event Updated", "Event Cancelled"):
+        link(C, t, "Normalize Trigger")
+    # Find Existing Buffers and Get Meeting run once per changed meeting,
+    # straight after Normalize, so their items stay index-aligned with the
+    # meetings (query first, then the meeting re-read; Plan Buffers relies on
+    # that order). The rules and nearby-events reads then run once each
+    # (executeOnce).
+    link(C, "Normalize Trigger", "Find Existing Buffers")
+    link(C, "Find Existing Buffers", "Get Meeting")
+    link(C, "Get Meeting", "Plan Window")
+    link(C, "Plan Window", "Get Calendar Rules")
+    link(C, "Get Calendar Rules", "Get Nearby Events")
+    link(C, "Get Nearby Events", "Plan Buffers")
+    link(C, "Plan Buffers", "Any Changes?")
+    link(C, "Any Changes?", "Dry Run?", 0)
+    link(C, "Any Changes?", "No Buffer Changes", 1)
+    link(C, "Dry Run?", "DM Kendra (Dry Run)", 0)
+    link(C, "Dry Run?", "Split Actions", 1)
+    link(C, "Split Actions", "Route Action")
+    link(C, "Route Action", "Create Buffer", 0)
+    link(C, "Route Action", "Move Buffer", 1)
+    link(C, "Route Action", "Delete Buffer", 2)
+    link(C, "Route Action", "Unmark Buffer Made", 3)
+    link(C, "Route Action", "Tag Meeting", 4)
+    link(C, "Route Action", "Delete Orphan Buffer", 5)
+    link(C, "Route Action", "DM Kendra (C2 Notice)", 6)
+    link(C, "Move Buffer", "Stamp After Move")
+    link(C, "Delete Buffer", "Stamp After Delete")
+    link(C, "Create Buffer", "Mark Buffer Made")
+    link(C, "Unmark Buffer Made", "Delete Retired Buffer", 0)
+    for w in WRITERS:
+        link(C, w, fail_dm(w), 1)
+    for n in N:
+        if n["name"] in WRITERS:
+            n["onError"] = "continueErrorOutput"
+    return {"name": "[C2] Calendar Buffers", "nodes": N, "connections": C, "active": False,
+            "settings": {"executionOrder": "v1", "timezone": "America/New_York",
+                         "saveDataSuccessExecution": "none"},
+            "tags": [], "pinData": {}, "meta": {"templateCredsSetupCompleted": True}}
+
+
+# --------------------------------------------------------------------- R2c
+EXTRACT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "Suggested meeting duration (minutes)": {"type": "integer", "description": "Meeting duration in minutes; assume 30 if not stated"},
+        "Time slot search start date": {"type": "string", "description": "ISO date YYYY-MM-DD for the start of the search window"},
+        "Time slot search end date": {"type": "string", "description": "ISO date YYYY-MM-DD for the end of the search window"},
+        "Meeting type": {"type": "string",
+                         "enum": ["readout", "kickoff", "lunch", "coffee", "working session", "check-in", "bd", "intro", "other"],
+                         "description": "One word for the kind of meeting; see the system message"},
+        "Counterpart in Europe": {"type": "boolean", "description": "true if the person Alex would meet is based in Europe (or the UK)"},
+    },
+    "required": [],
+}
+EXTRACT_ADDENDUM = (
+    "\n\nALSO RETURN \"Meeting type\", one of:\n"
+    "- readout: Alex presents findings or results to a client\n"
+    "- kickoff: the first working meeting of a new client project\n"
+    "- lunch / coffee: an in-person lunch or coffee\n"
+    "- working session: an hour-long working meeting with a current client\n"
+    "- check-in: a short recurring progress call with a current client\n"
+    "- bd: business development or networking with someone Alex already knows\n"
+    "- intro: unsolicited inbound from someone Alex does not know (cold email, LinkedIn, a Calendly link, a salesperson or vendor pitch)\n"
+    "- other: none of these\n"
+    "And \"Counterpart in Europe\": true only if the thread shows the person is based in Europe or the UK."
+)
+EXTRACT_MARK = "ALSO RETURN \"Meeting type\""
+
+
+def patch_r2c(wf, src):
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    for need in ("Extract Parser", "Extract with AI", "Aggregate Busy Events", "Slot Engine (Code)"):
+        if need not in by:
+            sys.exit("R2c is missing node %r; refusing to patch" % need)
+    by["Extract Parser"]["parameters"]["inputSchema"] = json.dumps(EXTRACT_SCHEMA, indent=2)
+    opts = by["Extract with AI"]["parameters"].setdefault("options", {})
+    sysmsg = opts.get("systemMessage", "=")
+    if EXTRACT_MARK not in sysmsg:
+        opts["systemMessage"] = sysmsg.rstrip() + EXTRACT_ADDENDUM
+    agg = by["Aggregate Busy Events"]
+    if "Get Calendar Rules" not in by:
+        x, y = agg["position"]
+        rules = rules_table("Get Calendar Rules", [x + 112, y + 200])
+        rules["id"] = nid("r2c|Get Calendar Rules")
+        wf["nodes"].append(rules)
+    by_now = {n["name"]: n for n in wf["nodes"]}
+    by_now["Get Calendar Rules"]["onError"] = "continueRegularOutput"  # table down -> default grid
+    wf["connections"]["Aggregate Busy Events"] = {"main": [[{"node": "Get Calendar Rules", "type": "main", "index": 0}]]}
+    wf["connections"]["Get Calendar Rules"] = {"main": [[{"node": "Slot Engine (Code)", "type": "main", "index": 0}]]}
+    by["Slot Engine (Code)"]["parameters"]["jsCode"] = code(src, "r2c-slot-engine.js")
+    return wf
+
+
+# ----------------------------------------------------------------------- 8
+BRIEF_SNIPPET_MARK = "// --- Calendar rule line (from [C1]) ---"
+BRIEF_SNIPPET = (
+    BRIEF_SNIPPET_MARK + "\n"
+    "// [C1] Calendar Rule Check returns one line. 'Calendar Rule Line' runs in\n"
+    "// series before the merge, so it has always executed by now; a failed call\n"
+    "// prints an honest 'unavailable' rather than breaking the brief.\n"
+    "var calendarRuleLine = '';\n"
+    "try { calendarRuleLine = ($('Calendar Rule Line').first().json || {}).line || ''; } catch (e) { calendarRuleLine = ''; }\n"
+    "md += '- ' + (calendarRuleLine || 'Calendar: rule check unavailable ([C1] did not answer).') + '\\n';\n"
+)
+BRIEF_ANCHOR = "md += '\\n';\n\n// --- My Action Items ---"
+
+
+def patch_brief(wf):
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    for need in ("Format Calendar", "Wait for All Data", "Deterministic Assembly"):
+        if need not in by:
+            sys.exit("[8] is missing node %r; refusing to patch" % need)
+    asm = by["Deterministic Assembly"]["parameters"]
+    if BRIEF_SNIPPET_MARK not in asm["jsCode"]:
+        if asm["jsCode"].count(BRIEF_ANCHOR) != 1:
+            sys.exit("[8] Deterministic Assembly anchor not found exactly once; refusing to patch")
+        asm["jsCode"] = asm["jsCode"].replace(BRIEF_ANCHOR, BRIEF_SNIPPET + BRIEF_ANCHOR)
+    fc = by["Format Calendar"]
+    if "Calendar Rule Line" not in by:
+        x, y = fc["position"]
+        wf["nodes"].append(node("Calendar Rule Line", "n8n-nodes-base.executeWorkflow", 1.3, [x + 112, y - 176], {
+            "workflowId": {"__rl": True, "mode": "id", "value": C1_WORKFLOW_VAR},
+            "workflowInputs": {"mappingMode": "defineBelow", "value": {}, "matchingColumns": [], "schema": [],
+                               "attemptToConvertTypes": False, "convertFieldsToString": True},
+            "options": {"waitForSubWorkflow": True}},
+            seed="brief", executeOnce=True, alwaysOutputData=True, onError="continueRegularOutput"))
+    # Format Calendar -> Calendar Rule Line -> Wait for All Data (input 0). Assembly
+    # reads $('Format Calendar').all() directly, so the merge input only gates order.
+    wf["connections"]["Format Calendar"] = {"main": [[{"node": "Calendar Rule Line", "type": "main", "index": 0}]]}
+    wf["connections"]["Calendar Rule Line"] = {"main": [[{"node": "Wait for All Data", "type": "main", "index": 0}]]}
+    return wf
+
+
+# ---------------------------------------------------------------------- R2d
+R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
+
+
+def patch_r2d(wf):
+    """[R2d] Detect Conflicting Events ignores C2's buffers: a buffer is not a
+    meeting, and once C2 is live every buffer would otherwise raise a conflict
+    task. Two inserts, both keyed on C2's private marker; nothing else changes."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    norm = by["Normalize Trigger"]["parameters"]
+    if R2D_MARK not in norm["jsCode"]:
+        old = "const processTrigger = !isAllDayTrigger"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old,
+            "// [C2] Calendar Buffers events are buffers, not meetings (2026-12-16).\n"
+            "const isC2Buffer = (((trig.extendedProperties || {}).private) || {}).aosBufferOwner === 'c2-calendar-buffers';\n"
+            "const processTrigger = !isC2Buffer && !isAllDayTrigger")
+    comp = by["Compute Conflicts"]["parameters"]
+    if R2D_MARK not in comp["jsCode"]:
+        old = "for (const item of $input.all()) {\n  const ev = item.json || {};\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, old +
+            "  // [C2] Calendar Buffers events never count as a conflict (2026-12-16).\n"
+            "  if ((((ev.extendedProperties || {}).private) || {}).aosBufferOwner === 'c2-calendar-buffers') continue;\n")
+    return wf
+
+
+def dump(obj, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--src", default=REPO, help="root holding n8n/code-nodes/ (default: this repo)")
+    ap.add_argument("--base", default=REPO, help="root holding the R2c and [8] JSON to patch")
+    ap.add_argument("--out", default=REPO, help="root to write n8n-workflows/ into")
+    a = ap.parse_args()
+    src = os.path.join(a.src, "n8n", "code-nodes")
+    wfdir = os.path.join(a.out, "n8n-workflows")
+    # C2 (and the R2d patch it needs) is built only when its Code-node files are
+    # present, so C2 can ship as its own PR (build folder SPLIT-C2.md).
+    has_c2 = os.path.exists(os.path.join(src, "c2-plan-buffers.js"))
+    dump(build_c1(src), os.path.join(wfdir, "c1-calendar-rule-check.json"))
+    if has_c2:
+        dump(build_c2(src), os.path.join(wfdir, "c2-calendar-buffers.json"))
+    r2c = json.loads(read(os.path.join(a.base, "n8n-workflows", "r2c-scheduling-draft-assistant.json")))
+    dump(patch_r2c(r2c, src), os.path.join(wfdir, "r2c-scheduling-draft-assistant.json"))
+    brief = json.loads(read(os.path.join(a.base, "n8n-workflows", "8-daily-brief.json")))
+    dump(patch_brief(brief), os.path.join(wfdir, "8-daily-brief.json"))
+    if has_c2:
+        r2d = json.loads(read(os.path.join(a.base, "n8n-workflows", "r2d-detect-conflicting-events.json")))
+        dump(patch_r2d(r2d), os.path.join(wfdir, "r2d-detect-conflicting-events.json"))
+    print("wrote %d workflows to" % (5 if has_c2 else 3), wfdir)
+
+
+if __name__ == "__main__":
+    main()

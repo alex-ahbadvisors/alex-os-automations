@@ -1,0 +1,224 @@
+// [R2c] Slot Engine (rules-aware, 2026-12-16). Deterministic; no LLM.
+// Replaces the flat "any weekday 10-6, 15-min buffer" engine. The first three
+// times offered now follow the Calendar Rules table:
+//   - meeting type comes from 'Extract with AI' (one new field); an inbound
+//     from someone with no prior message from Alex or Kendra in the thread,
+//     and no clear type, is treated as an Intro (unknown inbound -> Friday);
+//   - allowed / preferred days, earliest / latest start and per-type buffers
+//     come from the type's row; Europe counterparts use the EUROPE row's window
+//     (8:30 start, 9:00 preferred) and may take work-block time;
+//   - blocks that give way (priority 6+: work blocks, Alex Time) are avoided
+//     first and used only if fewer than three clean times exist;
+//   - every rule [C1] Calendar Rule Check enforces is a hard filter here (days,
+//     start window, length, buffers, important-meeting gap, not-same-day,
+//     client vs BD days), so C1 never flags a time R2c offered. If fewer than
+//     three times survive, the EA summary says so instead of breaking a rule.
+// Output contract is unchanged for 'Write Email Draft' (proposedTimesText etc.).
+
+function safeFirst(nodeName) { try { return $(nodeName).first().json || {}; } catch (e) { return {}; } }
+function safeAll(nodeName) { try { return $(nodeName).all().map(i => i.json); } catch (e) { return []; } }
+
+const win = safeFirst('Search Window Fields');
+const extract = (safeFirst('Extract with AI').output) || {};
+const rules = crNormalizeRules(safeAll('Get Calendar Rules'));
+
+const DEFAULT_START_MIN = 10 * 60;   // 10:00 ET
+const DEFAULT_LATEST_END_MIN = 18 * 60;
+const LEAD_MINUTES = 120;
+const DEFAULT_PAD = 15;              // around an unclassified busy event (old behaviour)
+const STEP = 30;
+
+let durationMinutes = parseInt(win.durationMinutes, 10);
+if (!durationMinutes || durationMinutes <= 0) durationMinutes = 30;
+
+// ---- meeting type -> rule ----
+const msgsRaw = safeFirst('Missive Get Conversation Messages').messages;
+const msgsFound = Array.isArray(msgsRaw) && msgsRaw.length > 0;
+const msgs = msgsFound ? msgsRaw : [];
+const TEAM = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com', 'kendra@ahbadvisors.com'];
+const senderKnown = msgs.some(m => TEAM.includes(String((m.from_field && m.from_field.address) || '').toLowerCase()));
+let meetingType = String(extract['Meeting type'] || '').trim().toLowerCase();
+// Only call it unknown inbound when the thread was actually read; a missing
+// thread must not quietly push every reply to Friday.
+if (!meetingType || meetingType === 'other') meetingType = (msgsFound && !senderKnown) ? 'intro' : 'other';
+const typeRule = crRuleByType(rules, meetingType);
+// The rule's minimum length wins over a shorter ask (LUNCH: a full hour even
+// when they asked for 30 min), before any slot boundary is computed.
+const askedMinutes = durationMinutes;
+if (typeRule && typeRule.minDuration > durationMinutes) durationMinutes = typeRule.minDuration;
+const isEurope = extract['Counterpart in Europe'] === true || String(extract['Counterpart in Europe']).toLowerCase() === 'true';
+const europeRule = isEurope ? crRuleByType(rules, 'europe') : null;
+
+const windowRule = europeRule || typeRule;
+let earliestMin = windowRule && windowRule.earliest !== null ? windowRule.earliest : DEFAULT_START_MIN;
+let latestStartMin = windowRule && windowRule.latest !== null ? windowRule.latest : DEFAULT_LATEST_END_MIN - durationMinutes;
+// The type's own start window is a hard limit (C1 checks it on the booked meeting).
+if (typeRule && typeRule.earliest !== null) earliestMin = Math.max(earliestMin, typeRule.earliest);
+if (typeRule && typeRule.latest !== null) latestStartMin = Math.min(latestStartMin, typeRule.latest);
+const preferredStartMin = windowRule ? windowRule.preferredStart : null;
+const needBefore = typeRule && typeRule.strict ? typeRule.before : 0;
+const needAfter = typeRule && typeRule.strict ? typeRule.after : 0;
+const allowedDays = (typeRule && typeRule.allowedDays.length) ? typeRule.allowedDays : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const preferredDays = (typeRule && typeRule.preferredDays.length) ? typeRule.preferredDays : allowedDays;
+
+// ---- search window (same repair logic as before) ----
+const nowMs = Date.now();
+const today = crParts(nowMs);
+function validDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, mo, d] = s.split('-').map(Number);
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && crDayKey(crWallToMs(y, mo, d, 12, 0)) === s;
+}
+function dayStartMs(iso) { const [y, mo, d] = iso.split('-').map(Number); return crWallToMs(y, mo, d, 0, 0); }
+let startStr = String(win.searchStartDate || '').trim();
+let endStr = String(win.searchEndDate || '').trim();
+const todayStr = crDayKey(nowMs);
+if (!validDate(startStr)) startStr = todayStr;
+if (!validDate(endStr)) endStr = crDayKey(nowMs + 14 * 86400000);
+if (startStr > endStr) { const t = startStr; startStr = endStr; endStr = t; }
+if (startStr < todayStr) startStr = todayStr;
+if ((dayStartMs(endStr) - dayStartMs(startStr)) / 86400000 < 4) endStr = crDayKey(dayStartMs(startStr) + 14 * 86400000 + 3600000);
+
+// ---- busy intervals ----
+let events = [];
+try {
+  const agg = safeFirst('Aggregate Busy Events');
+  events = Array.isArray(agg.data) ? agg.data : [];
+} catch (e) { events = []; }
+// The same events C1 sees (crMeetings): live, not C2 buffers, not Reclaim noise.
+const hard = [], soft = [], dayInfo = {};
+for (const ev of events) {
+  if (!crIsLive(ev) || crIsBufferEvent(ev) || crIsReclaimNoise(ev)) continue;
+  const t = crEventMs(ev);
+  const r = crClassify(ev, rules);
+  const dk = crDayKey(t.s);
+  const di = dayInfo[dk] = dayInfo[dk] || { titles: [], groups: {}, rules: [] };
+  di.titles.push(String(ev.summary || ''));
+  if (r) { di.rules.push(r); if (r.dayGroup) di.groups[r.dayGroup] = true; }
+  if (crYields(r)) { soft.push({ s: t.s, e: t.e }); continue; }
+  // Strict rows set their own clear time (MC daily 0/0, readout 30/15);
+  // everything else keeps the old engine's 15 minutes either side.
+  const padB = r && r.strict ? r.before : DEFAULT_PAD;
+  const padA = r && r.strict ? r.after : DEFAULT_PAD;
+  hard.push({ s: t.s, e: t.e, padB, padA, rule: r });
+}
+const clash = (list, s, e) => list.some(b => s < b.e && e > b.s);
+// Each side of a proposal must be clear by the largest requirement that
+// applies there, never their sum: the busy event's pad, the proposal's own
+// buffer, and the important-meeting gap when both meetings are important
+// (C1 applies the earlier meeting's gap).
+const propImportant = !!(typeRule && typeRule.important);
+const propGap = propImportant ? typeRule.minGapImportant : 0;
+const hardClash = (s, e) => hard.some(b => {
+  if (s < b.e && e > b.s) return true;
+  const bothImportant = propImportant && b.rule && b.rule.important;
+  if (b.e <= s) {
+    const gapNeed = bothImportant ? b.rule.minGapImportant : 0;
+    return s - b.e < Math.max(b.padA, needBefore, gapNeed) * 60000;
+  }
+  const gapNeed = bothImportant ? propGap : 0;
+  return b.s - e < Math.max(b.padB, needAfter, gapNeed) * 60000;
+});
+// Day-level rules C1 checks: not-same-day pairs (either direction) and
+// client vs BD days.
+const OTHER_GROUP = { client: 'bd', bd: 'client' };
+const propWords = typeRule ? [typeRule.type].concat(typeRule.keywords) : [];
+const dayRefused = dayKey => {
+  const di = dayInfo[dayKey];
+  if (!di || !typeRule) return false;
+  if (typeRule.notSameDayAs.some(kw => di.titles.some(t => crKeywordMatch(t, kw)))) return true;
+  if (di.rules.some(r => r.notSameDayAs.some(kw => propWords.some(w => crKeywordMatch(w, kw))))) return true;
+  const other = OTHER_GROUP[typeRule.dayGroup];
+  return !!(other && di.groups[other]);
+};
+
+// ---- candidates ----
+const earliestStartMs = nowMs + LEAD_MINUTES * 60000;
+const candidates = [];
+for (let dayMs = dayStartMs(startStr); crDayKey(dayMs) <= endStr; dayMs = dayStartMs(crDayKey(dayMs + 26 * 3600000))) {
+  const p = crParts(dayMs);
+  if (p.wd > 5) continue;
+  // C1 flags a type booked outside its allowed days, so those are never offered.
+  if (!allowedDays.includes(p.wdName)) continue;
+  if (dayRefused(crDayKey(dayMs))) continue;
+  for (let m = earliestMin; m <= latestStartMin; m += STEP) {
+    const s = crMinToMs(dayMs, m);
+    const e = s + durationMinutes * 60000;
+    if (s < earliestStartMs) continue;
+    if (hardClash(s, e)) continue;
+    const onSoft = clash(soft, s, e);
+    const preferred = preferredDays.includes(p.wdName);
+    // tier: lower is offered first
+    let tier = preferred ? 0 : 2;
+    if (onSoft && !europeRule) tier += 1;
+    const prefStart = preferredStartMin !== null && m === preferredStartMin ? 0 : 1;
+    candidates.push({ s, e, tier, prefStart, day: crDayKey(s), am: crParts(s).h < 12 });
+  }
+}
+candidates.sort((a, b) => a.tier - b.tier || a.s - b.s);
+
+// ---- pick 3: best tier first, distinct days, then other part of day ----
+const picked = [];
+const has = c => picked.some(p => p.s === c.s);
+const tiers = [...new Set(candidates.map(c => c.tier))].sort((a, b) => a - b);
+for (const tier of tiers) {
+  if (picked.length >= 3) break;
+  const pool = candidates.filter(c => c.tier === tier)
+    .sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.prefStart - b.prefStart) || (a.s - b.s));
+  for (const c of pool) {                       // pass 1: one per day
+    if (picked.length >= 3) break;
+    if (!picked.some(p => p.day === c.day)) picked.push(c);
+  }
+  for (const c of pool) {                       // pass 2: same day, other half
+    if (picked.length >= 3) break;
+    if (!has(c) && !picked.some(p => p.day === c.day && p.am === c.am)) picked.push(c);
+  }
+  if (tier >= 2 && picked.length < 3) {         // pass 3 only once rule days are exhausted
+    for (const c of pool) { if (picked.length >= 3) break; if (!has(c)) picked.push(c); }
+  }
+}
+if (picked.length < 3) {
+  for (const c of candidates) { if (picked.length >= 3) break; if (!has(c)) picked.push(c); }
+}
+picked.sort((a, b) => a.tier - b.tier || a.s - b.s);
+
+// ---- format (contract unchanged) ----
+const fmtLong = ms => new Intl.DateTimeFormat('en-US', { timeZone: CR_TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(ms));
+const slots = picked.slice(0, 3).map(p => ({
+  Date: fmtLong(p.s),
+  Start: crFmtTime(p.s) + ' ET',
+  End: crFmtTime(p.e) + ' ET',
+  startISO: new Date(p.s).toISOString(),
+  endISO: new Date(p.e).toISOString(),
+  ruleTier: p.tier
+}));
+const proposedTimesText = slots.map(s => `- ${s.Date}: ${s.Start} to ${s.End}`).join('\n');
+const enoughSlots = slots.length >= 3;
+const ruleNote = typeRule
+  ? `Type: ${typeRule.type} (rule ${typeRule.id}; days ${preferredDays.join('/')}` +
+    (allowedDays.join() !== preferredDays.join() ? `, then ${allowedDays.filter(d => !preferredDays.includes(d)).join('/')}` : '') +
+    (needBefore || needAfter ? `; ${needBefore} min clear before, ${needAfter} after` : '') + ')' +
+    (durationMinutes !== askedMinutes ? `; booked for ${durationMinutes} min (asked ${askedMinutes}; rule minimum)` : '') +
+    (europeRule ? '; Europe window from ' + crFmtTime(crMinToMs(nowMs, earliestMin)) : '') +
+    (meetingType === 'intro' && !String(extract['Meeting type'] || '').trim().match(/intro/i) ? '; treated as unknown inbound (no prior reply from Alex or Kendra)' : '')
+  : `Type: ${meetingType || 'other'} (no rule row; any weekday 10-6)`;
+
+return [{
+  json: {
+    slots,
+    proposedTimesText,
+    slotCount: slots.length,
+    enoughSlots,
+    durationMinutes,
+    meetingType,
+    threadRead: msgsFound,
+    ruleId: typeRule ? typeRule.id : '',
+    ruleNote,
+    rulesLoaded: rules.length,
+    searchStartResolved: startStr,
+    searchEndResolved: endStr,
+    summaryForEA: (enoughSlots
+      ? `${slots.length} available ${durationMinutes}-min slots found between ${startStr} and ${endStr}.`
+      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote
+  }
+}];
