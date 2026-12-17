@@ -153,3 +153,11 @@
 - **Variables added**: `Abel_Dedupe_Enabled`, `Abel_Dedupe_CrossOwner`, `Abel_Dedupe_Approver_Slack_IDs`, `Model_Classify`, `Model_Draft`. Data table: `Abel Dedupe Log`. People tables: Jay (87474712), AHB-Agents (87493089).
 - **Validator**: 0 high on all but [5] (13 pre-existing).
 - **Live check pending**: first real meeting (list-picker shows meeting name; Due lines; owners; Claude draft in Missive).
+
+## [7] Data table retention — 2026-12-12
+
+- **Pre-import validator PASS.** `python3 scripts/validate-n8n.py n8n-workflows/7-data-table-retention.json` checked 29 nodes, including 13 Code nodes, against 16 patterns plus general checks. Zero findings.
+- **Offline checks.** Six fixture groups passed against the exported graph with simulated n8n, Drive and Slack responses. They cover the 14/30/180-day thresholds around DST, unknown ages, empty payloads, 60/90-day rows, backup and schema failures, partial apply, retries, concurrent edits, and 2,501 rows across 101 reads.
+- **Import pending.** Alex imports inactive, archives the 14-day email pruner, and reviews the first whole-workflow dry run. Cloud credentials, Drive permissions and actual storage savings await that run and the first apply.
+- **Capture Missive Emails.** Model1 uses `gpt-5.2` and Model2 uses `gpt-5-nano` for Meeting Overview. Both Chat Model nodes are version 1.2. Model2 needs separate retirement review.
+- [Retention policy, backup and recovery](docs/data-table-retention.md)
