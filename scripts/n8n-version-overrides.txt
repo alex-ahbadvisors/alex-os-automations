@@ -1,0 +1,4 @@
+# Node typeVersions confirmed on ahbadvisors.app.n8n.cloud that no committed workflow uses yet.
+# validate-n8n.py check P019 treats each line as shipped: one "<node type> <typeVersion>" per line.
+# Add a line only after the version is confirmed on the instance, with the date and how, e.g.
+#   n8n-nodes-base.example 1.2   # YYYY-MM-DD, imported <workflow> and the node loaded

@@ -184,3 +184,14 @@
 - **Unverified until the first live check** (TEST-PLAN Part D, Step D2, one step each): the `privateExtendedProperty` query; that a PATCH to private properties merges keys; PATCH on a cancelled (deleted) meeting.
 - **Rollback**: set `Calendar_Buffers_Dry_Run` = `true` or deactivate C2; re-import the pre-change R2d JSON from git (keeping it is harmless).
 - **After import**: run TEST-PLAN Parts C and D. C2 stays dry run until Alex sets `Calendar_Buffers_Dry_Run` = `false` after a week of DMs.
+
+## [7] Data table retention on native Data Table nodes — 2026-12-18 (prepared, not imported)
+
+- **Why**: the first manual dry run of [7] (#21, fixed #24/#25) stopped on both tables with `schema: HTTP 404` from `/api/v1/data-tables`. Alex: rebuild on the native Data Table node and drop the n8n API credential.
+- **Change**: every n8n REST call (Read schema, Read highest ID, Read row page, Blank heavy fields, Delete expired row) is now an `n8n-nodes-base.dataTable` v1 node, one per table and operation (get, update, deleteRows, the operations already proven in [1], [4] and index-clickup-lists), each followed by an Aggregate v1 node. No `n8nApi` credential and no `/api/v1` URL remain. Drive and Slack nodes unchanged. The schema call is gone: columns come from the rows. The native get has no proven sort, so the scan probes for the highest ID and reads ID windows of at most 25 rows (detail in `docs/data-table-retention.md`). Safety properties kept: dry run unless `Retention_Apply` is exactly `true`, full CSV backup before any write, fixed scan ceiling, at most 25 rows per page, writes match ID and `updatedAt`, one Slack summary. 33 nodes (was 29).
+- **Validator**: 0 high, 1 medium (P019: Convert to File 1.1 is the repo's only Convert to File; confirmed when this import loads it). New check P019 (node versions) and pattern P020 (n8n REST API from a workflow) added; `scripts/n8n-version-overrides.txt` starts empty.
+- **Tests**: `node --test scripts/tests/data-table-retention.test.cjs` (Luxon 3 on `NODE_PATH`), 9 tests against a simulated Data Table node: ascending, descending and shuffled row order give identical results; sparse IDs; a full wide window re-read; 2,501 rows in 101 pages; read, column and upload failures; partial apply; concurrent edit. `python3 scripts/tests/test_validate_node_versions.py`, 11 tests.
+- **Before import**: none. Credentials referenced: `AHB Advisors Google Drive`, `Abel N8N Token`. No model nodes.
+- **Import**: into a new blank workflow, inactive. Success = one Slack summary with non-zero scanned counts for both tables.
+- **Unverified until the first apply**: whether the `updatedAt` equality filter matches on this instance. If it does not, every candidate reports changed/gone and nothing is written.
+- **Rollback**: deactivate [7]; nothing else depends on it.
