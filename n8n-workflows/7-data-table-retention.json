@@ -461,7 +461,7 @@
     {
       "name": "Create CSV file",
       "type": "n8n-nodes-base.convertToFile",
-      "typeVersion": 1.2,
+      "typeVersion": 1.1,
       "parameters": {
         "operation": "toBinary",
         "sourceProperty": "encoded",
