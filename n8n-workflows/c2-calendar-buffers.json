@@ -1,0 +1,1575 @@
+{
+  "name": "[C2] Calendar Buffers",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## [C2] Calendar Buffers: DRY RUN until Alex flips it\nReplaces Reclaim's Decompress and Travel blocks. When a meeting of a buffered type (Calendar Rules column `creates_buffers` = true) is created, moved or deleted, C2 works out its \"Buffer: <meeting>\" events before and after.\n\n**Dry run** (default): n8n variable `Calendar_Buffers_Dry_Run` is anything but `false`. Nothing is written; Kendra gets a DM with the changes it would make.\n\n**Live**: set the variable to `false`. Buffers are created busy and tagged in `extendedProperties.private` (aosBufferOwner = c2-calendar-buffers, aosBufferParent = meeting id, aosBufferSide = before/after); Google assigns their ids. C2 finds a meeting's buffers by those tags and only ever moves or deletes events carrying them for that meeting.\n\nThe meeting itself carries `aosBufferMade_<side>` (the buffer C2 made) and `aosBufferSuppressed_<side>` (set when that buffer was deleted by hand; C2 never adds it back). No buffer state is kept in n8n, so a failed run loses nothing: the next run re-plans from the calendar. A write that fails after retries skips only the step that needs it and DMs Kendra. C2 plans from the meeting as re-read now (Get Meeting), never from the trigger's copy; every write chain ends with a write to the meeting, so one more run checks the result.\n\nKill switch: deactivate this workflow, or set the variable back to `true`.\n\nv1 limits: recurring-series masters get no buffers; a buffer is re-planned only when its own meeting changes, not when a neighbour moves.",
+        "width": 600,
+        "height": 420
+      },
+      "id": "b6e9d426-3e10-58fd-a9b7-ea55d771a3c2",
+      "name": "About C2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "alex@ahbadvisors.com",
+          "cachedResultName": "alex@ahbadvisors.com"
+        },
+        "triggerOn": "eventCreated",
+        "options": {}
+      },
+      "id": "0130925a-7899-5357-9da3-589fef5f37b8",
+      "name": "Event Created",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "alex@ahbadvisors.com",
+          "cachedResultName": "alex@ahbadvisors.com"
+        },
+        "triggerOn": "eventUpdated",
+        "options": {}
+      },
+      "id": "ec336f74-fef1-5171-8450-223d33ea768e",
+      "name": "Event Updated",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "calendarId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "alex@ahbadvisors.com",
+          "cachedResultName": "alex@ahbadvisors.com"
+        },
+        "triggerOn": "eventCancelled",
+        "options": {}
+      },
+      "id": "9f2fb8e0-cfc8-561d-a7a0-adac0dba9063",
+      "name": "Event Cancelled",
+      "type": "n8n-nodes-base.googleCalendarTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        360
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== calendar-rules-engine v1 (2026-12-16) =====\n// Shared by [C1] Calendar Rule Check, [C2] Calendar Buffers and [R2c] Slot Engine.\n// Source of truth: n8n/code-nodes/calendar-rules-engine.js in alex-os-automations.\n// scripts/build-calendar-workflows.py pastes this file into each Code node; edit\n// here and rebuild, never in the n8n UI (the test checks the copies match).\n// Pure JavaScript: no n8n globals, no Luxon. Time-zone math uses Intl only.\n// The rules themselves live in the n8n Data Table \"Calendar Rules\".\n\nconst CR_TZ = 'America/New_York';\nconst CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];\nconst CR_BUFFER_OWNER = 'c2-calendar-buffers';\nconst CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way\nconst CR_DEFAULT_PRIORITY = 4;    // unclassified meetings\nconst CR_MIN_BUFFER_MIN = 5;      // a trimmed buffer shorter than this is skipped\nconst CR_SELF_EMAILS = ['alex@ahbadvisors.com'];\n\nconst crFmtParts = new Intl.DateTimeFormat('en-US', {\n  timeZone: CR_TZ, year: 'numeric', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23'\n});\n\nfunction crParts(ms) {\n  const out = {};\n  for (const p of crFmtParts.formatToParts(new Date(ms))) out[p.type] = p.value;\n  const h = parseInt(out.hour, 10) % 24;\n  const wdName = out.weekday;\n  return {\n    y: parseInt(out.year, 10), mo: parseInt(out.month, 10), d: parseInt(out.day, 10),\n    h, mi: parseInt(out.minute, 10), wdName, wd: CR_DAY_NAMES.indexOf(wdName) + 1\n  };\n}\n\nfunction crPad(n) { return String(n).padStart(2, '0'); }\nfunction crDayKey(ms) { const p = crParts(ms); return p.y + '-' + crPad(p.mo) + '-' + crPad(p.d); }\nfunction crMinOfDay(ms) { const p = crParts(ms); return p.h * 60 + p.mi; }\n\n// ET wall-clock time -> epoch ms (DST-correct; a few passes settle the offset).\nfunction crWallToMs(y, mo, d, h, mi) {\n  const asUtc = Date.UTC(y, mo - 1, d, h, mi || 0);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const p = crParts(guess);\n    const shown = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi);\n    const next = guess + (asUtc - shown);\n    if (next === guess) break;\n    guess = next;\n  }\n  return guess;\n}\nfunction crMinToMs(dayMs, minOfDay) {\n  const p = crParts(dayMs);\n  return crWallToMs(p.y, p.mo, p.d, Math.floor(minOfDay / 60), minOfDay % 60);\n}\n\nfunction crFmtTime(ms) {\n  const p = crParts(ms);\n  const h12 = p.h % 12 === 0 ? 12 : p.h % 12;\n  return h12 + ':' + crPad(p.mi) + ' ' + (p.h < 12 ? 'AM' : 'PM');\n}\nfunction crFmtDay(ms) { const p = crParts(ms); return p.wdName + ' ' + p.mo + '/' + p.d; }\n\nfunction crParseHHMM(s) {\n  const m = /^\\s*(\\d{1,2}):(\\d{2})\\s*$/.exec(String(s == null ? '' : s));\n  if (!m) return null;\n  const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);\n  if (h > 23 || mi > 59) return null;\n  return h * 60 + mi;\n}\nfunction crSplitList(s) {\n  return String(s == null ? '' : s).split(/[,;|]/).map(x => x.trim().toLowerCase()).filter(Boolean);\n}\nfunction crBool(v) {\n  if (v === true || v === 1) return true;\n  return ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\n}\nfunction crNum(v, dflt) {\n  if (v === null || v === undefined || String(v).trim() === '') return dflt;\n  const n = Number(v);\n  return isFinite(n) ? n : dflt;\n}\nfunction crDayList(s) {\n  const out = [];\n  for (const x of crSplitList(s)) {\n    const name = x.slice(0, 3);\n    const idx = CR_DAY_NAMES.findIndex(d => d.toLowerCase() === name);\n    if (idx >= 0 && !out.includes(CR_DAY_NAMES[idx])) out.push(CR_DAY_NAMES[idx]);\n  }\n  return out;\n}\n\n// Data Table rows -> active, normalized rules. Location-specific rows first, so\n// \"Coffee at Gotham\" beats plain \"Coffee\"; then priority (lower wins), then id.\nfunction crNormalizeRules(rows) {\n  const rules = [];\n  for (const r of (rows || [])) {\n    if (!r || !crBool(r.active)) continue;\n    const keywords = crSplitList(r.title_keywords);\n    if (!keywords.length) continue;\n    rules.push({\n      id: String(r.rule_id || '').trim() || keywords[0],\n      type: String(r.meeting_type || '').trim() || keywords[0],\n      keywords,\n      locationKeywords: crSplitList(r.location_keywords),\n      before: Math.max(0, crNum(r.buffer_before_min, 0)),\n      after: Math.max(0, crNum(r.buffer_after_min, 0)),\n      strict: crBool(r.strict_buffers),\n      minDuration: crNum(r.min_duration_min, 0),\n      preferredDays: crDayList(r.preferred_days),\n      allowedDays: crDayList(r.allowed_days),\n      earliest: crParseHHMM(r.earliest_start),\n      latest: crParseHHMM(r.latest_start),\n      preferredStart: crParseHHMM(r.preferred_start),\n      dayGroup: String(r.day_group || '').trim().toLowerCase(),\n      important: crBool(r.important),\n      minGapImportant: crNum(r.min_gap_important_min, 0),\n      notSameDayAs: crSplitList(r.not_same_day_as),\n      createsBuffers: crBool(r.creates_buffers),\n      priority: crNum(r.priority, CR_DEFAULT_PRIORITY),\n      exceptions: String(r.exceptions || '').trim()\n    });\n  }\n  rules.sort((a, b) =>\n    (b.locationKeywords.length > 0) - (a.locationKeywords.length > 0) ||\n    a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));\n  return rules;\n}\n\nfunction crEscape(s) { return s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'); }\n// Whole-word match, optional plural \"s\": \"readout\" matches \"Readouts (Alex | Todd)\",\n// \"bd\" does not match \"bdx\".\nfunction crKeywordMatch(text, kw) {\n  const re = new RegExp('(^|[^a-z0-9])' + crEscape(kw) + 's?(?=$|[^a-z0-9])', 'i');\n  return re.test(String(text || ''));\n}\n\nfunction crRuleByType(rules, type) {\n  const t = String(type || '').trim().toLowerCase();\n  if (!t) return null;\n  return rules.find(r => r.type.toLowerCase() === t || r.id.toLowerCase() === t) || null;\n}\n\nfunction crClassify(ev, rules) {\n  const title = String((ev && ev.summary) || '');\n  const loc = String((ev && ev.location) || '');\n  for (const r of rules) {\n    if (!r.keywords.some(k => crKeywordMatch(title, k))) continue;\n    if (r.locationKeywords.length && !r.locationKeywords.some(k => crKeywordMatch(loc, k) || crKeywordMatch(title, k))) continue;\n    return r;\n  }\n  return null;\n}\n\nfunction crPriv(ev) { return (ev && ev.extendedProperties && ev.extendedProperties.private) || {}; }\nfunction crIsBufferEvent(ev) { return crPriv(ev).aosBufferOwner === CR_BUFFER_OWNER; }\n\n// Reclaim's own Decompress/Travel blocks are buffers already, never intruders.\n// Exact strings, as in R2c/R2d before this build: a real meeting that merely\n// mentions Reclaim (e.g. booked through a Reclaim link) must stay busy.\nconst CR_RECLAIM_MARKS = ['This AI-powered event was created by Reclaim.ai', 'This event was created by Reclaim'];\nfunction crIsReclaimNoise(ev) {\n  const title = String((ev && ev.summary) || '').toLowerCase();\n  const bare = title.replace(/[^a-z ]/g, ' ').trim();\n  const desc = String((ev && ev.description) || '');\n  return title.includes('decompress') || bare === 'travel' ||\n    CR_RECLAIM_MARKS.some(m => desc.includes(m)) || String((ev && ev.id) || '').startsWith('reclaim0') ||\n    desc.includes(CR_TASK_DETAIL);\n}\n// Reclaim task blocks (\"Only you can see this Task's event details.\"): placeholders,\n// not meetings. C1 and the R2c slot engine both ignore them, so they agree.\nconst CR_TASK_DETAIL = \"Only you can see this Task's event details.\";\n\nfunction crEventMs(ev) {\n  if (!ev || !ev.start || !ev.end || !ev.start.dateTime || !ev.end.dateTime) return null;\n  const s = new Date(ev.start.dateTime).getTime();\n  const e = new Date(ev.end.dateTime).getTime();\n  if (!isFinite(s) || !isFinite(e) || e <= s) return null;\n  return { s, e };\n}\n\n// A real, timed, busy, not-declined event on Alex's calendar.\nfunction crIsLive(ev) {\n  if (!ev || ev.status === 'cancelled' || ev.transparency === 'transparent') return false;\n  if (!crEventMs(ev)) return false;\n  for (const a of (ev.attendees || [])) {\n    const me = a && (a.self === true || CR_SELF_EMAILS.includes(String(a.email || '').toLowerCase()));\n    if (me && a.responseStatus === 'declined') return false;\n  }\n  return true;\n}\n\nfunction crYields(rule) { return !!rule && rule.priority >= CR_YIELD_PRIORITY; }\n\n// Events that matter to the rules: live, not ours, not Reclaim's, one copy each.\nfunction crMeetings(events, rules) {\n  const seen = {};\n  const out = [];\n  for (const ev of (events || [])) {\n    if (!crIsLive(ev) || crIsBufferEvent(ev) || crIsReclaimNoise(ev)) continue;\n    const t = crEventMs(ev);\n    const dupKey = String(ev.summary || '') + '|' + t.s + '|' + t.e;\n    if (seen[dupKey]) continue;\n    seen[dupKey] = true;\n    const rule = crClassify(ev, rules);\n    out.push({ ev, id: ev.id || dupKey, title: ev.summary || '(no title)', s: t.s, e: t.e,\n      rule, priority: rule ? rule.priority : CR_DEFAULT_PRIORITY, day: crDayKey(t.s) });\n  }\n  out.sort((a, b) => a.s - b.s);\n  return out;\n}\n\nfunction crLabel(m) { return (m.rule ? m.rule.type : 'Meeting') + ' \"' + m.title + '\"'; }\n\n// Check every meeting in `events`. Overlaps (double-bookings) are left to\n// [R2d] Detect Conflicting Events so Kendra is not told twice.\n// opts.focusId: keep only violations that involve this event.\nfunction crCheck(events, rules, opts) {\n  opts = opts || {};\n  const ms = crMeetings(events, rules);\n  const v = [];\n  const add = (code, subj, other, text, fix) => {\n    v.push({\n      key: [code, subj.rule ? subj.rule.id : '', subj.id, subj.s, other ? other.id : '', other ? other.s : ''].join('|'),\n      code, ruleId: subj.rule ? subj.rule.id : '', subjectId: subj.id, subjectTitle: subj.title,\n      subjectType: subj.rule ? subj.rule.type : '', subjectStart: subj.s, subjectEnd: subj.e,\n      subjectLink: subj.ev.htmlLink || '', otherId: other ? other.id : '', otherTitle: other ? other.title : '',\n      day: subj.day, text, fix, exception: subj.rule ? subj.rule.exceptions : '',\n      involves: [subj.id].concat(other ? [other.id] : [])\n    });\n  };\n  const overlaps = (a, b) => a.s < b.e && b.s < a.e;\n\n  for (const m of ms) {\n    const r = m.rule;\n    if (!r || crYields(r)) continue;\n    const p = crParts(m.s);\n\n    if (r.allowedDays.length && !r.allowedDays.includes(p.wdName)) {\n      const pref = r.preferredDays.length ? r.preferredDays : r.allowedDays;\n      const extra = r.allowedDays.filter(d => !pref.includes(d));\n      add('DAY', m, null,\n        r.type + ' on a ' + p.wdName + '. Rule: ' + r.allowedDays.join('/') + ' only.',\n        'Move it to ' + pref.join('/') + (extra.length ? ' (' + extra.join('/') + ' if none of those work)' : '') + '.');\n    }\n\n    const startMin = p.h * 60 + p.mi;\n    if (r.earliest !== null && startMin < r.earliest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', before the earliest start of ' +\n        crFmtTime(crMinToMs(m.s, r.earliest)) + '.', 'Start it at ' + crFmtTime(crMinToMs(m.s, r.earliest)) + ' or later.');\n    }\n    if (r.latest !== null && startMin > r.latest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', after the latest start of ' +\n        crFmtTime(crMinToMs(m.s, r.latest)) + '.', 'Start it by ' + crFmtTime(crMinToMs(m.s, r.latest)) + '.');\n    }\n\n    const durMin = Math.round((m.e - m.s) / 60000);\n    if (r.minDuration > 0 && durMin < r.minDuration) {\n      add('DURATION', m, null, r.type + ' is booked for ' + durMin + ' min; the rule is ' + r.minDuration + ' min.',\n        'Extend it to end at ' + crFmtTime(m.s + r.minDuration * 60000) + '.');\n    }\n\n    if (r.strict) {\n      const others = ms.filter(o => o !== m && o.day === m.day && !crYields(o.rule) && !overlaps(o, m));\n      if (r.before > 0) {\n        const winS = m.s - r.before * 60000;\n        const hit = others.filter(o => o.e > winS && o.s < m.s).sort((a, b) => b.e - a.e)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((m.s - hit.e) / 60000));\n          add('BUFFER_BEFORE', m, hit,\n            r.type + ' needs ' + r.before + ' min clear before. ' + crLabel(hit) + ' ends ' + crFmtTime(hit.e) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' to start ' + crFmtTime(hit.e + r.before * 60000) + ' or later (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to end by ' + crFmtTime(winS) + ', or move the ' + r.type.toLowerCase() + '.');\n        }\n      }\n      if (r.after > 0) {\n        const winE = m.e + r.after * 60000;\n        const hit = others.filter(o => o.s < winE && o.e > m.e).sort((a, b) => a.s - b.s)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((hit.s - m.e) / 60000));\n          add('BUFFER_AFTER', m, hit,\n            r.type + ' needs ' + r.after + ' min clear after. ' + crLabel(hit) + ' starts ' + crFmtTime(hit.s) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' earlier so it ends by ' + crFmtTime(hit.s - r.after * 60000) + ' (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to ' + crFmtTime(winE) + ' or later.');\n        }\n      }\n    }\n\n    for (const kw of r.notSameDayAs) {\n      const clash = ms.find(o => o !== m && o.day === m.day && crKeywordMatch(o.title, kw));\n      if (clash) {\n        add('SAME_DAY', m, clash, r.type + ' and \"' + clash.title + '\" on the same day is too much.',\n          'Keep one: move \"' + clash.title + '\" or the ' + r.type.toLowerCase() + ' to another day.');\n      }\n    }\n\n    if (r.important && r.minGapImportant > 0) {\n      for (const o of ms) {\n        if (o === m || o.day !== m.day || !o.rule || !o.rule.important || o.s < m.e) continue;\n        const gap = Math.round((o.s - m.e) / 60000);\n        if (gap < r.minGapImportant) {\n          add('IMPORTANT_GAP', m, o, crLabel(m) + ' and ' + crLabel(o) + ' are ' + gap + ' min apart; the rule is ' +\n            r.minGapImportant + ' min between important meetings.',\n            'Move \"' + o.title + '\" to ' + crFmtTime(m.e + r.minGapImportant * 60000) + ' or later, or to another day.');\n        }\n      }\n    }\n  }\n\n  // Client days and BD days stay apart (D4). One flag per day, on the BD meeting.\n  const byDay = {};\n  for (const m of ms) {\n    if (!m.rule || !['client', 'bd'].includes(m.rule.dayGroup)) continue;\n    byDay[m.day] = byDay[m.day] || { client: [], bd: [] };\n    byDay[m.day][m.rule.dayGroup].push(m);\n  }\n  for (const day of Object.keys(byDay)) {\n    const g = byDay[day];\n    if (g.client.length && g.bd.length) {\n      const bd = g.bd[0], cl = g.client[0];\n      const pref = bd.rule.preferredDays.length ? bd.rule.preferredDays : bd.rule.allowedDays;\n      add('MIXED_DAY', bd, cl, crFmtDay(bd.s) + ' mixes client work (' + crLabel(cl) + ') and BD (' + crLabel(bd) + ').',\n        'Move \"' + bd.title + '\" to another ' + (pref.length ? pref.join('/') : 'BD') + ' day.');\n    }\n  }\n\n  if (opts.focusId) return v.filter(x => x.involves.includes(opts.focusId));\n  return v;\n}\n\n// Slack text for one event's violations (C1 DM to Kendra).\nfunction crSlackMessage(vs) {\n  if (!vs.length) return '';\n  const first = vs[0];\n  const lines = [':warning: *Calendar rule break*: ' +\n    (first.subjectLink ? '<' + first.subjectLink + '|' + first.subjectTitle + '>' : '\"' + first.subjectTitle + '\"') +\n    ', ' + crFmtDay(first.subjectStart) + ' ' + crFmtTime(first.subjectStart)];\n  for (const x of vs) {\n    lines.push('• ' + (x.ruleId ? '[' + x.ruleId + '] ' : '') + x.text);\n    lines.push('   Fix: ' + x.fix);\n    if (x.exception) lines.push('   Exception: ' + x.exception);\n  }\n  lines.push('_Rules: n8n Data Table \"Calendar Rules\". This flag will not repeat unless the calendar changes._');\n  return lines.join('\\n');\n}\n\n// One line for the 7:45 daily brief.\nfunction crBriefLine(vs) {\n  const events = {};\n  for (const x of vs) {\n    const k = x.subjectId + '|' + x.subjectStart;\n    (events[k] = events[k] || []).push(x);\n  }\n  const keys = Object.keys(events).sort((a, b) => events[a][0].subjectStart - events[b][0].subjectStart);\n  if (!keys.length) return 'Calendar: no rule breaks in the next 7 days.';\n  const n = keys.length;\n  const detail = keys.slice(0, 2).map(k => {\n    const x = events[k][0];\n    return crFmtDay(x.subjectStart) + ' ' + (x.subjectType || 'meeting').toLowerCase() + ': ' +\n      x.text.split('. ')[0].replace(/\\.$/, '');\n  });\n  return 'Calendar: ' + n + ' rule break' + (n === 1 ? '' : 's') + ' in the next 7 days (' + detail.join('; ') +\n    (n > 2 ? '; +' + (n - 2) + ' more' : '') + ').';\n}\n\n// [C2] Desired buffers for one parent event. dayEvents: the calendar around it.\nfunction crDesiredBuffers(parent, rules, dayEvents) {\n  if (!parent || crIsBufferEvent(parent) || !crIsLive(parent) || crIsReclaimNoise(parent)) return [];\n  if (Array.isArray(parent.recurrence) && parent.recurrence.length) return []; // series masters: v1 skips\n  const rule = crClassify(parent, rules);\n  if (!rule || !rule.createsBuffers || crYields(rule)) return [];\n  const t = crEventMs(parent);\n  const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&\n    !(o.s < t.e && t.s < o.e));\n  const out = [];\n  if (rule.before > 0) {\n    let s = t.s - rule.before * 60000;\n    for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);\n    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: rule.before });\n  }\n  if (rule.after > 0) {\n    let e = t.e + rule.after * 60000;\n    for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);\n    if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: rule.after });\n  }\n  const summary = 'Buffer: ' + (String(parent.summary || '').trim() || '(no title)');\n  return out.map(b => ({ side: b.side, s: b.s, e: b.e, summary, ruleId: rule.id,\n    trimmed: (b.e - b.s) < b.full * 60000 }));\n}\n\n// Tags C2 keeps on the meeting itself (extendedProperties.private), so all\n// buffer state lives in the calendar and survives a failed n8n execution:\n//   aosBufferMade_<side>        id of the buffer C2 made for that side ('' = none)\n//   aosBufferSuppressed_<side>  '1' once a buffer C2 made was deleted by someone\n//                               else; C2 never adds that side back.\nconst CR_SIDES = ['before', 'after'];\nfunction crBufferTags(ev) {\n  const p = crPriv(ev || {});\n  const made = {}, suppressed = {};\n  for (const side of CR_SIDES) {\n    made[side] = String(p['aosBufferMade_' + side] || '');\n    suppressed[side] = String(p['aosBufferSuppressed_' + side] || '') === '1';\n  }\n  return { made, suppressed };\n}\n\n// Compare desired with existing buffers -> actions. Only events carrying C2's\n// marker for this parent are ever moved or deleted; anything else passed in is\n// listed as refused and left alone. Google assigns buffer ids.\n//   create  add a buffer (then the workflow records its id on the meeting)\n//   move    change a buffer's time or title\n//   delete  remove a duplicate on a kept side (its Made tag names the survivor)\n//   retire  remove a side's buffer, also for a deleted meeting (which may be\n//           restored): the workflow clears the meeting's Made tag first, then\n//           deletes; if the tag write fails the buffer is kept, so a Made tag\n//           never names a buffer C2 deleted\n//   tag     write Made / Suppressed tags on the meeting\n// o.snap: the meeting as the trigger saw it (read before the buffer query);\n// used only for its tags. o.fresh: the meeting read again after the buffer\n// query; the wrapper plans from it (desired buffers, cancellation), never from\n// the trigger copy, so a delayed or out-of-order trigger cannot undo a newer change. A side is\n// newly suppressed only when both reads name the same Made buffer and the query\n// no longer finds it: a C2 retire clears the tag before deleting, and a C2\n// create lands its tag after the trigger read, so neither looks like a hand delete.\nfunction crPlanBuffers(parentId, desired, existing, o) {\n  o = o || {};\n  const actions = [];\n  const mine = (existing || []).filter(b => crIsBufferEvent(b) && crPriv(b).aosBufferParent === parentId && b.id);\n  const refused = (existing || []).filter(b => mine.indexOf(b) < 0).map(b => (b && b.id) || '(no id)');\n  const bySide = { before: [], after: [], other: [] };\n  for (const b of mine) (bySide[crPriv(b).aosBufferSide] || bySide.other).push(b);\n  const span = h => crEventMs(h) || { s: NaN, e: NaN };\n  const snapT = crBufferTags(o.snap), freshT = o.fresh ? crBufferTags(o.fresh) : null;\n  const tagSet = {};\n  const notes = [];\n  for (const side of CR_SIDES) {\n    const want = o.cancelled ? null : (desired || []).find(d => d.side === side);\n    const have = bySide[side];\n    const madeNow = freshT ? freshT.made[side] : snapT.made[side];\n    let suppressed = snapT.suppressed[side] || (freshT && freshT.suppressed[side]);\n    if (o.live && !have.length && !suppressed && freshT && snapT.made[side] &&\n        snapT.made[side] === freshT.made[side]) {\n      suppressed = true;\n      tagSet['aosBufferSuppressed_' + side] = '1';\n      notes.push('• ' + side + ' buffer was deleted by hand; C2 will not add it back');\n    }\n    if (want && !have.length && !suppressed) {\n      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary });\n    }\n    if (want && have.length) {\n      const h = have.find(b => b.id === madeNow) || have[0], t = span(h);\n      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary) {\n        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, fromS: t.s, fromE: t.e });\n      }\n      if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;\n      for (const x of have) {\n        if (x === h) continue;\n        const tx = span(x);\n        actions.push({ op: 'delete', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n    if (!want) {\n      for (const x of have) {\n        const tx = span(x);\n        // A meeting Google no longer has at all (o.gone) has no tags to clear.\n        actions.push({ op: o.gone ? 'delete' : 'retire', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n  }\n  for (const h of bySide.other) {\n    const t = span(h);\n    actions.push({ op: 'delete', side: 'unknown', bufferId: h.id, s: t.s, e: t.e, summary: h.summary });\n  }\n  if (Object.keys(tagSet).length) {\n    actions.unshift({ op: 'tag', side: '', tags: tagSet, notes });\n  }\n  return { actions, refused };\n}\n\n// Meeting tag write (PATCH merges private keys; untouched keys stay).\nfunction crTagBody(tags) { return { extendedProperties: { private: tags } }; }\n\nfunction crBufferBody(parentId, a) {\n  return {\n    summary: a.summary,\n    start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },\n    end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },\n    transparency: 'opaque',\n    colorId: '8',\n    description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',\n    reminders: { useDefault: false, overrides: [] },\n    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side } }\n  };\n}\n\nfunction crActionLine(a) {\n  const span = (s, e) => isFinite(s) && isFinite(e)\n    ? crFmtTime(s) + '–' + crFmtTime(e) + ' (' + Math.round((e - s) / 60000) + ' min)' : '(time unknown)';\n  if (a.op === 'create') return '• add ' + a.side + ' buffer ' + crFmtDay(a.s) + ' ' + span(a.s, a.e);\n  if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + crFmtDay(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';\n  if (a.op === 'tag') return (a.notes || []).join('\\n');\n  return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? crFmtDay(a.s) + ' ' : '') + span(a.s, a.e);\n}\n// ===== end calendar-rules-engine =====\n\n// [C2] Normalize Trigger: one item per changed meeting. C2's own buffers are\n// skipped, so moving or creating a buffer never re-triggers the planner.\nconst parents = [];\nconst seen = {};\nfor (const it of $input.all()) {\n  const ev = it.json || {};\n  if (!ev.id || seen[ev.id] || crIsBufferEvent(ev)) continue;\n  seen[ev.id] = true;\n  parents.push(ev);\n}\nlet minS = Infinity, maxE = -Infinity;\nfor (const ev of parents) {\n  const t = crEventMs(ev);\n  if (t) { minS = Math.min(minS, t.s); maxE = Math.max(maxE, t.e); }\n}\nconst span = isFinite(minS)\n  ? { timeMin: new Date(minS - 4 * 3600000).toISOString(), timeMax: new Date(maxE + 4 * 3600000).toISOString() }\n  : { timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + 3600000).toISOString() };\nreturn parents.map(ev => ({ json: {\n  parentId: ev.id, parent: ev, cancelled: ev.status === 'cancelled',\n  timeMin: span.timeMin, timeMax: span.timeMax\n} }));\n"
+      },
+      "id": "87291ab5-7b58-5e82-8e75-a7901c43ec59",
+      "name": "Normalize Trigger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.Calendar_Rules_Table_Id }}"
+        },
+        "returnAll": true
+      },
+      "id": "8b6f0d72-af1e-565c-88f3-55676d7d9e61",
+      "name": "Get Calendar Rules",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        680,
+        180
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events?privateExtendedProperty=aosBufferOwner%3Dc2-calendar-buffers&privateExtendedProperty=aosBufferParent%3D{{ encodeURIComponent($('Normalize Trigger').item.json.parentId) }}&showDeleted=false&maxResults=50",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "id": "2fefad20-84a9-531b-acb9-2083bb38b868",
+      "name": "Find Existing Buffers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        460,
+        180
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($('Normalize Trigger').item.json.parentId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "id": "b7503517-b08a-5c0b-8ce4-235a2efdd57d",
+      "name": "Get Meeting",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        570,
+        340
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== calendar-rules-engine v1 (2026-12-16) =====\n// Shared by [C1] Calendar Rule Check, [C2] Calendar Buffers and [R2c] Slot Engine.\n// Source of truth: n8n/code-nodes/calendar-rules-engine.js in alex-os-automations.\n// scripts/build-calendar-workflows.py pastes this file into each Code node; edit\n// here and rebuild, never in the n8n UI (the test checks the copies match).\n// Pure JavaScript: no n8n globals, no Luxon. Time-zone math uses Intl only.\n// The rules themselves live in the n8n Data Table \"Calendar Rules\".\n\nconst CR_TZ = 'America/New_York';\nconst CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];\nconst CR_BUFFER_OWNER = 'c2-calendar-buffers';\nconst CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way\nconst CR_DEFAULT_PRIORITY = 4;    // unclassified meetings\nconst CR_MIN_BUFFER_MIN = 5;      // a trimmed buffer shorter than this is skipped\nconst CR_SELF_EMAILS = ['alex@ahbadvisors.com'];\n\nconst crFmtParts = new Intl.DateTimeFormat('en-US', {\n  timeZone: CR_TZ, year: 'numeric', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23'\n});\n\nfunction crParts(ms) {\n  const out = {};\n  for (const p of crFmtParts.formatToParts(new Date(ms))) out[p.type] = p.value;\n  const h = parseInt(out.hour, 10) % 24;\n  const wdName = out.weekday;\n  return {\n    y: parseInt(out.year, 10), mo: parseInt(out.month, 10), d: parseInt(out.day, 10),\n    h, mi: parseInt(out.minute, 10), wdName, wd: CR_DAY_NAMES.indexOf(wdName) + 1\n  };\n}\n\nfunction crPad(n) { return String(n).padStart(2, '0'); }\nfunction crDayKey(ms) { const p = crParts(ms); return p.y + '-' + crPad(p.mo) + '-' + crPad(p.d); }\nfunction crMinOfDay(ms) { const p = crParts(ms); return p.h * 60 + p.mi; }\n\n// ET wall-clock time -> epoch ms (DST-correct; a few passes settle the offset).\nfunction crWallToMs(y, mo, d, h, mi) {\n  const asUtc = Date.UTC(y, mo - 1, d, h, mi || 0);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const p = crParts(guess);\n    const shown = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi);\n    const next = guess + (asUtc - shown);\n    if (next === guess) break;\n    guess = next;\n  }\n  return guess;\n}\nfunction crMinToMs(dayMs, minOfDay) {\n  const p = crParts(dayMs);\n  return crWallToMs(p.y, p.mo, p.d, Math.floor(minOfDay / 60), minOfDay % 60);\n}\n\nfunction crFmtTime(ms) {\n  const p = crParts(ms);\n  const h12 = p.h % 12 === 0 ? 12 : p.h % 12;\n  return h12 + ':' + crPad(p.mi) + ' ' + (p.h < 12 ? 'AM' : 'PM');\n}\nfunction crFmtDay(ms) { const p = crParts(ms); return p.wdName + ' ' + p.mo + '/' + p.d; }\n\nfunction crParseHHMM(s) {\n  const m = /^\\s*(\\d{1,2}):(\\d{2})\\s*$/.exec(String(s == null ? '' : s));\n  if (!m) return null;\n  const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);\n  if (h > 23 || mi > 59) return null;\n  return h * 60 + mi;\n}\nfunction crSplitList(s) {\n  return String(s == null ? '' : s).split(/[,;|]/).map(x => x.trim().toLowerCase()).filter(Boolean);\n}\nfunction crBool(v) {\n  if (v === true || v === 1) return true;\n  return ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\n}\nfunction crNum(v, dflt) {\n  if (v === null || v === undefined || String(v).trim() === '') return dflt;\n  const n = Number(v);\n  return isFinite(n) ? n : dflt;\n}\nfunction crDayList(s) {\n  const out = [];\n  for (const x of crSplitList(s)) {\n    const name = x.slice(0, 3);\n    const idx = CR_DAY_NAMES.findIndex(d => d.toLowerCase() === name);\n    if (idx >= 0 && !out.includes(CR_DAY_NAMES[idx])) out.push(CR_DAY_NAMES[idx]);\n  }\n  return out;\n}\n\n// Data Table rows -> active, normalized rules. Location-specific rows first, so\n// \"Coffee at Gotham\" beats plain \"Coffee\"; then priority (lower wins), then id.\nfunction crNormalizeRules(rows) {\n  const rules = [];\n  for (const r of (rows || [])) {\n    if (!r || !crBool(r.active)) continue;\n    const keywords = crSplitList(r.title_keywords);\n    if (!keywords.length) continue;\n    rules.push({\n      id: String(r.rule_id || '').trim() || keywords[0],\n      type: String(r.meeting_type || '').trim() || keywords[0],\n      keywords,\n      locationKeywords: crSplitList(r.location_keywords),\n      before: Math.max(0, crNum(r.buffer_before_min, 0)),\n      after: Math.max(0, crNum(r.buffer_after_min, 0)),\n      strict: crBool(r.strict_buffers),\n      minDuration: crNum(r.min_duration_min, 0),\n      preferredDays: crDayList(r.preferred_days),\n      allowedDays: crDayList(r.allowed_days),\n      earliest: crParseHHMM(r.earliest_start),\n      latest: crParseHHMM(r.latest_start),\n      preferredStart: crParseHHMM(r.preferred_start),\n      dayGroup: String(r.day_group || '').trim().toLowerCase(),\n      important: crBool(r.important),\n      minGapImportant: crNum(r.min_gap_important_min, 0),\n      notSameDayAs: crSplitList(r.not_same_day_as),\n      createsBuffers: crBool(r.creates_buffers),\n      priority: crNum(r.priority, CR_DEFAULT_PRIORITY),\n      exceptions: String(r.exceptions || '').trim()\n    });\n  }\n  rules.sort((a, b) =>\n    (b.locationKeywords.length > 0) - (a.locationKeywords.length > 0) ||\n    a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));\n  return rules;\n}\n\nfunction crEscape(s) { return s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'); }\n// Whole-word match, optional plural \"s\": \"readout\" matches \"Readouts (Alex | Todd)\",\n// \"bd\" does not match \"bdx\".\nfunction crKeywordMatch(text, kw) {\n  const re = new RegExp('(^|[^a-z0-9])' + crEscape(kw) + 's?(?=$|[^a-z0-9])', 'i');\n  return re.test(String(text || ''));\n}\n\nfunction crRuleByType(rules, type) {\n  const t = String(type || '').trim().toLowerCase();\n  if (!t) return null;\n  return rules.find(r => r.type.toLowerCase() === t || r.id.toLowerCase() === t) || null;\n}\n\nfunction crClassify(ev, rules) {\n  const title = String((ev && ev.summary) || '');\n  const loc = String((ev && ev.location) || '');\n  for (const r of rules) {\n    if (!r.keywords.some(k => crKeywordMatch(title, k))) continue;\n    if (r.locationKeywords.length && !r.locationKeywords.some(k => crKeywordMatch(loc, k) || crKeywordMatch(title, k))) continue;\n    return r;\n  }\n  return null;\n}\n\nfunction crPriv(ev) { return (ev && ev.extendedProperties && ev.extendedProperties.private) || {}; }\nfunction crIsBufferEvent(ev) { return crPriv(ev).aosBufferOwner === CR_BUFFER_OWNER; }\n\n// Reclaim's own Decompress/Travel blocks are buffers already, never intruders.\n// Exact strings, as in R2c/R2d before this build: a real meeting that merely\n// mentions Reclaim (e.g. booked through a Reclaim link) must stay busy.\nconst CR_RECLAIM_MARKS = ['This AI-powered event was created by Reclaim.ai', 'This event was created by Reclaim'];\nfunction crIsReclaimNoise(ev) {\n  const title = String((ev && ev.summary) || '').toLowerCase();\n  const bare = title.replace(/[^a-z ]/g, ' ').trim();\n  const desc = String((ev && ev.description) || '');\n  return title.includes('decompress') || bare === 'travel' ||\n    CR_RECLAIM_MARKS.some(m => desc.includes(m)) || String((ev && ev.id) || '').startsWith('reclaim0') ||\n    desc.includes(CR_TASK_DETAIL);\n}\n// Reclaim task blocks (\"Only you can see this Task's event details.\"): placeholders,\n// not meetings. C1 and the R2c slot engine both ignore them, so they agree.\nconst CR_TASK_DETAIL = \"Only you can see this Task's event details.\";\n\nfunction crEventMs(ev) {\n  if (!ev || !ev.start || !ev.end || !ev.start.dateTime || !ev.end.dateTime) return null;\n  const s = new Date(ev.start.dateTime).getTime();\n  const e = new Date(ev.end.dateTime).getTime();\n  if (!isFinite(s) || !isFinite(e) || e <= s) return null;\n  return { s, e };\n}\n\n// A real, timed, busy, not-declined event on Alex's calendar.\nfunction crIsLive(ev) {\n  if (!ev || ev.status === 'cancelled' || ev.transparency === 'transparent') return false;\n  if (!crEventMs(ev)) return false;\n  for (const a of (ev.attendees || [])) {\n    const me = a && (a.self === true || CR_SELF_EMAILS.includes(String(a.email || '').toLowerCase()));\n    if (me && a.responseStatus === 'declined') return false;\n  }\n  return true;\n}\n\nfunction crYields(rule) { return !!rule && rule.priority >= CR_YIELD_PRIORITY; }\n\n// Events that matter to the rules: live, not ours, not Reclaim's, one copy each.\nfunction crMeetings(events, rules) {\n  const seen = {};\n  const out = [];\n  for (const ev of (events || [])) {\n    if (!crIsLive(ev) || crIsBufferEvent(ev) || crIsReclaimNoise(ev)) continue;\n    const t = crEventMs(ev);\n    const dupKey = String(ev.summary || '') + '|' + t.s + '|' + t.e;\n    if (seen[dupKey]) continue;\n    seen[dupKey] = true;\n    const rule = crClassify(ev, rules);\n    out.push({ ev, id: ev.id || dupKey, title: ev.summary || '(no title)', s: t.s, e: t.e,\n      rule, priority: rule ? rule.priority : CR_DEFAULT_PRIORITY, day: crDayKey(t.s) });\n  }\n  out.sort((a, b) => a.s - b.s);\n  return out;\n}\n\nfunction crLabel(m) { return (m.rule ? m.rule.type : 'Meeting') + ' \"' + m.title + '\"'; }\n\n// Check every meeting in `events`. Overlaps (double-bookings) are left to\n// [R2d] Detect Conflicting Events so Kendra is not told twice.\n// opts.focusId: keep only violations that involve this event.\nfunction crCheck(events, rules, opts) {\n  opts = opts || {};\n  const ms = crMeetings(events, rules);\n  const v = [];\n  const add = (code, subj, other, text, fix) => {\n    v.push({\n      key: [code, subj.rule ? subj.rule.id : '', subj.id, subj.s, other ? other.id : '', other ? other.s : ''].join('|'),\n      code, ruleId: subj.rule ? subj.rule.id : '', subjectId: subj.id, subjectTitle: subj.title,\n      subjectType: subj.rule ? subj.rule.type : '', subjectStart: subj.s, subjectEnd: subj.e,\n      subjectLink: subj.ev.htmlLink || '', otherId: other ? other.id : '', otherTitle: other ? other.title : '',\n      day: subj.day, text, fix, exception: subj.rule ? subj.rule.exceptions : '',\n      involves: [subj.id].concat(other ? [other.id] : [])\n    });\n  };\n  const overlaps = (a, b) => a.s < b.e && b.s < a.e;\n\n  for (const m of ms) {\n    const r = m.rule;\n    if (!r || crYields(r)) continue;\n    const p = crParts(m.s);\n\n    if (r.allowedDays.length && !r.allowedDays.includes(p.wdName)) {\n      const pref = r.preferredDays.length ? r.preferredDays : r.allowedDays;\n      const extra = r.allowedDays.filter(d => !pref.includes(d));\n      add('DAY', m, null,\n        r.type + ' on a ' + p.wdName + '. Rule: ' + r.allowedDays.join('/') + ' only.',\n        'Move it to ' + pref.join('/') + (extra.length ? ' (' + extra.join('/') + ' if none of those work)' : '') + '.');\n    }\n\n    const startMin = p.h * 60 + p.mi;\n    if (r.earliest !== null && startMin < r.earliest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', before the earliest start of ' +\n        crFmtTime(crMinToMs(m.s, r.earliest)) + '.', 'Start it at ' + crFmtTime(crMinToMs(m.s, r.earliest)) + ' or later.');\n    }\n    if (r.latest !== null && startMin > r.latest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', after the latest start of ' +\n        crFmtTime(crMinToMs(m.s, r.latest)) + '.', 'Start it by ' + crFmtTime(crMinToMs(m.s, r.latest)) + '.');\n    }\n\n    const durMin = Math.round((m.e - m.s) / 60000);\n    if (r.minDuration > 0 && durMin < r.minDuration) {\n      add('DURATION', m, null, r.type + ' is booked for ' + durMin + ' min; the rule is ' + r.minDuration + ' min.',\n        'Extend it to end at ' + crFmtTime(m.s + r.minDuration * 60000) + '.');\n    }\n\n    if (r.strict) {\n      const others = ms.filter(o => o !== m && o.day === m.day && !crYields(o.rule) && !overlaps(o, m));\n      if (r.before > 0) {\n        const winS = m.s - r.before * 60000;\n        const hit = others.filter(o => o.e > winS && o.s < m.s).sort((a, b) => b.e - a.e)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((m.s - hit.e) / 60000));\n          add('BUFFER_BEFORE', m, hit,\n            r.type + ' needs ' + r.before + ' min clear before. ' + crLabel(hit) + ' ends ' + crFmtTime(hit.e) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' to start ' + crFmtTime(hit.e + r.before * 60000) + ' or later (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to end by ' + crFmtTime(winS) + ', or move the ' + r.type.toLowerCase() + '.');\n        }\n      }\n      if (r.after > 0) {\n        const winE = m.e + r.after * 60000;\n        const hit = others.filter(o => o.s < winE && o.e > m.e).sort((a, b) => a.s - b.s)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((hit.s - m.e) / 60000));\n          add('BUFFER_AFTER', m, hit,\n            r.type + ' needs ' + r.after + ' min clear after. ' + crLabel(hit) + ' starts ' + crFmtTime(hit.s) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' earlier so it ends by ' + crFmtTime(hit.s - r.after * 60000) + ' (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to ' + crFmtTime(winE) + ' or later.');\n        }\n      }\n    }\n\n    for (const kw of r.notSameDayAs) {\n      const clash = ms.find(o => o !== m && o.day === m.day && crKeywordMatch(o.title, kw));\n      if (clash) {\n        add('SAME_DAY', m, clash, r.type + ' and \"' + clash.title + '\" on the same day is too much.',\n          'Keep one: move \"' + clash.title + '\" or the ' + r.type.toLowerCase() + ' to another day.');\n      }\n    }\n\n    if (r.important && r.minGapImportant > 0) {\n      for (const o of ms) {\n        if (o === m || o.day !== m.day || !o.rule || !o.rule.important || o.s < m.e) continue;\n        const gap = Math.round((o.s - m.e) / 60000);\n        if (gap < r.minGapImportant) {\n          add('IMPORTANT_GAP', m, o, crLabel(m) + ' and ' + crLabel(o) + ' are ' + gap + ' min apart; the rule is ' +\n            r.minGapImportant + ' min between important meetings.',\n            'Move \"' + o.title + '\" to ' + crFmtTime(m.e + r.minGapImportant * 60000) + ' or later, or to another day.');\n        }\n      }\n    }\n  }\n\n  // Client days and BD days stay apart (D4). One flag per day, on the BD meeting.\n  const byDay = {};\n  for (const m of ms) {\n    if (!m.rule || !['client', 'bd'].includes(m.rule.dayGroup)) continue;\n    byDay[m.day] = byDay[m.day] || { client: [], bd: [] };\n    byDay[m.day][m.rule.dayGroup].push(m);\n  }\n  for (const day of Object.keys(byDay)) {\n    const g = byDay[day];\n    if (g.client.length && g.bd.length) {\n      const bd = g.bd[0], cl = g.client[0];\n      const pref = bd.rule.preferredDays.length ? bd.rule.preferredDays : bd.rule.allowedDays;\n      add('MIXED_DAY', bd, cl, crFmtDay(bd.s) + ' mixes client work (' + crLabel(cl) + ') and BD (' + crLabel(bd) + ').',\n        'Move \"' + bd.title + '\" to another ' + (pref.length ? pref.join('/') : 'BD') + ' day.');\n    }\n  }\n\n  if (opts.focusId) return v.filter(x => x.involves.includes(opts.focusId));\n  return v;\n}\n\n// Slack text for one event's violations (C1 DM to Kendra).\nfunction crSlackMessage(vs) {\n  if (!vs.length) return '';\n  const first = vs[0];\n  const lines = [':warning: *Calendar rule break*: ' +\n    (first.subjectLink ? '<' + first.subjectLink + '|' + first.subjectTitle + '>' : '\"' + first.subjectTitle + '\"') +\n    ', ' + crFmtDay(first.subjectStart) + ' ' + crFmtTime(first.subjectStart)];\n  for (const x of vs) {\n    lines.push('• ' + (x.ruleId ? '[' + x.ruleId + '] ' : '') + x.text);\n    lines.push('   Fix: ' + x.fix);\n    if (x.exception) lines.push('   Exception: ' + x.exception);\n  }\n  lines.push('_Rules: n8n Data Table \"Calendar Rules\". This flag will not repeat unless the calendar changes._');\n  return lines.join('\\n');\n}\n\n// One line for the 7:45 daily brief.\nfunction crBriefLine(vs) {\n  const events = {};\n  for (const x of vs) {\n    const k = x.subjectId + '|' + x.subjectStart;\n    (events[k] = events[k] || []).push(x);\n  }\n  const keys = Object.keys(events).sort((a, b) => events[a][0].subjectStart - events[b][0].subjectStart);\n  if (!keys.length) return 'Calendar: no rule breaks in the next 7 days.';\n  const n = keys.length;\n  const detail = keys.slice(0, 2).map(k => {\n    const x = events[k][0];\n    return crFmtDay(x.subjectStart) + ' ' + (x.subjectType || 'meeting').toLowerCase() + ': ' +\n      x.text.split('. ')[0].replace(/\\.$/, '');\n  });\n  return 'Calendar: ' + n + ' rule break' + (n === 1 ? '' : 's') + ' in the next 7 days (' + detail.join('; ') +\n    (n > 2 ? '; +' + (n - 2) + ' more' : '') + ').';\n}\n\n// [C2] Desired buffers for one parent event. dayEvents: the calendar around it.\nfunction crDesiredBuffers(parent, rules, dayEvents) {\n  if (!parent || crIsBufferEvent(parent) || !crIsLive(parent) || crIsReclaimNoise(parent)) return [];\n  if (Array.isArray(parent.recurrence) && parent.recurrence.length) return []; // series masters: v1 skips\n  const rule = crClassify(parent, rules);\n  if (!rule || !rule.createsBuffers || crYields(rule)) return [];\n  const t = crEventMs(parent);\n  const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&\n    !(o.s < t.e && t.s < o.e));\n  const out = [];\n  if (rule.before > 0) {\n    let s = t.s - rule.before * 60000;\n    for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);\n    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: rule.before });\n  }\n  if (rule.after > 0) {\n    let e = t.e + rule.after * 60000;\n    for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);\n    if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: rule.after });\n  }\n  const summary = 'Buffer: ' + (String(parent.summary || '').trim() || '(no title)');\n  return out.map(b => ({ side: b.side, s: b.s, e: b.e, summary, ruleId: rule.id,\n    trimmed: (b.e - b.s) < b.full * 60000 }));\n}\n\n// Tags C2 keeps on the meeting itself (extendedProperties.private), so all\n// buffer state lives in the calendar and survives a failed n8n execution:\n//   aosBufferMade_<side>        id of the buffer C2 made for that side ('' = none)\n//   aosBufferSuppressed_<side>  '1' once a buffer C2 made was deleted by someone\n//                               else; C2 never adds that side back.\nconst CR_SIDES = ['before', 'after'];\nfunction crBufferTags(ev) {\n  const p = crPriv(ev || {});\n  const made = {}, suppressed = {};\n  for (const side of CR_SIDES) {\n    made[side] = String(p['aosBufferMade_' + side] || '');\n    suppressed[side] = String(p['aosBufferSuppressed_' + side] || '') === '1';\n  }\n  return { made, suppressed };\n}\n\n// Compare desired with existing buffers -> actions. Only events carrying C2's\n// marker for this parent are ever moved or deleted; anything else passed in is\n// listed as refused and left alone. Google assigns buffer ids.\n//   create  add a buffer (then the workflow records its id on the meeting)\n//   move    change a buffer's time or title\n//   delete  remove a duplicate on a kept side (its Made tag names the survivor)\n//   retire  remove a side's buffer, also for a deleted meeting (which may be\n//           restored): the workflow clears the meeting's Made tag first, then\n//           deletes; if the tag write fails the buffer is kept, so a Made tag\n//           never names a buffer C2 deleted\n//   tag     write Made / Suppressed tags on the meeting\n// o.snap: the meeting as the trigger saw it (read before the buffer query);\n// used only for its tags. o.fresh: the meeting read again after the buffer\n// query; the wrapper plans from it (desired buffers, cancellation), never from\n// the trigger copy, so a delayed or out-of-order trigger cannot undo a newer change. A side is\n// newly suppressed only when both reads name the same Made buffer and the query\n// no longer finds it: a C2 retire clears the tag before deleting, and a C2\n// create lands its tag after the trigger read, so neither looks like a hand delete.\nfunction crPlanBuffers(parentId, desired, existing, o) {\n  o = o || {};\n  const actions = [];\n  const mine = (existing || []).filter(b => crIsBufferEvent(b) && crPriv(b).aosBufferParent === parentId && b.id);\n  const refused = (existing || []).filter(b => mine.indexOf(b) < 0).map(b => (b && b.id) || '(no id)');\n  const bySide = { before: [], after: [], other: [] };\n  for (const b of mine) (bySide[crPriv(b).aosBufferSide] || bySide.other).push(b);\n  const span = h => crEventMs(h) || { s: NaN, e: NaN };\n  const snapT = crBufferTags(o.snap), freshT = o.fresh ? crBufferTags(o.fresh) : null;\n  const tagSet = {};\n  const notes = [];\n  for (const side of CR_SIDES) {\n    const want = o.cancelled ? null : (desired || []).find(d => d.side === side);\n    const have = bySide[side];\n    const madeNow = freshT ? freshT.made[side] : snapT.made[side];\n    let suppressed = snapT.suppressed[side] || (freshT && freshT.suppressed[side]);\n    if (o.live && !have.length && !suppressed && freshT && snapT.made[side] &&\n        snapT.made[side] === freshT.made[side]) {\n      suppressed = true;\n      tagSet['aosBufferSuppressed_' + side] = '1';\n      notes.push('• ' + side + ' buffer was deleted by hand; C2 will not add it back');\n    }\n    if (want && !have.length && !suppressed) {\n      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary });\n    }\n    if (want && have.length) {\n      const h = have.find(b => b.id === madeNow) || have[0], t = span(h);\n      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary) {\n        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, fromS: t.s, fromE: t.e });\n      }\n      if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;\n      for (const x of have) {\n        if (x === h) continue;\n        const tx = span(x);\n        actions.push({ op: 'delete', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n    if (!want) {\n      for (const x of have) {\n        const tx = span(x);\n        // A meeting Google no longer has at all (o.gone) has no tags to clear.\n        actions.push({ op: o.gone ? 'delete' : 'retire', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n  }\n  for (const h of bySide.other) {\n    const t = span(h);\n    actions.push({ op: 'delete', side: 'unknown', bufferId: h.id, s: t.s, e: t.e, summary: h.summary });\n  }\n  if (Object.keys(tagSet).length) {\n    actions.unshift({ op: 'tag', side: '', tags: tagSet, notes });\n  }\n  return { actions, refused };\n}\n\n// Meeting tag write (PATCH merges private keys; untouched keys stay).\nfunction crTagBody(tags) { return { extendedProperties: { private: tags } }; }\n\nfunction crBufferBody(parentId, a) {\n  return {\n    summary: a.summary,\n    start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },\n    end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },\n    transparency: 'opaque',\n    colorId: '8',\n    description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',\n    reminders: { useDefault: false, overrides: [] },\n    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side } }\n  };\n}\n\nfunction crActionLine(a) {\n  const span = (s, e) => isFinite(s) && isFinite(e)\n    ? crFmtTime(s) + '–' + crFmtTime(e) + ' (' + Math.round((e - s) / 60000) + ' min)' : '(time unknown)';\n  if (a.op === 'create') return '• add ' + a.side + ' buffer ' + crFmtDay(a.s) + ' ' + span(a.s, a.e);\n  if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + crFmtDay(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';\n  if (a.op === 'tag') return (a.notes || []).join('\\n');\n  return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? crFmtDay(a.s) + ' ' : '') + span(a.s, a.e);\n}\n// ===== end calendar-rules-engine =====\n\n// [C2] Plan Window: the nearby-events window around each meeting as re-read\n// now (Get Meeting), so buffers are trimmed against the meeting's current day,\n// not the day a delayed trigger saw. Falls back to the trigger copy only for a\n// meeting that could not be re-read (Plan Buffers then skips it).\nlet parents = [];\ntry { parents = $('Normalize Trigger').all().map(i => i.json); } catch (e) {}\nconst reads = $input.all().map(i => i.json);\nlet minS = Infinity, maxE = -Infinity;\nparents.forEach((p, idx) => {\n  const f = reads[idx];\n  const ev = f && f.id === p.parentId ? f : p.parent;\n  const t = ev && crEventMs(ev);\n  if (t) { minS = Math.min(minS, t.s); maxE = Math.max(maxE, t.e); }\n});\nconst win = isFinite(minS)\n  ? { timeMin: new Date(minS - 4 * 3600000).toISOString(), timeMax: new Date(maxE + 4 * 3600000).toISOString() }\n  : { timeMin: new Date().toISOString(), timeMax: new Date(Date.now() + 3600000).toISOString() };\nreturn [{ json: win }];\n"
+      },
+      "id": "c989e9f4-4e9a-588a-86bd-4f10f4d84d14",
+      "name": "Plan Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "alex@ahbadvisors.com",
+          "cachedResultName": "alex@ahbadvisors.com"
+        },
+        "returnAll": true,
+        "timeMin": "={{ $('Plan Window').first().json.timeMin }}",
+        "timeMax": "={{ $('Plan Window').first().json.timeMax }}",
+        "options": {
+          "recurringEventHandling": "expand",
+          "timeZone": {
+            "__rl": true,
+            "mode": "list",
+            "value": "America/New_York"
+          }
+        }
+      },
+      "id": "f2ed05d7-b389-56af-a5fc-70aa1bf7c0a4",
+      "name": "Get Nearby Events",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        900,
+        180
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== calendar-rules-engine v1 (2026-12-16) =====\n// Shared by [C1] Calendar Rule Check, [C2] Calendar Buffers and [R2c] Slot Engine.\n// Source of truth: n8n/code-nodes/calendar-rules-engine.js in alex-os-automations.\n// scripts/build-calendar-workflows.py pastes this file into each Code node; edit\n// here and rebuild, never in the n8n UI (the test checks the copies match).\n// Pure JavaScript: no n8n globals, no Luxon. Time-zone math uses Intl only.\n// The rules themselves live in the n8n Data Table \"Calendar Rules\".\n\nconst CR_TZ = 'America/New_York';\nconst CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];\nconst CR_BUFFER_OWNER = 'c2-calendar-buffers';\nconst CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way\nconst CR_DEFAULT_PRIORITY = 4;    // unclassified meetings\nconst CR_MIN_BUFFER_MIN = 5;      // a trimmed buffer shorter than this is skipped\nconst CR_SELF_EMAILS = ['alex@ahbadvisors.com'];\n\nconst crFmtParts = new Intl.DateTimeFormat('en-US', {\n  timeZone: CR_TZ, year: 'numeric', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23'\n});\n\nfunction crParts(ms) {\n  const out = {};\n  for (const p of crFmtParts.formatToParts(new Date(ms))) out[p.type] = p.value;\n  const h = parseInt(out.hour, 10) % 24;\n  const wdName = out.weekday;\n  return {\n    y: parseInt(out.year, 10), mo: parseInt(out.month, 10), d: parseInt(out.day, 10),\n    h, mi: parseInt(out.minute, 10), wdName, wd: CR_DAY_NAMES.indexOf(wdName) + 1\n  };\n}\n\nfunction crPad(n) { return String(n).padStart(2, '0'); }\nfunction crDayKey(ms) { const p = crParts(ms); return p.y + '-' + crPad(p.mo) + '-' + crPad(p.d); }\nfunction crMinOfDay(ms) { const p = crParts(ms); return p.h * 60 + p.mi; }\n\n// ET wall-clock time -> epoch ms (DST-correct; a few passes settle the offset).\nfunction crWallToMs(y, mo, d, h, mi) {\n  const asUtc = Date.UTC(y, mo - 1, d, h, mi || 0);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const p = crParts(guess);\n    const shown = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi);\n    const next = guess + (asUtc - shown);\n    if (next === guess) break;\n    guess = next;\n  }\n  return guess;\n}\nfunction crMinToMs(dayMs, minOfDay) {\n  const p = crParts(dayMs);\n  return crWallToMs(p.y, p.mo, p.d, Math.floor(minOfDay / 60), minOfDay % 60);\n}\n\nfunction crFmtTime(ms) {\n  const p = crParts(ms);\n  const h12 = p.h % 12 === 0 ? 12 : p.h % 12;\n  return h12 + ':' + crPad(p.mi) + ' ' + (p.h < 12 ? 'AM' : 'PM');\n}\nfunction crFmtDay(ms) { const p = crParts(ms); return p.wdName + ' ' + p.mo + '/' + p.d; }\n\nfunction crParseHHMM(s) {\n  const m = /^\\s*(\\d{1,2}):(\\d{2})\\s*$/.exec(String(s == null ? '' : s));\n  if (!m) return null;\n  const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);\n  if (h > 23 || mi > 59) return null;\n  return h * 60 + mi;\n}\nfunction crSplitList(s) {\n  return String(s == null ? '' : s).split(/[,;|]/).map(x => x.trim().toLowerCase()).filter(Boolean);\n}\nfunction crBool(v) {\n  if (v === true || v === 1) return true;\n  return ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\n}\nfunction crNum(v, dflt) {\n  if (v === null || v === undefined || String(v).trim() === '') return dflt;\n  const n = Number(v);\n  return isFinite(n) ? n : dflt;\n}\nfunction crDayList(s) {\n  const out = [];\n  for (const x of crSplitList(s)) {\n    const name = x.slice(0, 3);\n    const idx = CR_DAY_NAMES.findIndex(d => d.toLowerCase() === name);\n    if (idx >= 0 && !out.includes(CR_DAY_NAMES[idx])) out.push(CR_DAY_NAMES[idx]);\n  }\n  return out;\n}\n\n// Data Table rows -> active, normalized rules. Location-specific rows first, so\n// \"Coffee at Gotham\" beats plain \"Coffee\"; then priority (lower wins), then id.\nfunction crNormalizeRules(rows) {\n  const rules = [];\n  for (const r of (rows || [])) {\n    if (!r || !crBool(r.active)) continue;\n    const keywords = crSplitList(r.title_keywords);\n    if (!keywords.length) continue;\n    rules.push({\n      id: String(r.rule_id || '').trim() || keywords[0],\n      type: String(r.meeting_type || '').trim() || keywords[0],\n      keywords,\n      locationKeywords: crSplitList(r.location_keywords),\n      before: Math.max(0, crNum(r.buffer_before_min, 0)),\n      after: Math.max(0, crNum(r.buffer_after_min, 0)),\n      strict: crBool(r.strict_buffers),\n      minDuration: crNum(r.min_duration_min, 0),\n      preferredDays: crDayList(r.preferred_days),\n      allowedDays: crDayList(r.allowed_days),\n      earliest: crParseHHMM(r.earliest_start),\n      latest: crParseHHMM(r.latest_start),\n      preferredStart: crParseHHMM(r.preferred_start),\n      dayGroup: String(r.day_group || '').trim().toLowerCase(),\n      important: crBool(r.important),\n      minGapImportant: crNum(r.min_gap_important_min, 0),\n      notSameDayAs: crSplitList(r.not_same_day_as),\n      createsBuffers: crBool(r.creates_buffers),\n      priority: crNum(r.priority, CR_DEFAULT_PRIORITY),\n      exceptions: String(r.exceptions || '').trim()\n    });\n  }\n  rules.sort((a, b) =>\n    (b.locationKeywords.length > 0) - (a.locationKeywords.length > 0) ||\n    a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));\n  return rules;\n}\n\nfunction crEscape(s) { return s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'); }\n// Whole-word match, optional plural \"s\": \"readout\" matches \"Readouts (Alex | Todd)\",\n// \"bd\" does not match \"bdx\".\nfunction crKeywordMatch(text, kw) {\n  const re = new RegExp('(^|[^a-z0-9])' + crEscape(kw) + 's?(?=$|[^a-z0-9])', 'i');\n  return re.test(String(text || ''));\n}\n\nfunction crRuleByType(rules, type) {\n  const t = String(type || '').trim().toLowerCase();\n  if (!t) return null;\n  return rules.find(r => r.type.toLowerCase() === t || r.id.toLowerCase() === t) || null;\n}\n\nfunction crClassify(ev, rules) {\n  const title = String((ev && ev.summary) || '');\n  const loc = String((ev && ev.location) || '');\n  for (const r of rules) {\n    if (!r.keywords.some(k => crKeywordMatch(title, k))) continue;\n    if (r.locationKeywords.length && !r.locationKeywords.some(k => crKeywordMatch(loc, k) || crKeywordMatch(title, k))) continue;\n    return r;\n  }\n  return null;\n}\n\nfunction crPriv(ev) { return (ev && ev.extendedProperties && ev.extendedProperties.private) || {}; }\nfunction crIsBufferEvent(ev) { return crPriv(ev).aosBufferOwner === CR_BUFFER_OWNER; }\n\n// Reclaim's own Decompress/Travel blocks are buffers already, never intruders.\n// Exact strings, as in R2c/R2d before this build: a real meeting that merely\n// mentions Reclaim (e.g. booked through a Reclaim link) must stay busy.\nconst CR_RECLAIM_MARKS = ['This AI-powered event was created by Reclaim.ai', 'This event was created by Reclaim'];\nfunction crIsReclaimNoise(ev) {\n  const title = String((ev && ev.summary) || '').toLowerCase();\n  const bare = title.replace(/[^a-z ]/g, ' ').trim();\n  const desc = String((ev && ev.description) || '');\n  return title.includes('decompress') || bare === 'travel' ||\n    CR_RECLAIM_MARKS.some(m => desc.includes(m)) || String((ev && ev.id) || '').startsWith('reclaim0') ||\n    desc.includes(CR_TASK_DETAIL);\n}\n// Reclaim task blocks (\"Only you can see this Task's event details.\"): placeholders,\n// not meetings. C1 and the R2c slot engine both ignore them, so they agree.\nconst CR_TASK_DETAIL = \"Only you can see this Task's event details.\";\n\nfunction crEventMs(ev) {\n  if (!ev || !ev.start || !ev.end || !ev.start.dateTime || !ev.end.dateTime) return null;\n  const s = new Date(ev.start.dateTime).getTime();\n  const e = new Date(ev.end.dateTime).getTime();\n  if (!isFinite(s) || !isFinite(e) || e <= s) return null;\n  return { s, e };\n}\n\n// A real, timed, busy, not-declined event on Alex's calendar.\nfunction crIsLive(ev) {\n  if (!ev || ev.status === 'cancelled' || ev.transparency === 'transparent') return false;\n  if (!crEventMs(ev)) return false;\n  for (const a of (ev.attendees || [])) {\n    const me = a && (a.self === true || CR_SELF_EMAILS.includes(String(a.email || '').toLowerCase()));\n    if (me && a.responseStatus === 'declined') return false;\n  }\n  return true;\n}\n\nfunction crYields(rule) { return !!rule && rule.priority >= CR_YIELD_PRIORITY; }\n\n// Events that matter to the rules: live, not ours, not Reclaim's, one copy each.\nfunction crMeetings(events, rules) {\n  const seen = {};\n  const out = [];\n  for (const ev of (events || [])) {\n    if (!crIsLive(ev) || crIsBufferEvent(ev) || crIsReclaimNoise(ev)) continue;\n    const t = crEventMs(ev);\n    const dupKey = String(ev.summary || '') + '|' + t.s + '|' + t.e;\n    if (seen[dupKey]) continue;\n    seen[dupKey] = true;\n    const rule = crClassify(ev, rules);\n    out.push({ ev, id: ev.id || dupKey, title: ev.summary || '(no title)', s: t.s, e: t.e,\n      rule, priority: rule ? rule.priority : CR_DEFAULT_PRIORITY, day: crDayKey(t.s) });\n  }\n  out.sort((a, b) => a.s - b.s);\n  return out;\n}\n\nfunction crLabel(m) { return (m.rule ? m.rule.type : 'Meeting') + ' \"' + m.title + '\"'; }\n\n// Check every meeting in `events`. Overlaps (double-bookings) are left to\n// [R2d] Detect Conflicting Events so Kendra is not told twice.\n// opts.focusId: keep only violations that involve this event.\nfunction crCheck(events, rules, opts) {\n  opts = opts || {};\n  const ms = crMeetings(events, rules);\n  const v = [];\n  const add = (code, subj, other, text, fix) => {\n    v.push({\n      key: [code, subj.rule ? subj.rule.id : '', subj.id, subj.s, other ? other.id : '', other ? other.s : ''].join('|'),\n      code, ruleId: subj.rule ? subj.rule.id : '', subjectId: subj.id, subjectTitle: subj.title,\n      subjectType: subj.rule ? subj.rule.type : '', subjectStart: subj.s, subjectEnd: subj.e,\n      subjectLink: subj.ev.htmlLink || '', otherId: other ? other.id : '', otherTitle: other ? other.title : '',\n      day: subj.day, text, fix, exception: subj.rule ? subj.rule.exceptions : '',\n      involves: [subj.id].concat(other ? [other.id] : [])\n    });\n  };\n  const overlaps = (a, b) => a.s < b.e && b.s < a.e;\n\n  for (const m of ms) {\n    const r = m.rule;\n    if (!r || crYields(r)) continue;\n    const p = crParts(m.s);\n\n    if (r.allowedDays.length && !r.allowedDays.includes(p.wdName)) {\n      const pref = r.preferredDays.length ? r.preferredDays : r.allowedDays;\n      const extra = r.allowedDays.filter(d => !pref.includes(d));\n      add('DAY', m, null,\n        r.type + ' on a ' + p.wdName + '. Rule: ' + r.allowedDays.join('/') + ' only.',\n        'Move it to ' + pref.join('/') + (extra.length ? ' (' + extra.join('/') + ' if none of those work)' : '') + '.');\n    }\n\n    const startMin = p.h * 60 + p.mi;\n    if (r.earliest !== null && startMin < r.earliest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', before the earliest start of ' +\n        crFmtTime(crMinToMs(m.s, r.earliest)) + '.', 'Start it at ' + crFmtTime(crMinToMs(m.s, r.earliest)) + ' or later.');\n    }\n    if (r.latest !== null && startMin > r.latest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', after the latest start of ' +\n        crFmtTime(crMinToMs(m.s, r.latest)) + '.', 'Start it by ' + crFmtTime(crMinToMs(m.s, r.latest)) + '.');\n    }\n\n    const durMin = Math.round((m.e - m.s) / 60000);\n    if (r.minDuration > 0 && durMin < r.minDuration) {\n      add('DURATION', m, null, r.type + ' is booked for ' + durMin + ' min; the rule is ' + r.minDuration + ' min.',\n        'Extend it to end at ' + crFmtTime(m.s + r.minDuration * 60000) + '.');\n    }\n\n    if (r.strict) {\n      const others = ms.filter(o => o !== m && o.day === m.day && !crYields(o.rule) && !overlaps(o, m));\n      if (r.before > 0) {\n        const winS = m.s - r.before * 60000;\n        const hit = others.filter(o => o.e > winS && o.s < m.s).sort((a, b) => b.e - a.e)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((m.s - hit.e) / 60000));\n          add('BUFFER_BEFORE', m, hit,\n            r.type + ' needs ' + r.before + ' min clear before. ' + crLabel(hit) + ' ends ' + crFmtTime(hit.e) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' to start ' + crFmtTime(hit.e + r.before * 60000) + ' or later (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to end by ' + crFmtTime(winS) + ', or move the ' + r.type.toLowerCase() + '.');\n        }\n      }\n      if (r.after > 0) {\n        const winE = m.e + r.after * 60000;\n        const hit = others.filter(o => o.s < winE && o.e > m.e).sort((a, b) => a.s - b.s)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((hit.s - m.e) / 60000));\n          add('BUFFER_AFTER', m, hit,\n            r.type + ' needs ' + r.after + ' min clear after. ' + crLabel(hit) + ' starts ' + crFmtTime(hit.s) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' earlier so it ends by ' + crFmtTime(hit.s - r.after * 60000) + ' (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to ' + crFmtTime(winE) + ' or later.');\n        }\n      }\n    }\n\n    for (const kw of r.notSameDayAs) {\n      const clash = ms.find(o => o !== m && o.day === m.day && crKeywordMatch(o.title, kw));\n      if (clash) {\n        add('SAME_DAY', m, clash, r.type + ' and \"' + clash.title + '\" on the same day is too much.',\n          'Keep one: move \"' + clash.title + '\" or the ' + r.type.toLowerCase() + ' to another day.');\n      }\n    }\n\n    if (r.important && r.minGapImportant > 0) {\n      for (const o of ms) {\n        if (o === m || o.day !== m.day || !o.rule || !o.rule.important || o.s < m.e) continue;\n        const gap = Math.round((o.s - m.e) / 60000);\n        if (gap < r.minGapImportant) {\n          add('IMPORTANT_GAP', m, o, crLabel(m) + ' and ' + crLabel(o) + ' are ' + gap + ' min apart; the rule is ' +\n            r.minGapImportant + ' min between important meetings.',\n            'Move \"' + o.title + '\" to ' + crFmtTime(m.e + r.minGapImportant * 60000) + ' or later, or to another day.');\n        }\n      }\n    }\n  }\n\n  // Client days and BD days stay apart (D4). One flag per day, on the BD meeting.\n  const byDay = {};\n  for (const m of ms) {\n    if (!m.rule || !['client', 'bd'].includes(m.rule.dayGroup)) continue;\n    byDay[m.day] = byDay[m.day] || { client: [], bd: [] };\n    byDay[m.day][m.rule.dayGroup].push(m);\n  }\n  for (const day of Object.keys(byDay)) {\n    const g = byDay[day];\n    if (g.client.length && g.bd.length) {\n      const bd = g.bd[0], cl = g.client[0];\n      const pref = bd.rule.preferredDays.length ? bd.rule.preferredDays : bd.rule.allowedDays;\n      add('MIXED_DAY', bd, cl, crFmtDay(bd.s) + ' mixes client work (' + crLabel(cl) + ') and BD (' + crLabel(bd) + ').',\n        'Move \"' + bd.title + '\" to another ' + (pref.length ? pref.join('/') : 'BD') + ' day.');\n    }\n  }\n\n  if (opts.focusId) return v.filter(x => x.involves.includes(opts.focusId));\n  return v;\n}\n\n// Slack text for one event's violations (C1 DM to Kendra).\nfunction crSlackMessage(vs) {\n  if (!vs.length) return '';\n  const first = vs[0];\n  const lines = [':warning: *Calendar rule break*: ' +\n    (first.subjectLink ? '<' + first.subjectLink + '|' + first.subjectTitle + '>' : '\"' + first.subjectTitle + '\"') +\n    ', ' + crFmtDay(first.subjectStart) + ' ' + crFmtTime(first.subjectStart)];\n  for (const x of vs) {\n    lines.push('• ' + (x.ruleId ? '[' + x.ruleId + '] ' : '') + x.text);\n    lines.push('   Fix: ' + x.fix);\n    if (x.exception) lines.push('   Exception: ' + x.exception);\n  }\n  lines.push('_Rules: n8n Data Table \"Calendar Rules\". This flag will not repeat unless the calendar changes._');\n  return lines.join('\\n');\n}\n\n// One line for the 7:45 daily brief.\nfunction crBriefLine(vs) {\n  const events = {};\n  for (const x of vs) {\n    const k = x.subjectId + '|' + x.subjectStart;\n    (events[k] = events[k] || []).push(x);\n  }\n  const keys = Object.keys(events).sort((a, b) => events[a][0].subjectStart - events[b][0].subjectStart);\n  if (!keys.length) return 'Calendar: no rule breaks in the next 7 days.';\n  const n = keys.length;\n  const detail = keys.slice(0, 2).map(k => {\n    const x = events[k][0];\n    return crFmtDay(x.subjectStart) + ' ' + (x.subjectType || 'meeting').toLowerCase() + ': ' +\n      x.text.split('. ')[0].replace(/\\.$/, '');\n  });\n  return 'Calendar: ' + n + ' rule break' + (n === 1 ? '' : 's') + ' in the next 7 days (' + detail.join('; ') +\n    (n > 2 ? '; +' + (n - 2) + ' more' : '') + ').';\n}\n\n// [C2] Desired buffers for one parent event. dayEvents: the calendar around it.\nfunction crDesiredBuffers(parent, rules, dayEvents) {\n  if (!parent || crIsBufferEvent(parent) || !crIsLive(parent) || crIsReclaimNoise(parent)) return [];\n  if (Array.isArray(parent.recurrence) && parent.recurrence.length) return []; // series masters: v1 skips\n  const rule = crClassify(parent, rules);\n  if (!rule || !rule.createsBuffers || crYields(rule)) return [];\n  const t = crEventMs(parent);\n  const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&\n    !(o.s < t.e && t.s < o.e));\n  const out = [];\n  if (rule.before > 0) {\n    let s = t.s - rule.before * 60000;\n    for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);\n    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: rule.before });\n  }\n  if (rule.after > 0) {\n    let e = t.e + rule.after * 60000;\n    for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);\n    if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: rule.after });\n  }\n  const summary = 'Buffer: ' + (String(parent.summary || '').trim() || '(no title)');\n  return out.map(b => ({ side: b.side, s: b.s, e: b.e, summary, ruleId: rule.id,\n    trimmed: (b.e - b.s) < b.full * 60000 }));\n}\n\n// Tags C2 keeps on the meeting itself (extendedProperties.private), so all\n// buffer state lives in the calendar and survives a failed n8n execution:\n//   aosBufferMade_<side>        id of the buffer C2 made for that side ('' = none)\n//   aosBufferSuppressed_<side>  '1' once a buffer C2 made was deleted by someone\n//                               else; C2 never adds that side back.\nconst CR_SIDES = ['before', 'after'];\nfunction crBufferTags(ev) {\n  const p = crPriv(ev || {});\n  const made = {}, suppressed = {};\n  for (const side of CR_SIDES) {\n    made[side] = String(p['aosBufferMade_' + side] || '');\n    suppressed[side] = String(p['aosBufferSuppressed_' + side] || '') === '1';\n  }\n  return { made, suppressed };\n}\n\n// Compare desired with existing buffers -> actions. Only events carrying C2's\n// marker for this parent are ever moved or deleted; anything else passed in is\n// listed as refused and left alone. Google assigns buffer ids.\n//   create  add a buffer (then the workflow records its id on the meeting)\n//   move    change a buffer's time or title\n//   delete  remove a duplicate on a kept side (its Made tag names the survivor)\n//   retire  remove a side's buffer, also for a deleted meeting (which may be\n//           restored): the workflow clears the meeting's Made tag first, then\n//           deletes; if the tag write fails the buffer is kept, so a Made tag\n//           never names a buffer C2 deleted\n//   tag     write Made / Suppressed tags on the meeting\n// o.snap: the meeting as the trigger saw it (read before the buffer query);\n// used only for its tags. o.fresh: the meeting read again after the buffer\n// query; the wrapper plans from it (desired buffers, cancellation), never from\n// the trigger copy, so a delayed or out-of-order trigger cannot undo a newer change. A side is\n// newly suppressed only when both reads name the same Made buffer and the query\n// no longer finds it: a C2 retire clears the tag before deleting, and a C2\n// create lands its tag after the trigger read, so neither looks like a hand delete.\nfunction crPlanBuffers(parentId, desired, existing, o) {\n  o = o || {};\n  const actions = [];\n  const mine = (existing || []).filter(b => crIsBufferEvent(b) && crPriv(b).aosBufferParent === parentId && b.id);\n  const refused = (existing || []).filter(b => mine.indexOf(b) < 0).map(b => (b && b.id) || '(no id)');\n  const bySide = { before: [], after: [], other: [] };\n  for (const b of mine) (bySide[crPriv(b).aosBufferSide] || bySide.other).push(b);\n  const span = h => crEventMs(h) || { s: NaN, e: NaN };\n  const snapT = crBufferTags(o.snap), freshT = o.fresh ? crBufferTags(o.fresh) : null;\n  const tagSet = {};\n  const notes = [];\n  for (const side of CR_SIDES) {\n    const want = o.cancelled ? null : (desired || []).find(d => d.side === side);\n    const have = bySide[side];\n    const madeNow = freshT ? freshT.made[side] : snapT.made[side];\n    let suppressed = snapT.suppressed[side] || (freshT && freshT.suppressed[side]);\n    if (o.live && !have.length && !suppressed && freshT && snapT.made[side] &&\n        snapT.made[side] === freshT.made[side]) {\n      suppressed = true;\n      tagSet['aosBufferSuppressed_' + side] = '1';\n      notes.push('• ' + side + ' buffer was deleted by hand; C2 will not add it back');\n    }\n    if (want && !have.length && !suppressed) {\n      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary });\n    }\n    if (want && have.length) {\n      const h = have.find(b => b.id === madeNow) || have[0], t = span(h);\n      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary) {\n        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, fromS: t.s, fromE: t.e });\n      }\n      if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;\n      for (const x of have) {\n        if (x === h) continue;\n        const tx = span(x);\n        actions.push({ op: 'delete', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n    if (!want) {\n      for (const x of have) {\n        const tx = span(x);\n        // A meeting Google no longer has at all (o.gone) has no tags to clear.\n        actions.push({ op: o.gone ? 'delete' : 'retire', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n  }\n  for (const h of bySide.other) {\n    const t = span(h);\n    actions.push({ op: 'delete', side: 'unknown', bufferId: h.id, s: t.s, e: t.e, summary: h.summary });\n  }\n  if (Object.keys(tagSet).length) {\n    actions.unshift({ op: 'tag', side: '', tags: tagSet, notes });\n  }\n  return { actions, refused };\n}\n\n// Meeting tag write (PATCH merges private keys; untouched keys stay).\nfunction crTagBody(tags) { return { extendedProperties: { private: tags } }; }\n\nfunction crBufferBody(parentId, a) {\n  return {\n    summary: a.summary,\n    start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },\n    end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },\n    transparency: 'opaque',\n    colorId: '8',\n    description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',\n    reminders: { useDefault: false, overrides: [] },\n    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side } }\n  };\n}\n\nfunction crActionLine(a) {\n  const span = (s, e) => isFinite(s) && isFinite(e)\n    ? crFmtTime(s) + '–' + crFmtTime(e) + ' (' + Math.round((e - s) / 60000) + ' min)' : '(time unknown)';\n  if (a.op === 'create') return '• add ' + a.side + ' buffer ' + crFmtDay(a.s) + ' ' + span(a.s, a.e);\n  if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + crFmtDay(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';\n  if (a.op === 'tag') return (a.notes || []).join('\\n');\n  return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? crFmtDay(a.s) + ' ' : '') + span(a.s, a.e);\n}\n// ===== end calendar-rules-engine =====\n\n// [C2] Plan Buffers: decide which buffers each changed meeting should have and\n// what to create, move or delete. DRY RUN unless the n8n variable\n// Calendar_Buffers_Dry_Run is exactly \"false\" (lower case, no spaces): then nothing is written, Kendra\n// gets the would-be changes, and what C2 *would* have created is remembered in\n// workflow static data so later moves and deletes show up correctly.\n// Live, buffer state is kept in the calendar, not n8n: buffers are found by\n// their tags (Find Existing Buffers), Google assigns their ids, and the\n// meeting's own Made / Suppressed tags say which buffer is C2's and whether a\n// side was deleted by hand.\n// The plan comes from the meeting as read *now* (Get Meeting, after the buffer\n// query), never from the trigger's copy: a delayed or out-of-order trigger can\n// only cause a re-plan of the current meeting. A meeting is skipped when that\n// read fails or is older than one C2 already acted on. Every write chain ends\n// with a write to the meeting, which triggers one more C2 run; that run re-plans\n// from the current meeting, so a run that acted on a meeting changed under it\n// is corrected. A loop breaker stops a meeting that keeps changing.\nlet dryRun = true;\ntry { dryRun = String($vars.Calendar_Buffers_Dry_Run) !== 'false'; } catch (e) { dryRun = true; }\n\nlet rows = [];\ntry { rows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}\nconst rules = crNormalizeRules(rows);\nlet parents = [];\ntry { parents = $('Normalize Trigger').all().map(i => i.json); } catch (e) {}\nlet existingResponses = [];\ntry { existingResponses = $('Find Existing Buffers').all().map(i => i.json); } catch (e) {}\nlet freshReads = [];\ntry { freshReads = $('Get Meeting').all().map(i => i.json); } catch (e) {}\nconst nearby = $input.all().map(i => i.json).filter(e => e && e.id);\n\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c2DryRun = store.c2DryRun || {};\n// Live only: meeting id -> { u: newest 'updated' acted on, x: expiry } and\n// meeting id -> { n: runs with changes in a row, t: last }.\nconst seenStore = dryRun ? {} : (store.c2Seen = store.c2Seen || {});\nconst loopStore = dryRun ? {} : (store.c2Loop = store.c2Loop || {});\nconst now = Date.now();\nfor (const k of Object.keys(store.c2DryRun)) if ((store.c2DryRun[k].expires || 0) < now) delete store.c2DryRun[k];\nfor (const k of Object.keys(seenStore)) if ((seenStore[k].x || 0) < now) delete seenStore[k];\nconst LOOP_WINDOW_MS = 10 * 60000, LOOP_MAX = 4;\nfor (const k of Object.keys(loopStore)) if ((loopStore[k].t || 0) + LOOP_WINDOW_MS < now) delete loopStore[k];\nconst stamp = new Date(now).toISOString();\nconst tagStamp = { extendedProperties: { private: { aosBufferSync: stamp } } };\n\nif (!rules.length) {\n  return [{ json: { dryRun, actions: [], anyChanges: false, dmText: '', note: 'Calendar Rules table empty or unreadable; no buffers planned.' } }];\n}\n\nconst gone = f => /\\b(404|410)\\b/.test(JSON.stringify((f && f.error) || ''));\nconst actions = [];\nconst dm = [];\nconst refusedAll = [];\nconst skipped = [];\n// Live only: a read that failed for another reason than the meeting being gone\n// skips the meeting and tells Kendra, so a missed check is never silent.\nconst readFailed = (p, why) => {\n  skipped.push({ id: p.parentId, why });\n  if (dryRun) return;\n  actions.push({ op: 'notify', parentId: p.parentId, side: '', bufferId: '', body: null, unmarkBody: null,\n    stampBody: null, line: ':warning: *[C2] Calendar Buffers* could not read *' +\n    String((p.parent && p.parent.summary) || '(no title)') + '* (' + why + '), so its buffers were not checked. ' +\n    'They update the next time the meeting changes; check them by hand if it is soon.' });\n};\nparents.forEach((p, idx) => {\n  const snap = p.parent || {};\n  const f = freshReads[idx];\n  let meeting;\n  let isGone = false;\n  if (f && f.id === p.parentId) {\n    meeting = f;\n  } else if (p.cancelled && gone(f)) {\n    meeting = snap; isGone = true;        // purged after a delete: nothing left to restore\n  } else if (gone(f)) {\n    skipped.push({ id: p.parentId, why: 'meeting could not be re-read' }); return;   // deleted since: its cancel trigger handles it\n  } else {\n    readFailed(p, 'meeting could not be re-read'); return;\n  }\n  const u = Date.parse(meeting.updated || '');\n  const seen = seenStore[p.parentId];\n  if (!isGone && isFinite(u) && seen && u < seen.u) {\n    skipped.push({ id: p.parentId, why: 'meeting read is older than one already acted on' }); return;\n  }\n  const cancelled = isGone || meeting.status === 'cancelled';\n  const desired = cancelled ? [] : crDesiredBuffers(meeting, rules, nearby);\n  let existing;\n  if (dryRun) {\n    existing = (store.c2DryRun[p.parentId] && store.c2DryRun[p.parentId].buffers) || [];\n  } else {\n    const resp = existingResponses[idx] || {};\n    // A failed or malformed query must never read as \"no buffers\": that would\n    // add duplicates or mistake C2's own buffer for a hand-deleted one.\n    if (!Array.isArray(resp.items)) { readFailed(p, 'buffer query failed'); return; }\n    existing = resp.items;\n  }\n  // A meeting that has already ended gets no new buffers (an RSVP, notes or an\n  // attachment can update it afterwards); one that has buffers still takes them along.\n  const tm = crEventMs(meeting);\n  if (tm && tm.e <= now && !existing.length) {\n    skipped.push({ id: p.parentId, why: 'meeting already over' }); return;\n  }\n  const plan = crPlanBuffers(p.parentId, desired, existing,\n    { snap, fresh: isGone ? null : meeting, live: !dryRun, cancelled, gone: isGone });\n  refusedAll.push(...plan.refused);\n  if (!dryRun && isFinite(u)) {\n    seenStore[p.parentId] = { u: Math.max(u, (seen && seen.u) || 0), x: now + 30 * 86400000 };\n  }\n  if (dryRun) {\n    if (desired.length) {\n      store.c2DryRun[p.parentId] = { expires: desired[desired.length - 1].e + 2 * 86400000, buffers: desired.map(d => ({\n        id: 'dryrun-' + p.parentId + '-' + d.side, summary: d.summary,\n        start: { dateTime: new Date(d.s).toISOString() }, end: { dateTime: new Date(d.e).toISOString() },\n        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side } }\n      })) };\n    } else {\n      delete store.c2DryRun[p.parentId];\n    }\n  }\n  if (!plan.actions.length) { delete loopStore[p.parentId]; return; }\n  const title = meeting.summary || (existing[0] && String(existing[0].summary || '').replace(/^Buffer: /, '')) || '(deleted meeting)';\n  const t = crEventMs(meeting);\n  if (!dryRun) {\n    const l = loopStore[p.parentId];\n    const n = l && now - l.t < LOOP_WINDOW_MS ? l.n + 1 : 1;\n    loopStore[p.parentId] = { n, t: now };\n    if (n > LOOP_MAX) {\n      if (n === LOOP_MAX + 1) {\n        actions.push({ op: 'notify', parentId: p.parentId, side: '', bufferId: '', body: null, unmarkBody: null,\n          stampBody: null, line: ':warning: *[C2] Calendar Buffers* stopped changing the buffers of *' + title +\n          '*: they changed ' + LOOP_MAX + ' times in 10 minutes, so they may now be at the wrong time. ' +\n          'It tries again after the next change in 10 minutes or more. ' +\n          'Check the meeting and its Buffer events.' });\n      }\n      skipped.push({ id: p.parentId, why: 'loop breaker' });\n      return;\n    }\n  }\n  const lines = plan.actions.map(crActionLine).filter(Boolean);\n  if (lines.length) {\n    dm.push('*' + title + '*' + (t ? ', ' + crFmtDay(t.s) + ' ' + crFmtTime(t.s) : '') +\n      (cancelled ? ' (meeting deleted)' : '') + '\\n' + lines.join('\\n') +\n      (desired.some(d => d.trimmed) ? '\\n   (shortened to avoid another meeting)' : ''));\n  }\n  for (const a of plan.actions) {\n    let body = null;\n    if (a.op === 'tag') body = crTagBody(a.tags);\n    else if (a.op === 'create' || a.op === 'move') body = crBufferBody(p.parentId, a);\n    const op = isGone && a.op === 'delete' ? 'purge' : a.op;   // purge: no meeting left to stamp\n    actions.push({ op, parentId: p.parentId, side: a.side, bufferId: a.bufferId || '',\n      line: crActionLine(a), body,\n      // retire: cleared on the meeting before the delete runs.\n      unmarkBody: a.op === 'retire' ? crTagBody({ ['aosBufferMade_' + a.side]: '' }) : null,\n      // move / delete: a meeting write afterwards, so C2 runs once more on the\n      // current meeting (gone meetings have nothing to write to).\n      stampBody: op === 'move' || op === 'delete' ? tagStamp : null });\n  }\n});\n\nconst head = dryRun\n  ? ':test_tube: *[C2] Calendar Buffers, dry run.* Nothing was written. These are the changes it would make:'\n  : ':calendar: *[C2] Calendar Buffers* made these changes:';\nreturn [{ json: {\n  dryRun, actions, anyChanges: actions.length > 0, refused: refusedAll, skipped,\n  dmText: dm.length ? head + '\\n\\n' + dm.join('\\n\\n') : ''\n} }];\n"
+      },
+      "id": "40ff17f2-7a2e-58ef-8e98-adfbf35107df",
+      "name": "Plan Buffers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d6c4fbac-2340-59f0-8bc9-410cd03be5a6",
+              "leftValue": "={{ $json.anyChanges }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9fe2c089-8da3-5a53-b5b3-31f76de5085f",
+      "name": "Any Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bade22d5-896f-589d-9716-4159e116ada5",
+              "leftValue": "={{ $json.dryRun }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1c488ce8-51ea-5a98-abe7-b513d231910d",
+      "name": "Dry Run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ $json.dmText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "882c0212-1620-5251-9786-70477d43370c",
+      "name": "DM Kendra (Dry Run)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1780,
+        60
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "f36b9180-eeeb-51f0-b75f-2ec293e0c8df"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "actions",
+        "options": {}
+      },
+      "id": "4325d6d1-e0b4-58ab-8dbf-9998e4472a54",
+      "name": "Split Actions",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ae4cab03-6fcb-5c70-b334-275b6c463eba",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "create",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "create"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d11a2063-f768-5b2d-996e-63a1eb8f32a2",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "move",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "move"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e0427ddc-7e77-5a19-9de6-47e717c0bf2c",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "delete"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "11ec5411-bbb0-5842-a4f4-f38a52f19f22",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "retire",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "retire"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "45fe93ad-df20-5532-a306-68d1275d9597",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "tag",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "tag"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b360b4c0-0d61-533a-b2f4-20207a29296b",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "purge",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "purge"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ed41e86d-7271-5618-a80a-bf3efd8ce908",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "notify",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "notify"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "50e1858b-bc41-5c06-90ea-e3890cc9d3a0",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.parentId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "12a66ba9-3cea-5c31-a155-d9fe98664cf6",
+      "name": "Tag Meeting",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2240,
+        20
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "a4aea7b5-efa8-5b16-a78a-625d51b94bd1",
+      "name": "Create Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2240,
+        160
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.extendedProperties.private.aosBufferParent) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ extendedProperties: { private: Object.fromEntries([['aosBufferMade_' + $json.extendedProperties.private.aosBufferSide, $json.id]]) } }) }}"
+      },
+      "id": "feeb84c3-5fc4-5374-9f88-19fb9cd2ddbe",
+      "name": "Mark Buffer Made",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2460,
+        160
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.bufferId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "20cded51-3ddf-5ecb-a179-334366e8eff4",
+      "name": "Move Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2240,
+        300
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.bufferId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "id": "c9611717-8a2f-5324-9ff7-0f0e02e2a879",
+      "name": "Delete Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2240,
+        440
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.parentId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.unmarkBody) }}"
+      },
+      "id": "ac777984-2b00-58ac-a094-11e7e6ff2cb1",
+      "name": "Unmark Buffer Made",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2240,
+        580
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($('Split Actions').item.json.bufferId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "id": "14d217f2-a15b-555e-9544-f34b92cb8cc6",
+      "name": "Delete Retired Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2460,
+        580
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($('Split Actions').item.json.parentId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Split Actions').item.json.stampBody) }}"
+      },
+      "id": "70457e0a-04df-579b-9550-315faece538a",
+      "name": "Stamp After Move",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2460,
+        300
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($('Split Actions').item.json.parentId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Split Actions').item.json.stampBody) }}"
+      },
+      "id": "95670697-5a79-59b4-8fcc-0d9d2de9d4ef",
+      "name": "Stamp After Delete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2460,
+        440
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.bufferId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "id": "e77d1f12-661b-5f19-bce8-55a91380c5f9",
+      "name": "Delete Orphan Buffer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2240,
+        880
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ $json.line }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "576c443a-2ed8-5de4-a829-5f96697833af",
+      "name": "DM Kendra (C2 Notice)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        1020
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "27848806-71c3-5e25-94bd-0c765b4ca90c"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Tag Meeting):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "11c2cc30-7df8-57cc-867b-fb8b3da08085",
+      "name": "DM Kendra (Tag Meeting Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2350,
+        110
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "a8ee0374-6065-5ca9-93ae-6bc70ab261d4"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Create Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "615c439a-8b14-5d17-a90c-a32d8a357274",
+      "name": "DM Kendra (Create Buffer Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2350,
+        250
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "88879f33-1212-5131-a1f2-1dc3f4e74867"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Mark Buffer Made):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "65718073-4eeb-5263-a409-b064aec72a8d",
+      "name": "DM Kendra (Mark Buffer Made Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2570,
+        250
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "a07bf891-cb94-5405-8ff2-f05709709fb8"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Move Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "d6baa1e8-1a6c-5ec6-9544-e9d808ebddeb",
+      "name": "DM Kendra (Move Buffer Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2350,
+        390
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "b38c42d0-ee23-5585-85fe-6b4823b38c4a"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Stamp After Move):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "cda01b4e-d5b5-596f-a0de-4e26c111edbd",
+      "name": "DM Kendra (Stamp After Move Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2570,
+        390
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "9d91547c-0a98-5ad5-83a4-84050b5facda"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Delete Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "6af3f625-79ee-58d9-ab30-ce3eea0059cd",
+      "name": "DM Kendra (Delete Buffer Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2350,
+        530
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "27ddeff6-8f3e-5fd4-88c8-02961a808249"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Stamp After Delete):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "e5eb8bfe-6bd6-5170-ae42-d1327fbc1ef9",
+      "name": "DM Kendra (Stamp After Delete Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2570,
+        530
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "2b7c066f-5b51-5a40-ba2c-7c71f3474dd6"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Unmark Buffer Made):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "2d6d730b-1066-59fd-815b-5ead306da0f8",
+      "name": "DM Kendra (Unmark Buffer Made Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2350,
+        670
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "a636c037-e504-5247-9404-801a801b7ef5"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Delete Retired Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "305913dd-035f-521b-ba8f-1c688fa4d8c9",
+      "name": "DM Kendra (Delete Retired Buffer Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2570,
+        670
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "faa32259-d766-533f-a098-cd9ebeb039db"
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Delete Orphan Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "97b0ce9d-e37a-5c8f-9c6b-356cd1880643",
+      "name": "DM Kendra (Delete Orphan Buffer Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2350,
+        970
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "f3f108be-902e-5bd4-b664-1ee448803c02"
+    },
+    {
+      "parameters": {},
+      "id": "f50b2ea1-30fa-5b48-83a6-f146ba8128cc",
+      "name": "No Buffer Changes",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Event Created": {
+      "main": [
+        [
+          {
+            "node": "Normalize Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event Updated": {
+      "main": [
+        [
+          {
+            "node": "Normalize Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Event Cancelled": {
+      "main": [
+        [
+          {
+            "node": "Normalize Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Trigger": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Buffers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Buffers": {
+      "main": [
+        [
+          {
+            "node": "Get Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Meeting": {
+      "main": [
+        [
+          {
+            "node": "Plan Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Window": {
+      "main": [
+        [
+          {
+            "node": "Get Calendar Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Calendar Rules": {
+      "main": [
+        [
+          {
+            "node": "Get Nearby Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Nearby Events": {
+      "main": [
+        [
+          {
+            "node": "Plan Buffers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Buffers": {
+      "main": [
+        [
+          {
+            "node": "Any Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Changes?": {
+      "main": [
+        [
+          {
+            "node": "Dry Run?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Buffer Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry Run?": {
+      "main": [
+        [
+          {
+            "node": "DM Kendra (Dry Run)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Actions": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Create Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unmark Buffer Made",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tag Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete Orphan Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DM Kendra (C2 Notice)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move Buffer": {
+      "main": [
+        [
+          {
+            "node": "Stamp After Move",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DM Kendra (Move Buffer Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Buffer": {
+      "main": [
+        [
+          {
+            "node": "Stamp After Delete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DM Kendra (Delete Buffer Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Buffer": {
+      "main": [
+        [
+          {
+            "node": "Mark Buffer Made",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DM Kendra (Create Buffer Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unmark Buffer Made": {
+      "main": [
+        [
+          {
+            "node": "Delete Retired Buffer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DM Kendra (Unmark Buffer Made Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag Meeting": {
+      "main": [
+        [],
+        [
+          {
+            "node": "DM Kendra (Tag Meeting Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Buffer Made": {
+      "main": [
+        [],
+        [
+          {
+            "node": "DM Kendra (Mark Buffer Made Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stamp After Move": {
+      "main": [
+        [],
+        [
+          {
+            "node": "DM Kendra (Stamp After Move Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stamp After Delete": {
+      "main": [
+        [],
+        [
+          {
+            "node": "DM Kendra (Stamp After Delete Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Retired Buffer": {
+      "main": [
+        [],
+        [
+          {
+            "node": "DM Kendra (Delete Retired Buffer Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Orphan Buffer": {
+      "main": [
+        [],
+        [
+          {
+            "node": "DM Kendra (Delete Orphan Buffer Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -218,7 +218,8 @@ def build_c2(src):
     N.append(gcal_http("Find Existing Buffers", [460, 180], "GET",
         "=" + base + "?privateExtendedProperty=aosBufferOwner%3Dc2-calendar-buffers"
         "&privateExtendedProperty=aosBufferParent%3D{{ encodeURIComponent($('Normalize Trigger').item.json.parentId) }}"
-        "&showDeleted=false&maxResults=50", alwaysOutputData=True))
+        "&showDeleted=false&maxResults=50", alwaysOutputData=True,
+        onError="continueRegularOutput"))  # a failed query skips only its meeting (S25)
     # Read the meeting again after the buffer query: Plan Buffers compares its
     # Made tag with the trigger's copy to tell a hand delete from C2's own work.
     N.append(gcal_http("Get Meeting", [570, 340], "GET",

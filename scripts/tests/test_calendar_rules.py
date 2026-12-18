@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -267,7 +268,12 @@ def test_c1_brief_line():
 
 
 # ------------------------------------------------------------------ C2
-def c2_plan(trigger_items, nearby, existing_resp, vars=None, static=None, fresh=None):
+# C2 runs on a fixed clock before every fixture date, so the suite does not change
+# with the day it runs (past meetings are skipped, S43; dry-run memory expires).
+C2_NOW = 1797238800000  # 2026-12-14T09:00:00Z
+
+
+def c2_plan(trigger_items, nearby, existing_resp, vars=None, static=None, fresh=None, now=None):
     wf = load("c2-calendar-buffers.json")
     norm, _ = run(code_of(wf, "Normalize Trigger"), inp=trigger_items)
     normj = [n["json"] for n in norm]
@@ -275,7 +281,7 @@ def c2_plan(trigger_items, nearby, existing_resp, vars=None, static=None, fresh=
                   nodes={"Normalize Trigger": normj, "Get Calendar Rules": RULES,
                          "Find Existing Buffers": existing_resp or [{"items": []} for _ in normj],
                          "Get Meeting": fresh if fresh is not None else [n["parent"] for n in normj]},
-                  inp=nearby, vars=vars, static=static)
+                  inp=nearby, vars=vars, static=static, now=C2_NOW if now is None else now)
     return out[0]["json"], st
 
 
@@ -630,7 +636,7 @@ class FakeCal:
         return e
 
 
-def c2_live_run(cal, pid, snap=None, after_query=None, fresh_error=False, static=None, gone=False):
+def c2_live_run(cal, pid, snap=None, after_query=None, fresh_error=False, static=None, gone=False, now=None):
     """One live C2 execution for meeting pid: trigger copy, tag query, meeting re-read, plan."""
     snap = copy.deepcopy(snap if snap is not None else cal.ev[pid])
     query = {"kind": "calendar#events", "items": cal.buffers(pid)}
@@ -643,7 +649,8 @@ def c2_live_run(cal, pid, snap=None, after_query=None, fresh_error=False, static
     else:
         fresh = copy.deepcopy(cal.ev[pid])
     nearby = [copy.deepcopy(e) for e in cal.ev.values() if e.get("status") != "cancelled"]
-    plan, st = c2_plan([snap], nearby, [query], vars=C2_LIVE, static={} if static is None else static, fresh=[fresh])
+    plan, st = c2_plan([snap], nearby, [query], vars=C2_LIVE, static={} if static is None else static, fresh=[fresh],
+                       now=now)
     if static is not None:
         static.clear()
         static.update(st)
@@ -894,12 +901,14 @@ def test_preclose_round4():
     cal = copy.deepcopy(base)
     snap = copy.deepcopy(cal.ev["L"])
     plan, _ = c2_plan([snap], [snap], [{"error": {"message": "500"}}], vars=C2_LIVE, static={}, fresh=[snap])
-    check(plan["actions"] == [] and [x["id"] for x in plan["skipped"]] == ["L"], "a failed buffer query skips the meeting",
+    check([a["op"] for a in plan["actions"]] == ["notify"] and [x["id"] for x in plan["skipped"]] == ["L"],
+          "a failed buffer query skips the meeting (S25) and tells Kendra once", str(plan["actions"]))
+    check("could not read" in plan["actions"][0]["line"], "S25 the notice says the buffers were not checked",
           str(plan["actions"]))
     cal.ev.pop(cal.by_side("L")["before"][0]["id"])
     plan = c2_live_run(cal, "L", fresh_error=True)
-    check(plan["actions"] == [] and plan["skipped"][0]["why"] == "meeting could not be re-read",
-          "no plan without the meeting re-read", str(plan))
+    check([a["op"] for a in plan["actions"]] == ["notify"] and plan["skipped"][0]["why"] == "meeting could not be re-read",
+          "no plan without the meeting re-read (S26), and Kendra is told", str(plan))
     # Dry run still writes nothing and keeps no buffer state beyond its own preview memory.
     _, st = c2_plan([lunch], [lunch], None, vars={}, static={})
     check(set(st) == {"c2DryRun"}, "dry run keeps only its preview memory", str(list(st)))
@@ -1293,6 +1302,37 @@ def test_c2_state_table():
     plan = c2_live_run(cal, "L", snap=early)
     check(ops(plan) == ["create"], "S42 known limit: a hand delete seen only through a pre-Made trigger copy is recreated",
           str(plan["actions"]))
+    # S43 a meeting that has already ended gets no new buffers (RSVP, notes or attachment
+    # updates after the meeting); one that already has buffers still takes them with it
+    end_ms = int(datetime.fromisoformat(iso(d, "13:30")).timestamp() * 1000)
+    later = end_ms + 3600000
+    cal = FakeCal([lunch])
+    plan = c2_live_run(cal, "L", now=later)
+    check(plan["actions"] == [] and [x["why"] for x in plan["skipped"]] == ["meeting already over"],
+          "S43 an ended meeting without buffers gets none", str(plan))
+    dplan, _ = c2_plan([lunch], [lunch], None, vars={}, now=later)
+    check(dplan["actions"] == [] and dplan["dmText"] == "", "S43 dry run lists nothing for an ended meeting", str(dplan))
+    cal = copy.deepcopy(base)
+    cal.ev["L"]["status"] = "cancelled"
+    plan = c2_live_run(cal, "L", now=later)
+    check(ops(plan) == ["retire", "retire"], "S43 an ended meeting that has buffers still retires them when deleted",
+          str(plan["actions"]))
+    cal = FakeCal([lunch])
+    plan = c2_live_run(cal, "L", now=end_ms - 60000)
+    check(ops(plan) == ["create", "create"], "S43 a meeting still in progress is planned as usual", str(plan["actions"]))
+    # S44 known limit: a meeting carrying Made tags copied from another meeting (if a
+    # duplicate copies private properties) reads as hand-deleted on both sides
+    cal = copy.deepcopy(base)
+    twin = copy.deepcopy(cal.ev["L"])
+    twin["id"] = "L2"
+    cal.ev["L2"] = twin
+    plan = c2_live_run(cal, "L2")
+    check(ops(plan) == ["tag"] and set(plan["actions"][0]["body"]["extendedProperties"]["private"]) == {"aosBufferSuppressed_before",
+                                                                       "aosBufferSuppressed_after"},
+          "S44 known limit: copied Made tags suppress both sides of the copy", str(plan["actions"]))
+    # Wiring for S25: a failed buffer query continues, so only that meeting is skipped.
+    fe = [n_ for n_ in load("c2-calendar-buffers.json")["nodes"] if n_["name"] == "Find Existing Buffers"][0]
+    check(fe.get("onError") == "continueRegularOutput", "S25 Find Existing Buffers continues on error", str(fe))
     # Wiring for S21-S24: every writer reports its failure; chains skip on error.
     c2 = load("c2-calendar-buffers.json")
     for w in ("Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",

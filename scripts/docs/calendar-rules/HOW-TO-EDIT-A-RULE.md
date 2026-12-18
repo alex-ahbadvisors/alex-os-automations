@@ -1,6 +1,6 @@
 # How to edit a calendar rule
 
-For Kendra. One page. Alex's calendar rules now live in one table in n8n. Change the table and the rule checker and the scheduling-reply times both follow on the next run. You never touch a workflow.
+For Kendra. One page. Alex's calendar rules now live in one table in n8n. Change the table and the rule checker, the buffer maker and the scheduling-reply times all follow on the next run. You never touch a workflow.
 
 ## Where the rules are
 
@@ -32,7 +32,7 @@ https://ahbadvisors.app.n8n.cloud
 | `important` | `true` for meetings that need space from each other. | `true` |
 | `min_gap_important_min` | Minutes between two important meetings on one day. | `60` |
 | `not_same_day_as` | A title word that should not share the day. | `alex time` |
-| `creates_buffers` | `true` = the buffer maker (coming in a later update) will put "Buffer: …" events on the calendar for this type. Nothing uses it yet. | `true` |
+| `creates_buffers` | `true` = the buffer maker puts "Buffer: …" events on the calendar for this type. | `true` |
 | `priority` | Who wins a clash. **Lower number wins.** 1 client commitments · 3 readouts and kickoffs · 4 regular meetings · 5 BD, intros, Europe · **6 = a block that gives way** (work blocks, Alex Time). | `3` |
 | `active` | `false` switches the row off without deleting it. | `true` |
 | `exceptions` | Plain words. It appears in your Slack flag so you remember when to ignore it. | "Client's only time wins" |
@@ -53,6 +53,7 @@ Put the type word in the title when you book: **Readout, Kickoff, Lunch, Coffee,
 ## What you will see in Slack
 
 - **Rule break** (from `[C1] Calendar Rule Check`): one DM per event, naming the rule, what's wrong and a suggested fix. It does not repeat the same flag. If the exception applies, ignore it.
+- **Buffer dry run** (from `[C2] Calendar Buffers`, first week only): a DM listing the buffers it *would* add, move or remove. Nothing is written to the calendar until Alex switches it on. Tell Alex if a buffer looks wrong.
 - Double-bookings still come from `[R2d]` in #scheduling, as before.
 
 ## If something looks wrong
