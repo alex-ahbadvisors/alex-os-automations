@@ -904,7 +904,106 @@ def check_p018_code_node_syntax(workflow, nodes, forward, reverse):
     return issues
 
 
-def run_all_checks(workflow):
+# Node typeVersions confirmed on the live instance beyond what the repo already uses.
+# One "<node type> <typeVersion>" per line; '#' starts a comment. Starts empty.
+VERSION_OVERRIDES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "n8n-version-overrides.txt")
+REPO_WORKFLOWS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "n8n-workflows")
+
+
+def _type_version(node):
+    v = node.get("typeVersion", 1)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def load_version_overrides(path=VERSION_OVERRIDES_FILE):
+    """{node type: highest version confirmed on the instance} from the override list."""
+    overrides = {}
+    if not os.path.exists(path):
+        return overrides
+    with open(path) as f:
+        for raw in f:
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split()
+            if len(parts) != 2:
+                raise ValueError(f"{path}: expected '<node type> <typeVersion>', got {raw.strip()!r}")
+            overrides[parts[0]] = max(overrides.get(parts[0], 0.0), float(parts[1]))
+    return overrides
+
+
+def repo_version_baseline(exclude_path=None, workflows_dir=REPO_WORKFLOWS_DIR):
+    """{node type: highest typeVersion} across the repo's workflows, skipping the one being validated."""
+    exclude = os.path.realpath(exclude_path) if exclude_path else None
+    baseline = {}
+    if not os.path.isdir(workflows_dir):
+        return baseline
+    for name in sorted(os.listdir(workflows_dir)):
+        path = os.path.join(workflows_dir, name)
+        if not name.endswith(".json") or os.path.realpath(path) == exclude:
+            continue
+        try:
+            other = load_workflow(path)
+        except (OSError, ValueError):
+            continue
+        for node in other.get("nodes", []) if isinstance(other, dict) else []:
+            version = _type_version(node)
+            node_type = node.get("type")
+            if node_type and version is not None:
+                baseline[node_type] = max(baseline.get(node_type, 0.0), version)
+    return baseline
+
+
+def check_p019_node_version_ceiling(workflow, nodes, forward, reverse, path=None,
+                                    workflows_dir=REPO_WORKFLOWS_DIR, overrides_file=VERSION_OVERRIDES_FILE):
+    """P019: a node typeVersion newer than any the repo has shipped for that node type.
+
+    Found 2026-12-18 importing [7] Data table retention: the cloud instance
+    rejected httpRequest 4.5, set 3.5, switch 3.5, slack 2.7, scheduleTrigger 1.4
+    and convertToFile 1.2. n8n imports the workflow anyway, shows the nodes as
+    unknown and silently drops their connections.
+
+    The baseline is the highest version of each node type across the OTHER
+    workflows in n8n-workflows/ (the file being validated is excluded), raised by
+    n8n-version-overrides.txt for versions confirmed on the instance since. A
+    node type no other workflow uses has no baseline: MEDIUM, confirm on the
+    instance before import.
+    """
+    issues = []
+    baseline = repo_version_baseline(path, workflows_dir)
+    for node_type, version in load_version_overrides(overrides_file).items():
+        baseline[node_type] = max(baseline.get(node_type, 0.0), version)
+    unseen = set()
+    for node in nodes:
+        node_type = node.get("type", "")
+        version = _type_version(node)
+        if not node_type or version is None:
+            continue
+        name = node.get("name", "unknown")
+        ceiling = baseline.get(node_type)
+        if ceiling is None:
+            if (node_type, version) in unseen:
+                continue
+            unseen.add((node_type, version))
+            issues.append({
+                "pattern": "P019",
+                "severity": "MEDIUM",
+                "node": name,
+                "message": f"Node '{name}': no other workflow in the repo uses {node_type}, so nothing shows typeVersion {node.get('typeVersion')} works on the instance.",
+                "fix": f"Confirm {node_type} {node.get('typeVersion')} on the instance (add a node in the editor and read its version), then add it to scripts/n8n-version-overrides.txt.",
+            })
+        elif version > ceiling:
+            issues.append({
+                "pattern": "P019",
+                "severity": "HIGH",
+                "node": name,
+                "message": f"Node '{name}' uses {node_type} typeVersion {node.get('typeVersion')}, above the highest the repo has shipped ({ceiling:g}). The instance may not support it; import would show the node as unknown and drop its connections.",
+                "fix": f"Use typeVersion {ceiling:g}, or confirm the newer version on the instance and add it to scripts/n8n-version-overrides.txt.",
+            })
+    return issues
+
+
+def run_all_checks(workflow, path=None):
     nodes = workflow.get("nodes", [])
     forward, reverse = get_connections(workflow)
 
@@ -924,6 +1023,7 @@ def run_all_checks(workflow):
     all_issues += check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse)
     all_issues += check_p018_code_node_syntax(workflow, nodes, forward, reverse)
     all_issues += check_code_nodes_for_dollar_refs(workflow, nodes, forward, reverse)
+    all_issues += check_p019_node_version_ceiling(workflow, nodes, forward, reverse, path)
 
     return all_issues, nodes
 
@@ -937,7 +1037,7 @@ def print_report(filepath, issues, nodes):
     print(f"  n8n Pre-Import Validation Report")
     print(f"  Workflow: {workflow_name}")
     print(f"  Nodes: {node_count} total, {len(code_nodes)} Code nodes")
-    print(f"  Patterns checked: 16 (P001-P013, P016-P018 + general)")
+    print(f"  Patterns checked: 17 (P001-P013, P016-P019 + general)")
     print(f"{'='*60}\n")
 
     if not issues:
@@ -981,7 +1081,7 @@ def main():
         sys.exit(1)
 
     workflow = load_workflow(filepath)
-    issues, nodes = run_all_checks(workflow)
+    issues, nodes = run_all_checks(workflow, filepath)
     print_report(filepath, issues, nodes)
 
     # Exit code: 1 if high-severity issues, 0 otherwise

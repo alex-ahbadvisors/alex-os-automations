@@ -270,3 +270,30 @@ When a new failure is discovered during import testing:
 - **Times caught**: 0
 - **Times missed**: 1
 
+---
+
+## P019: Node typeVersion the instance does not have
+
+- **Status**: active
+- **Severity**: high
+- **Category**: import-time / silent
+- **Description**: A workflow JSON written against newer n8n docs or another instance can carry node `typeVersion`s the cloud instance does not have. Import does not fail: the editor shows the nodes as unknown ("?" icons) and drops their connections, so the workflow looks wired until someone reads the canvas or runs it.
+- **Detection**: Automated as check P019 in `validate-n8n.py`. The baseline is the highest `typeVersion` of each node type across the **other** workflows in `n8n-workflows/` (the file being validated is excluded), raised by `scripts/n8n-version-overrides.txt` (starts empty; one `<node type> <typeVersion>` per line, added only after the version is confirmed on the instance). Above the baseline is HIGH. A node type no other workflow uses has no baseline and is MEDIUM: confirm it in the editor first. Known gap: a version that only one workflow carries counts as unconfirmed when that workflow itself is validated (on 2026-12-18 this flags If 2.3 in `capture-email-contacts.json`; add it to the override list if that workflow runs live).
+- **Fix**: use the baseline version, or confirm the newer one on the instance (add the node in the editor and read its version) and add it to the override list.
+- **Discovered**: 2026-12-18, [7] Data table retention (#21). The instance rejected httpRequest 4.5, set 3.5, switch 3.5, slack 2.7, scheduleTrigger 1.4 and convertToFile 1.2; the import showed unknown nodes and dropped 25 connections. Fixed by hand in #24 and #25.
+- **Times caught**: 0
+- **Times missed**: 1
+
+---
+
+## P020: Calling n8n's own REST API from inside a workflow
+
+- **Status**: active
+- **Severity**: high
+- **Category**: security / availability
+- **Description**: An HTTP Request node with the `n8nApi` credential and an `https://<instance>/api/v1/...` URL. The key behind that credential can read and change every workflow, variable and execution, far beyond what a data job needs, and the public API does not cover everything the editor does: `/api/v1/data-tables` returned `HTTP 404` on this instance.
+- **Detection**: manual. Search the JSON for `n8nApi` or `/api/v1`.
+- **Fix**: use the native node (here, the Data Table node: get, update, deleteRows, already proven in [1], [4] and index-clickup-lists). Keep the REST API only when no native node can do the job, and write the reason in the workflow's doc. Example of a legitimate use: `export-n8n-workflows` backs up workflow definitions, which only the API exposes (the built-in n8n node uses the same API key).
+- **Discovered**: 2026-12-18, [7] Data table retention. The first manual dry run stopped on both tables with `schema: HTTP 404`. Rebuilt on native Data Table nodes the same day.
+- **Times caught**: 0
+- **Times missed**: 1
