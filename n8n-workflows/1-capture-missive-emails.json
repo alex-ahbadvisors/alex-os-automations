@@ -1,38 +1,11 @@
 {
-  "updatedAt": "2026-07-23T08:19:18.922Z",
+  "updatedAt": "2026-12-17T10:29:59.083Z",
   "createdAt": "2025-12-26T15:26:31.241Z",
   "id": "BZpys9OcMz0suz0Y",
   "name": "[1] Capture Missive Emails",
   "active": true,
   "isArchived": false,
   "nodes": [
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "={{ $vars.Model_Agent }}",
-          "mode": "id"
-        },
-        "options": {
-          "reasoningEffort": "medium",
-          "timeout": 200000
-        }
-      },
-      "id": "8cfb1de2-c912-42ef-8eb0-35773cca9b8b",
-      "name": "OpenAI Chat Model1",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        1536,
-        112
-      ],
-      "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
-        }
-      }
-    },
     {
       "parameters": {
         "operation": "get",
@@ -54,59 +27,15 @@
         },
         "limit": 1
       },
-      "id": "d1ec0fec-b58e-4a7b-9afc-151b9a673087",
+      "id": "75d51c89-6b70-4ae0-a5c7-c408f41c8472",
       "name": "Existing Meeting Note",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1088,
-        -128
+        144,
+        852
       ],
       "alwaysOutputData": true
-    },
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "={{ $vars.Model_Classify }}",
-          "mode": "id"
-        },
-        "options": {
-          "reasoningEffort": "low"
-        }
-      },
-      "id": "be4845c6-b5dd-472d-bbea-407b6fda5c4f",
-      "name": "OpenAI Chat Model2",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        2304,
-        304
-      ],
-      "credentials": {
-        "openAiApi": {
-          "id": "FPFFI1NvOtGMoh30",
-          "name": "OpenAi account 3"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "=Generate an overview.\n---\n{{ $('Email To-Do').item.json.messages_body }}\n---\n{{ $('Email To-Do').item.json.messages_from_field_address }}\n---\n{{ $('Email To-Do').item.json.messages_to_fields0_address }}\n---\n{{ $('Email To-Do').item.json.messages_subject }}\n---\n{{ $('Email To-Do').item.json.shared_labels0_name_with_parent_names }}",
-        "hasOutputParser": true,
-        "options": {
-          "systemMessage": "=Generate a plain text overview of the email optimized for search and discoverability, 1500 characters max (but should be way shorter). Include the email date, recipients/senders and high-level overview of meeting objective and keywords.\n\nFormat for human and search engines like:\nA email on {date} from {sender} to {recipients}. \nTopics:\n- ...\n- ...\n- ...\nkey takeaways:\n- ...\n- ..."
-        }
-      },
-      "id": "3425e052-6269-4bf5-b851-ef3d667f096c",
-      "name": "Meeting Overview",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        2224,
-        80
-      ]
     },
     {
       "parameters": {
@@ -122,13 +51,13 @@
         },
         "options": {}
       },
-      "id": "4aa2e15a-d1b1-4ab1-a5cb-cc5abb3a5f09",
+      "id": "bfe84619-3c6a-4137-8ab5-b5fcf1b65609",
       "name": "Edit Fields",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2576,
-        80
+        1760,
+        1044
       ],
       "alwaysOutputData": true
     },
@@ -138,13 +67,13 @@
         "combineBy": "combineByPosition",
         "options": {}
       },
-      "id": "87cb8b2d-21da-4005-8329-49de995c076a",
+      "id": "df9d64de-d8f1-45d9-a932-10b55b4e66be",
       "name": "Merge",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        2800,
-        -176
+        1984,
+        800
       ]
     },
     {
@@ -172,13 +101,13 @@
         },
         "options": {}
       },
-      "id": "7d65daa1-d816-4123-80f0-cf3ac15e0433",
+      "id": "2ce96bda-0a7c-4f43-aaf7-63ecfd692cab",
       "name": "If",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2288,
-        -272
+        1472,
+        704
       ]
     },
     {
@@ -207,13 +136,13 @@
         },
         "returnAll": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Return_All', ``, 'boolean') }}"
       },
-      "id": "839ac015-5366-48cd-8ce0-0ad139dd3cb3",
+      "id": "52295a07-33ea-44d8-a02e-86c74526feb4",
       "name": "Find_Clients",
       "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1,
       "position": [
-        1664,
-        112
+        720,
+        1076
       ]
     },
     {
@@ -227,21 +156,21 @@
           "startDate": "={{ $today }}"
         }
       },
-      "id": "754d19db-905b-4030-ade9-d94954413f9c",
+      "id": "1fb0eea2-5241-414e-8572-d8e731867a59",
       "name": "Update Meeting Note",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        2576,
-        -368
+        1760,
+        608
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
           "name": "ClickUp Alex Oauth"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "parameters": {
@@ -249,15 +178,15 @@
         "path": "6990338e-e8a7-4a2e-9a00-52e9191b5526",
         "options": {}
       },
-      "id": "40f2e9d5-39de-443f-9fd3-bacdd79a12a7",
+      "id": "713b4904-2e8a-4e53-bca2-375b1be3f57a",
       "name": "Missive Webhook Connection",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -704,
-        -128
+        -1648,
+        852
       ],
-      "webhookId": "6990338e-e8a7-4a2e-9a00-52e9191b5526"
+      "webhookId": "f4dd9a00-555c-4179-9514-d9369b811941"
     },
     {
       "parameters": {
@@ -266,13 +195,13 @@
         "genericAuthType": "httpBearerAuth",
         "options": {}
       },
-      "id": "7e983b35-04b1-4b7f-ba0e-d79ad97ef923",
+      "id": "7269e55e-cd64-41dd-9068-d5f6a0805447",
       "name": "Missive Rest API Get Messages",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        192,
-        -128
+        -752,
+        852
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -385,46 +314,25 @@
         },
         "options": {}
       },
-      "id": "b7a124f1-8ceb-42d1-b5c1-98a3291184d8",
+      "id": "76d4deba-9e82-4f22-91f0-edade2f06014",
       "name": "Set fields for table",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        640,
-        -128
+        -304,
+        852
       ]
     },
     {
       "parameters": {},
-      "id": "3bad7e4e-0a30-482e-a76e-55c2529135bd",
+      "id": "f31157dc-c125-4e83-9f77-4c3b3a375e3e",
       "name": "Email To-Do",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        864,
-        -128
+        -80,
+        852
       ]
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "=Generate a Click-Up Shell for all To-Dos from this email:\n{{ $json.toJsonString() }}\n\n<TRANSCRIPT>\n{{ $('Email To-Do').item.json.toJsonString() }}\n</TRANSCRIPT>",
-        "hasOutputParser": true,
-        "options": {
-          "systemMessage": "={{ $('Fetch Email Shell Prompt').item.json.content }}"
-        }
-      },
-      "id": "9a975761-b2a7-487f-8606-c7a5749f3b9d",
-      "name": "Email To-Do Agent",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 2.2,
-      "position": [
-        1600,
-        -128
-      ],
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 500
     },
     {
       "parameters": {
@@ -440,21 +348,21 @@
           "markdownContent": true
         }
       },
-      "id": "4e2c237f-fbfa-4829-87a0-82e661070e07",
+      "id": "6ec5e9f4-2f68-4ec3-867d-78035dc8ec94",
       "name": "Create Email To-Do Note",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        2576,
-        -176
+        1760,
+        800
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
           "name": "ClickUp Alex Oauth"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "parameters": {
@@ -744,13 +652,13 @@
         },
         "options": {}
       },
-      "id": "adaad8fd-42ef-4258-9041-667e82a3dead",
+      "id": "e0185118-a5fb-4de1-9bc1-c7b552f45c4f",
       "name": "Upsert Email To-Do",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        3024,
-        -176
+        2208,
+        800
       ]
     },
     {
@@ -762,13 +670,13 @@
         "includeFields": "={{ $('Set fields for table').item.json.messages_id }}, {{ $('Set fields for table').item.json.messages_from_field_address }}, {{ $('Set fields for table').item.json.messages_to_fields0_address }}, {{ $('Set fields for table').item.json.messages_subject }}, {{ $('Set fields for table').item.json.messages_body }}, {{ $('Set fields for table').item.json.messages_conversation_id }}, {{ $('Set fields for table').item.json.messages_delivered_at }}, {{ $('Set fields for table').item.json.messages_conversation_web_url }}, {{ $('Set fields for table').item.json.body_rule_id }}, {{ $('Set fields for table').item.json.body_rule_description }}, {{ $('Set fields for table').item.json.shared_labels0_name_with_parent_names }}",
         "options": {}
       },
-      "id": "803152a1-87ed-4b9c-8869-c68610fd2f32",
+      "id": "35e2d78e-802d-459a-a897-17119f2b5510",
       "name": "Email Analysis_Raw",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2000,
-        -128
+        1184,
+        852
       ]
     },
     {
@@ -854,13 +762,13 @@
           "waitForSubWorkflow": false
         }
       },
-      "id": "f1c37a19-f6d9-4da6-91b9-3fecffc93e9b",
+      "id": "8f9b473b-f5f2-4dc3-8f68-db4120b4d0e2",
       "name": "Call '[1] Capture Transcript'",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        -704,
-        624
+        -1648,
+        1596
       ]
     },
     {
@@ -872,13 +780,13 @@
           "keepDataImages": false
         }
       },
-      "id": "aedeaea5-26b0-4c32-a0cb-b383dbed77c1",
+      "id": "1c54bfc4-0ccb-47f8-be4f-363858a6aa63",
       "name": "Markdown",
       "type": "n8n-nodes-base.markdown",
       "typeVersion": 1,
       "position": [
-        416,
-        -128
+        -528,
+        852
       ]
     },
     {
@@ -906,13 +814,13 @@
         },
         "options": {}
       },
-      "id": "423a7d65-0d14-4ba0-acdf-e23ea3ad9aa8",
+      "id": "3e250b0c-f578-4de1-bd88-d2f0093e1fbf",
       "name": "Filter",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.3,
       "position": [
-        -32,
-        -128
+        -976,
+        852
       ]
     },
     {
@@ -929,13 +837,13 @@
         },
         "options": {}
       },
-      "id": "d99ee8f9-aef0-44fe-a390-81d77da9bcb3",
+      "id": "1a352ec9-1bb7-4113-8858-5239a334db29",
       "name": "Lastest Message or Message Id",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -256,
-        -128
+        -1200,
+        852
       ]
     },
     {
@@ -1030,13 +938,13 @@
         },
         "options": {}
       },
-      "id": "e7c29989-1477-4eed-951b-f987757508fd",
+      "id": "aa0e7cf8-5b75-41f9-abdc-01fd544dbd42",
       "name": "Simplify Missive Data",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -704,
-        400
+        -1648,
+        1372
       ]
     },
     {
@@ -1062,13 +970,13 @@
           ]
         }
       },
-      "id": "c61a870e-d512-4be2-bdc4-f57ce1fb7776",
+      "id": "88b7ede3-092e-42e9-8764-0531de911748",
       "name": "Execution Data",
       "type": "n8n-nodes-base.executionData",
       "typeVersion": 1.1,
       "position": [
-        -480,
-        -128
+        -1424,
+        852
       ]
     },
     {
@@ -1109,13 +1017,13 @@
           "waitForSubWorkflow": false
         }
       },
-      "id": "f3598f0f-5654-4c59-8657-b7953ad55bcf",
+      "id": "d9e513b8-e0d5-4eef-89bf-3823e52ffb55",
       "name": "[2] Notify of Email To-Dos",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        3248,
-        -176
+        2432,
+        800
       ]
     },
     {
@@ -1148,13 +1056,13 @@
         },
         "options": {}
       },
-      "id": "8fcd27b2-5f7e-485f-a733-f99ec623fad5",
+      "id": "d3b7f08e-e6a4-4571-bef7-4224ddbb3f18",
       "name": "Fetch Email Shell Prompt",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1312,
-        -128
+        368,
+        852
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -1171,10 +1079,10 @@
       "type": "n8n-nodes-base.httpRequestTool",
       "typeVersion": 4.3,
       "position": [
-        1792,
-        112
+        848,
+        1076
       ],
-      "id": "ee883aa9-c268-4912-a365-98ee6f550215",
+      "id": "a7414ac2-0b32-4007-af51-968e941e89cf",
       "name": "Find_Contacts",
       "credentials": {
         "supabaseApi": {
@@ -1188,55 +1096,109 @@
         "schemaType": "manual",
         "inputSchema": "{\n  \"type\": \"object\",\n  \"additionalProperties\": true,\n  \"required\": [\n    \"task_title\",\n    \"task_description\",\n    \"subtasks\"\n  ],\n  \"properties\": {\n    \"task_title\": {\n      \"type\": \"string\",\n      \"description\": \"[YYYY-MM-DD] <email subject>, as the prompt specifies\"\n    },\n    \"task_description\": {\n      \"type\": \"string\",\n      \"description\": \"Markdown description per the prompt\"\n    },\n    \"status\": {\n      \"type\": \"string\"\n    },\n    \"priority\": {\n      \"type\": \"string\"\n    },\n    \"due_date\": {\n      \"type\": [\n        \"string\",\n        \"null\"\n      ]\n    },\n    \"assignee\": {\n      \"type\": [\n        \"string\",\n        \"null\"\n      ]\n    },\n    \"subtasks\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"additionalProperties\": true,\n        \"required\": [\n          \"title\"\n        ],\n        \"properties\": {\n          \"title\": {\n            \"type\": \"string\"\n          },\n          \"description\": {\n            \"type\": \"string\"\n          },\n          \"status\": {\n            \"type\": \"string\"\n          },\n          \"due_date\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          },\n          \"assignee\": {\n            \"type\": [\n              \"string\",\n              \"null\"\n            ]\n          }\n        }\n      }\n    }\n  }\n}"
       },
-      "id": "9e7f925a-4d6c-4b3d-8af7-3da63c9843a8",
+      "id": "8d8fc009-1ada-431d-b885-694da69ce48e",
       "name": "To-Do Output Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        2000,
-        112
+        976,
+        1076
       ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $vars.Model_Agent }}",
+          "mode": "id"
+        },
+        "builtInTools": {},
+        "options": {
+          "reasoningEffort": "medium",
+          "timeout": 200000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        592,
+        1076
+      ],
+      "id": "68f343e3-3f36-4918-bf2d-65e5952f54f6",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Generate a Click-Up Shell for all To-Dos from this email:\n{{ $json.toJsonString() }}\n\n<TRANSCRIPT>\n{{ $('Email To-Do').item.json.toJsonString() }}\n</TRANSCRIPT>",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        712,
+        852
+      ],
+      "id": "13b4420f-f3e2-4ccd-b543-9f275f064d82",
+      "name": "Email To-Do Agent",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 500
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1480,
+        1268
+      ],
+      "id": "9e78bf61-9a66-4e48-9708-e611476ee06e",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Generate an overview.\n---\n{{ $('Email To-Do').item.json.messages_body }}\n---\n{{ $('Email To-Do').item.json.messages_from_field_address }}\n---\n{{ $('Email To-Do').item.json.messages_to_fields0_address }}\n---\n{{ $('Email To-Do').item.json.messages_subject }}\n---\n{{ $('Email To-Do').item.json.shared_labels0_name_with_parent_names }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1408,
+        1044
+      ],
+      "id": "bfd0e172-4ef3-4af3-8ae8-41a6b904180b",
+      "name": "Meeting Overview"
     }
   ],
   "connections": {
-    "OpenAI Chat Model1": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Email To-Do Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Existing Meeting Note": {
       "main": [
         [
           {
             "node": "Fetch Email Shell Prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model2": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Meeting Overview",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Meeting Overview": {
-      "main": [
-        [
-          {
-            "node": "Edit Fields",
             "type": "main",
             "index": 0
           }
@@ -1343,17 +1305,6 @@
         [
           {
             "node": "Existing Meeting Note",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Email To-Do Agent": {
-      "main": [
-        [
-          {
-            "node": "Email Analysis_Raw",
             "type": "main",
             "index": 0
           }
@@ -1474,6 +1425,50 @@
           }
         ]
       ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email To-Do Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email To-Do Agent": {
+      "main": [
+        [
+          {
+            "node": "Email Analysis_Raw",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Meeting Overview",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meeting Overview": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -1495,8 +1490,8 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "31492268-b6ce-4b85-b849-03195dbfdcd5",
-  "activeVersionId": "31492268-b6ce-4b85-b849-03195dbfdcd5",
+  "versionId": "6e95f4b1-565f-43e3-a68e-1dd18fbbb1e3",
+  "activeVersionId": "6e95f4b1-565f-43e3-a68e-1dd18fbbb1e3",
   "triggerCount": 1,
   "tags": [
     {
