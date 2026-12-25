@@ -48,7 +48,9 @@ let store = {};
 try { store = $getWorkflowStaticData('global'); } catch (e) {}
 store.c3Done = store.c3Done || {};
 store.c3Seen = store.c3Seen || {};
+store.c3Probed = store.c3Probed || {};
 const now = Date.now();
+for (const k of Object.keys(store.c3Probed)) if ((store.c3Probed[k].x || 0) < now) delete store.c3Probed[k];
 for (const k of Object.keys(store.c3Done)) if ((store.c3Done[k].x || 0) < now) delete store.c3Done[k];
 for (const k of Object.keys(store.c3Seen)) if ((store.c3Seen[k].x || 0) < now) delete store.c3Seen[k];
 
@@ -84,9 +86,17 @@ for (const t of tasks) {
       version: String(t.date_updated || '') };
     const opt = typeField ? optionOf(typeField) : null;
     if (!opt) {
-      // Cleared: remove the saved type, but only for a task C3 saw with a type.
+      // Cleared: remove the saved type. A task C3 has no record of (after a
+      // re-import, static data starts empty) is probed once per task version:
+      // if its event still carries aosMeetingType, that is removed too.
       const seen = store.c3Seen[t.id];
-      if (!seen || !seen.v) continue;
+      if (!seen || !seen.v) {
+        if (!gcalId) continue;
+        const pr = store.c3Probed[t.id];
+        if (pr && pr.u === base.version && pr.g === gcalId) continue;
+        out.push(Object.assign(base, { ruleId: '', option: '(empty)', clear: true, probe: true }));
+        continue;
+      }
       const done = store.c3Done[t.id];
       const g = gcalId || seen.g;
       if (done && done.v === '' && done.u === base.version && done.g === g) continue;

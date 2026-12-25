@@ -1424,8 +1424,8 @@ def test_v2_seed():
     check(by["FLIGHT"]["buffer_after_min"] == "60", "seed FLIGHT: 60 min after landing")
     check(by["STEERCO"]["title_keywords"] == "steerco, steering committee, steer co", "seed STEERCO keywords")
     check(by["CONFERENCE"]["title_keywords"] == "", "review fix 1: CONFERENCE has no title keyword")
-    check(by["BRADFORD"]["title_keywords"] == "Bradford" and (by["BRADFORD"]["buffer_before_min"], by["BRADFORD"]["buffer_after_min"]) == ("0", "30"),
-          "BRADFORD row: keyword Bradford, 0/30")
+    check(by["BRADFORD"]["title_keywords"] == "Bradford Training" and (by["BRADFORD"]["buffer_before_min"], by["BRADFORD"]["buffer_after_min"]) == ("0", "30"),
+          "BRADFORD row: keyword 'Bradford Training' only (last round), 0/30")
     check("P+ Daily Connect" in by["MC-DAILY"]["title_keywords"] and "Daily Connect" in by["MC-DAILY"]["title_keywords"],
           "review fix 11: MC-DAILY matches the real title")
     check({r["rule_id"] for r in RULES if crbool(r["travel_included"])} == {"LUNCH", "COFFEE", "COFFEE-GOTHAM", "CONFERENCE", "FLIGHT", "BRADFORD"},
@@ -1797,8 +1797,9 @@ def test_c3():
     check(p[0]["ruleId"] == "LUNCH" and not p[0].get("problem"), "C3: Meeting_Type_Option_Map adds or overrides an option", str(p))
     p, _ = plan([c3_task("m", 0, None), c3_task("m2", 0, "  ")])
     check([x["problem"] for x in p] == ["no gCal ID on the task"] * 2, "C3: a task with no gCal ID is a problem", str(p))
-    p, _ = plan([c3_task("e", None, "ge"), c3_task("e2", "", "ge2")])
-    check(p == [], "C3: tasks with the field empty are ignored")
+    p, _ = plan([c3_task("e", None, "ge"), c3_task("e2", "", "ge2"), c3_task("e3", None, None)])
+    check([x["taskId"] for x in p] == ["e", "e2"] and all(x.get("probe") for x in p),
+          "C3: an empty field C3 has no record of is probed once (re-import case); no gCal ID, nothing", str(p))
     p, _ = plan(tasks, vars={})
     check(p == [], "C3 does nothing until ClickUp_Meeting_Type_Field_Id is set")
     p, _ = plan(tasks, vars={"ClickUp_Meeting_Type_Field_Id": "pending"})
@@ -1908,10 +1909,11 @@ def test_v2_review_fixes():
     check(got[1][3] == "travel" and got[1][4] == "travel", "2 solo travel is labelled 'travel'", str(got[1]))
     # Alex (b): BRADFORD.
     got = needs([E("P: Bradford Training", solo=True), E("P: Bradford Training ", solo=True, location="Equinox gym, 14 E 61st St"),
-                 E("Kendra training", attendees=INTERNAL)])
+                 E("Kendra training", attendees=INTERNAL), E("Call with Bradford re invoice")])
     check(got[0][:3] == ["BRADFORD", 0, 30], "b Bradford session (solo) gets 0 before, 30 after", str(got[0]))
     check(got[1][:3] == ["BRADFORD", 0, 30], "b Bradford at a gym address gets no extra travel", str(got[1]))
     check(got[2][0] == "DEFAULT", "b 'training' alone is not Bradford", str(got[2]))
+    check(got[3][0] == "DEFAULT", "last round 4: 'Bradford' alone is not a training session", str(got[3]))
     # 3 creates_buffers false rows fall back to DEFAULT; strict 0/0 suppresses.
     got = needs([E("Acme check-in"), E("Europe sync with Zed"), E("FW: P+ Daily Connect")])
     check([(g[0], g[1], g[2]) for g in got] == [("CHECKIN", 0, 10), ("EUROPE", 0, 10), ("MC-DAILY", 0, 0)],
@@ -1950,21 +1952,49 @@ def test_v2_review_fixes():
     cal = FakeCal([L, n1, n2, far])
     st = {}
     plan = c2_live_run(cal, "L", static=st, keep_nudges=True)
-    check(sorted(a["parentId"] for a in plan["nudges"]) == ["N1", "N2"], "5 a new meeting re-plans its nearest neighbours", str(plan["nudges"]))
+    check(plan["nudges"] == [] and "L" in st.get("c2Span", {}),
+          "last round 1: a meeting C2 has never seen is recorded, its neighbours are not nudged", str(plan["nudges"]))
+    for nid_ in ("N1", "N2", "N3"):
+        c2_live_run(cal, nid_, static=st, keep_nudges=True)
+    check(all(k in st["c2Span"] for k in ("N1", "N2", "N3")), "last round 1: first live run records every meeting, no cascade")
     c2_apply(cal, plan)
     plan = c2_live_run(cal, "L", static=st, keep_nudges=True)
     check(plan["nudges"] == [], "5 an unchanged meeting nudges nobody (idempotent)", str(plan["nudges"]))
     cal.ev["L"].update(start={"dateTime": iso(d, "16:00")}, end={"dateTime": iso(d, "17:00")})
+    old_k = st["c2Span"]["L"]["k"]
     plan = c2_live_run(cal, "L", static=st, keep_nudges=True)
     check({"N1", "N2"} <= {a["parentId"] for a in plan["nudges"]}, "5 a moved meeting re-plans the neighbours it left", str(plan["nudges"]))
+    check(st["c2Span"]["L"]["k"] == old_k, "last round 3: the new span waits for the nudges to succeed", str(st["c2Span"]["L"]))
+    plan2 = c2_live_run(cal, "L", static=st, keep_nudges=True)
+    check({a["parentId"] for a in plan2["nudges"]} == {a["parentId"] for a in plan["nudges"]},
+          "last round 3: a nudge that did not succeed is retried on the next run", str(plan2["nudges"]))
+    rs = code_of(load("c2-calendar-buffers.json"), "Remember Span")
+    acts = plan["nudges"]
+    part, st_p = run(rs, nodes={"Split Actions": acts}, inp=[{"id": acts[0]["parentId"]}], static=copy.deepcopy(st))
+    check(st_p["c2Span"]["L"]["k"] == old_k and part[0]["json"]["recorded"] == [],
+          "last round 3: one failed nudge of two keeps the old span", str(part))
+    full, st_f = run(rs, nodes={"Split Actions": acts}, inp=[{"id": a["parentId"]} for a in acts], static=copy.deepcopy(st))
+    check(full[0]["json"]["recorded"] == ["L"] and st_f["c2Span"]["L"]["k"] != old_k,
+          "last round 3: all nudges succeeded, the new span is recorded", str(full))
+    st.clear(); st.update(st_f)
+    plan3 = c2_live_run(cal, "L", static=st, keep_nudges=True)
+    check(plan3["nudges"] == [], "last round 3: after Remember Span the move is not nudged again", str(plan3["nudges"]))
+    c2w = load("c2-calendar-buffers.json")
+    check([c["node"] for c in c2w["connections"]["Nudge Neighbour"]["main"][0]] == ["Remember Span"] and
+          [c["node"] for c in c2w["connections"]["Nudge Neighbour"]["main"][1]] == ["DM Kendra (Nudge Neighbour Failed)"],
+          "last round 3: Remember Span runs only on success; a failure still DMs Kendra")
     nud = [n_ for n_ in load("c2-calendar-buffers.json")["nodes"] if n_["name"] == "Nudge Neighbour"][0]
     c2 = load("c2-calendar-buffers.json")
     check(nud.get("onError") == "continueErrorOutput" and
           [c["node"] for c in c2["connections"]["Route Action"]["main"][7]] == ["Nudge Neighbour"],
           "5 nudges go through Nudge Neighbour and report failures")
-    dplan, _ = c2_plan([L], [L, n1, n2], None, vars={}, static={})
-    check("would re-check the buffers of *Call A*" in dplan["dmText"] and
-          not any(a["op"] == "nudge" for a in dplan["actions"]), "5 dry run only names the neighbours", dplan["dmText"])
+    solo = ev("S1", "Think time", iso(d, "11:50"), iso(d, "12:20"), solo=True)
+    dst = {"c2DrySpan": {"S1": {"k": "old", "s": _dt(iso(d, "11:00")) * 1000, "e": _dt(iso(d, "11:30")) * 1000,
+                                "x": C2_NOW + 86400000 * 60}}}
+    dplan, _ = c2_plan([solo], [solo, L, n1, n2], None, vars={}, static=dst)
+    check("would re-check the buffers of *Client Lunch*" in dplan["dmText"] and dplan["actions"] == [] and
+          dplan["anyChanges"] is True, "last round 2: dry run counts 'would re-check' lines as a change, so Kendra sees them",
+          dplan["dmText"])
     # 6 mirror copies.
     m = ev("M1", "Acme review", iso(d, "15:00"), iso(d, "16:00"), created="2026-12-01T10:00:00Z")
     copy_ = ev("M2", "Acme review", iso(d, "15:00"), iso(d, "16:00"), created="2026-12-01T10:05:00Z", solo=True)
@@ -2110,8 +2140,19 @@ def test_c3_review_fixes():
           "13 the removal writes an empty aosMeetingType", str(d["writes"]))
     d2, st2 = decide(p, [evx("g")], vars=A, static=st)
     check(d2["writes"] == [] and "t" not in st2["c3Seen"], "13 once removed, the task is forgotten", str(st2.get("c3Seen")))
-    p, _ = plan([c3_task("never", None, "g9")])
-    check(p == [], "13 a task that never had a type writes nothing")
+    p, st = plan([c3_task("never", None, "g9")])
+    d, st = decide(p, [evx("g9")], vars=A, static=st)
+    check(d["writes"] == [] and d["anyDm"] is False, "13 a task that never had a type writes nothing (probe finds no type)", str(d))
+    p, _ = plan([c3_task("never", None, "g9")], static=st)
+    check(p == [], "last round 5: a probed task is not read again until it changes", str(p))
+    # Last round 5: re-import (empty static data), field empty, event still typed -> clear, logged.
+    p, st = plan([c3_task("ri", None, "gri")])
+    d, st = decide(p, [evx("gri", "READOUT")], vars=A, static=st)
+    check(d["writes"] and d["writes"][0]["body"] == {"extendedProperties": {"private": {"aosMeetingType": ""}}} and
+          "empty but the event still says READOUT" in d["dmText"] and "removed." in d["dmText"],
+          "last round 5: after a re-import, a stale type on an untyped task is removed and logged", d["dmText"])
+    d, _ = decide(p, [evx("gri", "READOUT")], static={})
+    check(d["writes"] == [] and "it would be removed." in d["dmText"], "last round 5: plan only, the stale type is listed, not written", d["dmText"])
     # Two tasks pointing at the same event.
     p, _ = plan([c3_task("t1", 0, "same"), c3_task("t2", 1, "same"), c3_task("t3", 2, "other")])
     probs = {x["taskId"]: x.get("problem", "") for x in p}

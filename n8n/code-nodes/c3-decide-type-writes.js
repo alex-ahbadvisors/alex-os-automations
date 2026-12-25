@@ -17,11 +17,12 @@ try { store = $getWorkflowStaticData('global'); } catch (e) {}
 store.c3Done = store.c3Done || {};
 store.c3Seen = store.c3Seen || {};
 store.c3Told = store.c3Told || {};
+store.c3Probed = store.c3Probed || {};
 const now = Date.now();
 for (const k of Object.keys(store.c3Told)) if ((store.c3Told[k] || 0) < now) delete store.c3Told[k];
 const DAY = 86400000;
 
-const writes = [], lines = [], problems = [];
+const writes = [], lines = [], problems = [], notes = [];
 plans.forEach((p, idx) => {
   try {
     const tell = (why) => {
@@ -34,12 +35,24 @@ plans.forEach((p, idx) => {
     if (p.problem) { tell(p.problem); return; }
     const ev = reads[idx] || {};
     const gone = /\b(404|410)\b/.test(JSON.stringify(ev.error || '')) || ev.status === 'cancelled';
+    const probed = () => { store.c3Probed[p.taskId] = { u: p.version, g: p.gcalId, x: now + 60 * DAY }; };
     if (gone) {
+      if (p.probe) { probed(); return; }
       if (p.clear) { delete store.c3Seen[p.taskId]; return; }   // nothing left to clear
       tell('the calendar event was deleted'); return;
     }
     if (ev.id !== p.gcalId) { tell('the calendar event could not be read'); return; }
     const have = String((((ev.extendedProperties || {}).private) || {}).aosMeetingType || '');
+    if (p.probe) {
+      probed();
+      if (!have) return;                       // nothing stale on the event
+      const nk = 'probe|' + p.gcalId + '|' + have;
+      if (!store.c3Told[nk]) {
+        store.c3Told[nk] = now + 60 * DAY;
+        notes.push('• ' + String(ev.summary || p.taskName) + ': its ClickUp Meeting type is empty but the event still says ' +
+          have + ' (no record of an earlier sync); ' + (apply ? 'removed.' : 'it would be removed.'));
+      }
+    }
     if (have === p.ruleId) {
       store.c3Done[p.taskId] = { v: p.ruleId, u: p.version, g: p.gcalId, x: now + 60 * DAY };
       if (p.clear) delete store.c3Seen[p.taskId];
@@ -61,5 +74,6 @@ plans.forEach((p, idx) => {
 const parts = [];
 if (lines.length) parts.push(':test_tube: *[C3] Meeting Type Sync, plan only.* Nothing was written. ' +
   'It would set these meeting types on the calendar:\n' + lines.join('\n'));
+if (notes.length) parts.push(':broom: *[C3] Meeting Type Sync* found saved types with an empty ClickUp field:\n' + notes.join('\n'));
 if (problems.length) parts.push(':warning: *[C3] Meeting Type Sync* skipped these agenda tasks:\n' + problems.join('\n'));
 return [{ json: { apply, writes, anyWrites: writes.length > 0, dmText: parts.join('\n\n'), anyDm: parts.length > 0 } }];

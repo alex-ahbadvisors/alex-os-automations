@@ -297,3 +297,10 @@
   - Not done, deliberately: C1 still does not flag a meeting booked into another's travel time; R2c adds no travel for the proposal itself; `CR_SOLO_TYPES` is a code constant, not a column (a new solo type needs the builder).
   - After the round: `test_calendar_rules.py` 1613 passed, 0 failed. Validator 0 high on all six files; mediums as before. The generator is idempotent, [8] is unchanged in this round, and R2c keeps the Flatten Messages fix and its webhook path.
   - Import changes: the seed CSV is 19 rows (BRADFORD added, CONFERENCE keyword removed, MC-DAILY keywords), the Conferences CSV gains `venues`; C2 has a new writer (**Nudge Neighbour**, AHB Advisors Calendar credential) and a table-check DM; C3 has a `Get Calendar Rules` node (pick the table if the expression is not accepted). Import order unchanged.
+- **Last round** (re-review of fd29158: PASS-WITH-NOTES):
+  1. First sight: a meeting C2 has never seen (every meeting on the first live run, 1/11) is only recorded in `c2Span`; neighbours are nudged only when a known span changes. No go-live cascade.
+  2. Dry run: "would re-check" lines count in `anyChanges`, so the DM is sent.
+  3. A changed span is recorded only after all its nudges succeed (new Code node **Remember Span** on Nudge Neighbour's success output); a failed nudge still DMs Kendra and is retried on the next run. New medium P011 on Remember Span: it matches responses to `$('Split Actions').all()` by event id, never `.item`.
+  4. BRADFORD keyword is "Bradford Training" only.
+  5. C3: an empty-field task C3 has no record of (re-import: static data empty) is probed once per task version; if its event still carries `aosMeetingType`, it is removed (apply) or listed (plan only), and logged in Kendra's DM.
+  - `test_calendar_rules.py` 1625 passed, 0 failed. Validator 0 high on all six; C2 4 medium (3 as before + Remember Span). Generator idempotent; [8] and R2c unchanged in this round.

@@ -327,6 +327,8 @@ def build_c2(src):
     # was retyped or deleted. That update triggers C2 for the neighbour, which
     # re-plans its buffers from the calendar (v1 limit L4).
     N.append(gcal_http("Nudge Neighbour", [2240, 1160], "PATCH", parent_url, "={{ JSON.stringify($json.stampBody) }}"))
+    # Records the moved meeting's span only once its nudges succeeded (retry otherwise).
+    N.append(code_node("Remember Span", [2460, 1160], code(src, "c2-remember-span.js")))
     # v2 table check (missing rows or columns, bad colour numbers), once a day.
     N.append(if_true("Table Problems?", [1340, 400], "={{ $json.anyTableDm }}"))
     N.append(slack_dm("DM Kendra (Table Check)", [1560, 500], "={{ $json.tableDm }}"))
@@ -367,6 +369,7 @@ def build_c2(src):
     link(C, "Route Action", "Delete Orphan Buffer", 5)
     link(C, "Route Action", "DM Kendra (C2 Notice)", 6)
     link(C, "Route Action", "Nudge Neighbour", 7)
+    link(C, "Nudge Neighbour", "Remember Span", 0)
     link(C, "Plan Buffers", "Table Problems?")
     link(C, "Table Problems?", "DM Kendra (Table Check)", 0)
     link(C, "Move Buffer", "Stamp After Move")

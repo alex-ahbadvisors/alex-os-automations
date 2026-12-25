@@ -118,7 +118,12 @@ parents.forEach((p, idx) => {
     { snap, fresh: isGone ? null : meeting, live: !dryRun, cancelled, gone: isGone, now });
   // Neighbours (v2): re-plan the nearest meetings before and after when this
   // one's place, deletion or buffer minutes changed since C2 last planned it.
+  // A meeting C2 has never seen (every meeting on the first live run) is only
+  // recorded: nudging on first sight would set off a chain of writes across the
+  // day. Live, a changed span is recorded only after its nudges succeed (Remember
+  // Span), so a failed nudge is retried on the next run.
   let nudges = [];
+  let spanUpdate = null;
   try {
     const tn = crEventMs(meeting) || crEventMs(snap);
     const nd = cancelled ? { before: { min: 0 }, after: { min: 0 } } : crBufferNeeds(meeting, rules);
@@ -126,17 +131,20 @@ parents.forEach((p, idx) => {
     if (tn && !mirror) {
       const key = [tn.s, tn.e, cancelled ? 'x' : '', nd.before.min, nd.after.min].join('|');
       const prev = spanStore[p.parentId];
-      if (!prev || prev.k !== key) {
+      spanUpdate = { id: p.parentId, k: key, s: tn.s, e: tn.e, x: tn.e + 30 * 86400000 };
+      if (prev && prev.k !== key) {
         const seen = {};
-        for (const sp of [tn].concat(prev && isFinite(prev.s) ? [{ s: prev.s, e: prev.e }] : [])) {
+        for (const sp of [tn, { s: prev.s, e: prev.e }]) {
+          if (!isFinite(sp.s)) continue;
           for (const nb of crNeighbours(sp, nearby, rules, p.parentId)) if (!seen[nb.id]) { seen[nb.id] = true; nudges.push(nb); }
         }
       }
-      spanStore[p.parentId] = { k: key, s: tn.s, e: tn.e, x: tn.e + 30 * 86400000 };
+      if (dryRun || !nudges.length) spanStore[p.parentId] = { k: key, s: tn.s, e: tn.e, x: spanUpdate.x };
     }
   } catch (e) { nudges = []; }
   const nudgeActions = nudges.map(nb => ({ op: 'nudge', parentId: nb.id, side: '', bufferId: '', body: null,
-    unmarkBody: null, stampBody: tagStamp, line: '• re-check the buffers of the next meeting: *' + nb.title + '*' }));
+    unmarkBody: null, stampBody: tagStamp, spanUpdate, nudgeCount: nudges.length,
+    line: '• re-check the buffers of the next meeting: *' + nb.title + '*' }));
   if (!dryRun) actions.push(...nudgeActions);
   refusedAll.push(...plan.refused);
   if (!dryRun && isFinite(u)) {
@@ -204,6 +212,8 @@ const head = dryRun
   ? ':test_tube: *[C2] Calendar Buffers, dry run.* Nothing was written. These are the changes it would make:'
   : ':calendar: *[C2] Calendar Buffers* made these changes:';
 return [{ json: {
-  dryRun, actions, anyChanges: actions.length > 0, refused: refusedAll, skipped, tableDm, anyTableDm: !!tableDm,
+  // Dry run: a DM with only "would re-check" lines still counts as a change.
+  dryRun, actions, anyChanges: actions.length > 0 || (dryRun && dm.length > 0), refused: refusedAll, skipped,
+  tableDm, anyTableDm: !!tableDm,
   dmText: dm.length ? head + '\n\n' + dm.join('\n\n') : ''
 } }];
