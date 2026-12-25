@@ -156,7 +156,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Email thread:\n---\n{{ $json.messagesText }}\n---",
+        "text": "=Email thread:\n---\n{{ $('Flatten Messages').first().json.messagesText }}\n---",
         "hasOutputParser": true,
         "options": {
           "systemMessage": "=One AI labeled this as a scheduling email for a busy executive. A scheduling email is one where you (Alex brownstein the executive) or his EA needs to reply and provide times. Provide only a yes or no answer, no other language. is this an email which we need to reply to schedling? \n\nREPLY ONLY YES OR NO"

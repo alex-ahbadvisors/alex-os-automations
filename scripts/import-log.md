@@ -212,3 +212,38 @@
 - **Expect after import**: the overdue count goes up to the true number (more than 100), not down. Every overdue task is still listed in the brief.
 - **Unverified until the first run**: that Drive v3 Advanced Search applies the folder filter alongside the raw query, and that ClickUp returns `last_page` on `/team/{id}/task`. If `last_page` is missing, the short-page rule still stops it.
 - **Rollback**: re-import `git show 5eec83e:n8n-workflows/8-daily-brief.json` into [8], then Publish.
+## [R2b] / [R2c] classifier input + [6] export loop — 2026-12-25 (prepared, not imported)
+
+- **Why**: Alex's error screenshots of executions 98356, 98348 and 98136, taken 12/25.
+- **R2b and R2c: the AI step read the wrong input.**
+  - A duplicate-marker check sits between `Flatten Messages` and `Classify with AI`: `Check Avails Marker` / `Avails Already Checked?` in R2b, and `Check Existing Draft Marker` / `Already Drafted?` in R2c. It was first seen in the 8/9 auto-export.
+  - The classifier prompt still read `$json.messagesText`, and `$json` there is the marker's Missive comments response. Every new conversation therefore reached the model with an empty thread.
+  - The model then replied in prose ("I don't see any email content"), and the structured parser failed with "Model output doesn't fit required format".
+  - Inferred: every new invitation and scheduling email has failed since about 8/9, without alerting anyone, because neither workflow had an error workflow. To confirm from the execution history once the API loader lands.
+- **R2b and R2c change**: the prompt now reads `$('Flatten Messages').first().json.messagesText`. Nothing else changed.
+- **[6] Export Meeting Notes: a re-export loop.**
+  - `Update row(s)` stamps `exportedToSheetAt = $now`. The Data Table then sets `updatedAt` a moment later.
+  - So the `Filter` test "exported before updated" was true for every exported row, and all of them were re-sent on every run. That is up to 50 per branch, given the Data Table get's default limit.
+  - The result was hitting the Sheets quota ("Write requests per minute").
+- **[6] change**:
+  - `Filter` now compares against `updatedAt` minus 2 minutes, so a row edited within 2 minutes of export is not re-sent until its next edit.
+  - The Sheets write retries 3 times, 5 seconds apart.
+- **Error workflow**: the R2b and [6] files now carry `settings.errorWorkflow = R13PnWNc00iTwmk7` (Abel Error Handler v2 (trial)), so importing them keeps Alex's 12/25 trial setting. R2c is left without one; it joins the batched rollout for the 18 workflows that have none.
+- **Files**:
+  - `n8n-workflows/r2b-check-avails-for-invitations.json`: the live version plus the fix.
+  - `n8n-workflows/6-export-meeting-notes-to-google-sheets.json`: the live version plus the fix.
+  - `imports/2026-12-25-r2c-scheduling-draft-assistant-IMPORT.json`: the live export e0c9482 plus the fix only.
+  - `n8n-workflows/r2c-scheduling-draft-assistant.json`: the repo copy, which also carries the unimported C1 calendar-rules patch (#22). It gets the same one-line fix, so the later C1 import keeps it.
+- **Validator**: every finding is the same as on main. R2b has 3 medium (2× P006, P016); R2c has 2 medium (P006). [6] has 2 high (P001 on `Filter` and `Get row(s)` feeding `Merge`). P001 is a false positive here: an empty Filter output is now the normal case, and adding Always Output Data would push a blank row into the Sheet.
+- **Tests**: `node scripts/tests/r2-classify-and-6-export.test.cjs`, 10 checks, all pass.
+- **After import**:
+  - R2b's webhook path must still be `b2c9e4f1-7a3d-4e58-9c21-avails2b0001`, and R2c's `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`.
+  - R2b, R2c: the next invitation or scheduling email produces a successful execution that passes `Classify with AI`.
+  - [6]: the next 6-hourly run sends only new or edited rows.
+- **Behavior note**: fixing R2b and R2c turns their downstream actions back on after about 4.5 months. That means calendar checks, the Missive "_Checked" comment and R2c's Missive reply drafts. All of these are drafts and comments, never sends, and no backlog is replayed.
+- **Rollback**: re-import `git show ec7091a:n8n-workflows/r2b-check-avails-for-invitations.json`, `git show e0c9482:n8n-workflows/r2c-scheduling-draft-assistant.json` and `git show 8f1b0c2:n8n-workflows/6-export-meeting-notes-to-google-sheets.json`.
+- **Imported 2026-12-25 ~17:20 ET** (Alex). The R2b, R2c and [6] versions are published.
+  - On import, n8n replaced both webhook paths with random IDs, although the file carried the right ones. R2b got `c7a226dd-…` and R2c got `bb1b5342-…`.
+  - Alex caught it from screenshots. Missive rule 930 posts to `…avails2b0001` and rule 931 to `…scheduling2c01`, confirmed with Missive search_rules.
+  - Alex restored both paths and republished ("restore Missive webhook path"). The webhook was dead from roughly 17:20 to 17:35 ET.
+  - From now on, the step order for importing into an existing webhook workflow is: import, fix the path, then Publish.

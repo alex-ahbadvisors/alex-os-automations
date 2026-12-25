@@ -297,3 +297,8 @@ When a new failure is discovered during import testing:
 - **Discovered**: 2026-12-18, [7] Data table retention. The first manual dry run stopped on both tables with `schema: HTTP 404`. Rebuilt on native Data Table nodes the same day.
 - **Times caught**: 0
 - **Times missed**: 1
+
+## Webhook path reset on import into an existing workflow (seen 2026-12-16 and 2026-12-25)
+- **Description**: n8n replaces a Webhook node's `path` with a random UUID when you Import from File into an existing workflow that already listens on that path. This happens even though the file carries the correct path. The caller (for example a Missive rule) then posts to a path nothing listens on, and the workflow stops running without any error.
+- **Detection**: after any import into a workflow that has a Webhook trigger, compare the node's Path with the caller's URL. For Missive, use `search_rules` with the query "webhook n8n".
+- **Fix**: import, set the Path back to the caller's value, and only then Publish. Every import step for a webhook workflow lists the path to check before Publish.
