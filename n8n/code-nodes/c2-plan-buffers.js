@@ -20,6 +20,11 @@ try { dryRun = String($vars.Calendar_Buffers_Dry_Run) !== 'false'; } catch (e) {
 let rows = [];
 try { rows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}
 const rules = crNormalizeRules(rows);
+// v2: meetings inside an active Conferences window are CONFERENCE. A missing or
+// unreadable Conferences table (no Conferences_Table_Id yet) means no windows.
+let confRows = [];
+try { confRows = $('Get Conferences').all().map(i => i.json); } catch (e) {}
+crWithConferences(rules, confRows);
 let parents = [];
 try { parents = $('Normalize Trigger').all().map(i => i.json); } catch (e) {}
 let existingResponses = [];
@@ -139,7 +144,8 @@ parents.forEach((p, idx) => {
   if (lines.length) {
     dm.push('*' + title + '*' + (t ? ', ' + crFmtDay(t.s) + ' ' + crFmtTime(t.s) : '') +
       (cancelled ? ' (meeting deleted)' : '') + '\n' + lines.join('\n') +
-      (desired.some(d => d.trimmed) ? '\n   (shortened to avoid another meeting)' : ''));
+      (desired.some(d => d.trimmed) ? '\n   (shortened to avoid another meeting)' : '') +
+      desired.reduce((acc, d) => acc.concat(d.notes || []), []).map(n => '\n   :warning: ' + n).join(''));
   }
   for (const a of plan.actions) {
     let body = null;

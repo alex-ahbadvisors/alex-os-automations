@@ -1,4 +1,4 @@
-// ===== calendar-rules-engine v1 (2026-12-16) =====
+// ===== calendar-rules-engine v2 (2026-12-25) =====
 // Shared by [C1] Calendar Rule Check, [C2] Calendar Buffers and [R2c] Slot Engine.
 // Source of truth: n8n/code-nodes/calendar-rules-engine.js in alex-os-automations.
 // scripts/build-calendar-workflows.py pastes this file into each Code node; edit
@@ -13,6 +13,41 @@ const CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives w
 const CR_DEFAULT_PRIORITY = 4;    // unclassified meetings
 const CR_MIN_BUFFER_MIN = 5;      // a trimmed buffer shorter than this is skipped
 const CR_SELF_EMAILS = ['alex@ahbadvisors.com'];
+// v2 (2026-12-25): Alex's other addresses count as Alex, never as a guest.
+const CR_ALEX_EMAILS = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com'];
+const CR_AHB_DOMAIN = 'ahbadvisors.com';
+// Special rows in the Calendar Rules table. They are found by rule_id, never by title:
+//   DEFAULT  the type of a real meeting nothing else matched (0 before / 10 after)
+//   FLIGHT   flights, found by crFlightInfo; buffer_after_min = after landing
+//   TRAVEL   not a type: its minutes are added on top of the type's buffer when
+//            the event's location is a street address or venue (crIsInPerson)
+//   CONFERENCE  also given to a meeting inside an active Conferences window
+const CR_DEFAULT_ID = 'DEFAULT', CR_FLIGHT_ID = 'FLIGHT', CR_TRAVEL_ID = 'TRAVEL', CR_CONFERENCE_ID = 'CONFERENCE';
+// Flight minutes (Alex, 2026-12-25). Travel to the departure airport, then time
+// at the airport (domestic or international, by the arrival airport).
+const CR_AIRPORT_TRAVEL = { JFK: 75, EWR: 75, LGA: 30 };
+const CR_AIRPORT_TRAVEL_OTHER = 45;
+const CR_AIRPORT_TRAVEL_UNKNOWN = 75;
+const CR_AT_AIRPORT = { domestic: 90, international: 150 };
+// US airports (top ~60 plus every NYC-area field). An arrival code not on this
+// list is international; an arrival that cannot be read at all counts as domestic.
+const CR_US_AIRPORTS = ('ATL DFW DEN ORD LAX JFK CLT LAS MCO MIA PHX SEA SFO EWR IAH BOS FLL MSP LGA DTW ' +
+  'PHL SLC BWI DCA SAN IAD TPA BNA AUS MDW HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW ' +
+  'CLE IND PIT CVG CMH PBI JAX OGG BDL ANC BUR ONT ABQ OMA MKE RIC CHS SAV BUF ALB SYR PVD MEM BOI ' +
+  'TUS ELP OKC SDF PSP SRQ MYR PWM BTV ACK MVY EGE ASE KOA LIH HPN ISP SWF TEB FRG').split(' ');
+// Airport or city names that may stand in for a code ("Flight to San Antonio",
+// location "Kennedy Intl JFK"). Only used when no code is found.
+const CR_AIRPORT_NAMES = [
+  ['kennedy', 'JFK'], ['laguardia', 'LGA'], ['la guardia', 'LGA'], ['newark', 'EWR'], ['new york', 'JFK'],
+  ['las vegas', 'LAS'], ['vegas', 'LAS'], ['los angeles', 'LAX'], ['san francisco', 'SFO'], ['chicago', 'ORD'],
+  ['boston', 'BOS'], ['miami', 'MIA'], ['fort lauderdale', 'FLL'], ['orlando', 'MCO'], ['atlanta', 'ATL'],
+  ['dallas', 'DFW'], ['houston', 'IAH'], ['austin', 'AUS'], ['san antonio', 'SAT'], ['denver', 'DEN'],
+  ['seattle', 'SEA'], ['washington', 'DCA'], ['philadelphia', 'PHL'], ['phoenix', 'PHX'], ['san diego', 'SAN'],
+  ['nashville', 'BNA'], ['charlotte', 'CLT'], ['detroit', 'DTW'], ['minneapolis', 'MSP'], ['tampa', 'TPA'],
+  ['new orleans', 'MSY'], ['salt lake', 'SLC'], ['portland', 'PDX'], ['baltimore', 'BWI'], ['honolulu', 'HNL'],
+  ['palm beach', 'PBI'], ['nantucket', 'ACK'], ["martha's vineyard", 'MVY'], ['westchester', 'HPN'],
+  ['white plains', 'HPN'], ['aspen', 'ASE'], ['palm springs', 'PSP']
+];
 
 const crFmtParts = new Intl.DateTimeFormat('en-US', {
   timeZone: CR_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -90,16 +125,23 @@ function crDayList(s) {
 
 // Data Table rows -> active, normalized rules. Location-specific rows first, so
 // "Coffee at Gotham" beats plain "Coffee"; then priority (lower wins), then id.
+// v2: a row also counts when it has only colours (color_ids) or is one of the
+// special rows (DEFAULT, FLIGHT, TRAVEL), which match by rule_id, not by title.
 function crNormalizeRules(rows) {
   const rules = [];
   for (const r of (rows || [])) {
     if (!r || !crBool(r.active)) continue;
     const keywords = crSplitList(r.title_keywords);
-    if (!keywords.length) continue;
+    const colorIds = crSplitList(r.color_ids).filter(c => /^(?:[1-9]|1[01])$/.test(c));
+    const rid = String(r.rule_id || '').trim();
+    const special = [CR_DEFAULT_ID, CR_FLIGHT_ID, CR_TRAVEL_ID].includes(rid.toUpperCase());
+    if (!keywords.length && !colorIds.length && !special) continue;
     rules.push({
-      id: String(r.rule_id || '').trim() || keywords[0],
-      type: String(r.meeting_type || '').trim() || keywords[0],
+      id: rid || keywords[0] || ('COLOR-' + colorIds.join('-')),
+      type: String(r.meeting_type || '').trim() || rid || keywords[0] || 'Meeting',
       keywords,
+      colorIds,
+      travelIncluded: crBool(r.travel_included),
       locationKeywords: crSplitList(r.location_keywords),
       before: Math.max(0, crNum(r.buffer_before_min, 0)),
       after: Math.max(0, crNum(r.buffer_after_min, 0)),
@@ -139,18 +181,157 @@ function crRuleByType(rules, type) {
   return rules.find(r => r.type.toLowerCase() === t || r.id.toLowerCase() === t) || null;
 }
 
-function crClassify(ev, rules) {
-  const title = String((ev && ev.summary) || '');
-  const loc = String((ev && ev.location) || '');
-  for (const r of rules) {
-    if (!r.keywords.some(k => crKeywordMatch(title, k))) continue;
-    if (r.locationKeywords.length && !r.locationKeywords.some(k => crKeywordMatch(loc, k) || crKeywordMatch(title, k))) continue;
-    return r;
-  }
-  return null;
+function crPriv(ev) { return (ev && ev.extendedProperties && ev.extendedProperties.private) || {}; }
+
+function crSpecial(rules, id) { return (rules || []).find(r => r.id.toUpperCase() === id) || null; }
+
+// People on the invite other than Alex (rooms and other resources do not count).
+function crGuests(ev) {
+  return ((ev && ev.attendees) || []).filter(a => a && !a.resource && a.self !== true &&
+    !CR_ALEX_EMAILS.includes(String(a.email || '').toLowerCase()));
+}
+function crIsOutside(a) {
+  const e = String((a && a.email) || '').toLowerCase();
+  return !!e && !e.endsWith('@' + CR_AHB_DOMAIN);
+}
+// Google event types that are never meetings (Out of office, Focus time, ...).
+function crIsSpecialEventType(ev) {
+  return ['outOfOffice', 'focusTime', 'workingLocation', 'birthday'].includes(String((ev && ev.eventType) || ''));
+}
+// A real meeting: someone besides Alex is invited and it is a normal event.
+// (Timed, busy and not declined by Alex are checked by crIsLive.)
+function crIsRealMeeting(ev) {
+  return !!ev && !crIsSpecialEventType(ev) && crGuests(ev).length > 0;
 }
 
-function crPriv(ev) { return (ev && ev.extendedProperties && ev.extendedProperties.private) || {}; }
+// ---- In person? (v2) -------------------------------------------------------
+// Conservative: true only for a street address or a named kind of venue, and
+// never when the location also looks like a video link, phone number or URL.
+const CR_VIRTUAL_RE = /(https?:\/\/|www\.|zoom|meet\.google|google meet|hangouts?\b|\bteams\b|webex|gotomeeting|go to meeting|bluejeans|whereby|skype|facetime|\bslack\b|huddle|discord|riverside|streamyard|\bphone\b|\bcall\b|\bdial|\btel:|\bvirtual\b|\bonline\b|\bremote\b|\bvideo\b|\btbd\b|\btba\b)/i;
+const CR_URLISH_RE = /\b[a-z0-9-]+\.(?:com|io|net|org|us|co|ai|app|me|ly)(?:\/|\b)/i;
+const CR_STREET_RE = /\b\d{1,6}[a-z]?\s+(?:(?:[nsew]|north|south|east|west)\.?\s+)?(?:[a-z0-9'.&-]+\s+){0,4}(?:st|street|ave|avenue|av|blvd|boulevard|rd|road|dr|drive|ln|lane|pl|place|way|sq|square|ct|court|pkwy|parkway|hwy|highway|plaza|ter|terrace|row|broadway|bowery)\b/i;
+const CR_ORDINAL_STREET_RE = /\b\d{1,3}(?:st|nd|rd|th)\s+(?:st|street|ave|avenue)\b/i;
+const CR_ZIP_RE = /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/;
+const CR_UK_POSTCODE_RE = /\b[A-Z]{1,2}\d[A-Z\d]?\s+\d[A-Z]{2}\b/;
+const CR_VENUE_RE = /\b(?:restaurant|hotel|caf[eé]|coffee shop|bistro|brasserie|trattoria|tavern|bar|pub|club|clubhouse|resort|casino|convention cent(?:er|re)|expo|venue|hq|headquarters|studio|gym|clinic|hospital|museum|theat(?:er|re)|gallery|arena|stadium)\b/i;
+function crIsInPerson(location) {
+  const loc = String(location == null ? '' : location).trim();
+  if (!loc) return false;
+  if (CR_VIRTUAL_RE.test(loc) || CR_URLISH_RE.test(loc)) return false;
+  const digitRuns = loc.match(/[+(]?\d[\d\s().-]{6,}\d/g) || [];
+  if (digitRuns.some(r => r.replace(/\D/g, '').length >= 10)) return false;   // a phone number
+  return CR_STREET_RE.test(loc) || CR_ORDINAL_STREET_RE.test(loc) || CR_ZIP_RE.test(loc) ||
+    CR_UK_POSTCODE_RE.test(loc) || CR_VENUE_RE.test(loc);
+}
+
+// ---- Flights (v2) ----------------------------------------------------------
+// Recognises Vimcal titles ("✈️ Flight DL 607 | JFK to LAS", "✈️ Flight | JFK to
+// SCL | LA0533") and Gmail-style titles ("Flight to San Antonio (DL 1166)", with
+// the departure airport in the location, e.g. "Kennedy Intl JFK"). Returns null
+// when the event is not a flight. Conservative: the word "flight" or a plane
+// needs a flight number, a route, a "to <place>" or an airport location; a
+// flight number alone needs a route.
+const CR_FLIGHT_NUM_RE = /\b(?:[A-Z][A-Z0-9]|[0-9][A-Z])\s?\d{1,4}\b/;
+const CR_ROUTE_RE = /\b([A-Z]{3})\s*(?:to|-|–|—|→|>|\/)\s*([A-Z]{3})\b/;
+const CR_TO_PLACE_RE = /\bflight\s+to\s+([^()|,\[\]]+)/i;
+function crAirportCode(text) {
+  const t = String(text || '');
+  const codes = t.match(/\b[A-Z]{3}\b/g) || [];
+  const known = codes.filter(c => CR_US_AIRPORTS.includes(c));
+  if (known.length) return known[known.length - 1];
+  const low = t.toLowerCase();
+  for (const [name, code] of CR_AIRPORT_NAMES) if (low.includes(name)) return code;
+  if (codes.length) return codes[codes.length - 1];
+  return '';
+}
+function crFlightInfo(ev) {
+  if (!ev) return null;
+  const title = String(ev.summary || ''), loc = String(ev.location || '');
+  const word = /\bflights?\b/i.test(title) || /\u2708/.test(title);
+  const num = CR_FLIGHT_NUM_RE.test(title);
+  const route = CR_ROUTE_RE.exec(title);
+  const toPlace = CR_TO_PLACE_RE.exec(title);
+  const locAirport = /\b(?:airport|intl|international)\b/i.test(loc) ||
+    (loc.match(/\b[A-Z]{3}\b/g) || []).some(c => CR_US_AIRPORTS.includes(c));
+  if (!((word && (num || route || toPlace || locAirport)) || (num && route))) return null;
+  let dep = route ? route[1] : crAirportCode(loc);
+  let arr = route ? route[2] : (toPlace ? crAirportCode(toPlace[1]) : '');
+  const flags = [];
+  let toAirport;
+  if (!dep) { toAirport = CR_AIRPORT_TRAVEL_UNKNOWN; flags.push('departure airport not found, so ' + toAirport + ' min to the airport is assumed'); }
+  else toAirport = CR_AIRPORT_TRAVEL[dep] || CR_AIRPORT_TRAVEL_OTHER;
+  let scope;
+  if (!arr) { scope = 'domestic'; flags.push('arrival airport not found, so a domestic flight is assumed'); }
+  else scope = CR_US_AIRPORTS.includes(arr) ? 'domestic' : 'international';
+  return { dep, arr, scope, toAirport, atAirport: CR_AT_AIRPORT[scope], flags };
+}
+
+// ---- Conferences (v2) ------------------------------------------------------
+// Rows of the n8n Data Table "Conferences" (name, city, start_date, end_date,
+// active). A missing or unreadable table gives an empty list.
+function crNormalizeConferences(rows) {
+  const out = [];
+  const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
+  for (const r of (rows || [])) {
+    if (!r || r.error || !crBool(r.active)) continue;
+    const start = String(r.start_date || '').trim().slice(0, 10), end = String(r.end_date || '').trim().slice(0, 10);
+    if (!isDay(start) || !isDay(end) || end < start) continue;
+    out.push({ name: String(r.name || '').trim(), city: String(r.city || '').trim().toLowerCase(), start, end });
+  }
+  return out;
+}
+// Attach the Conferences rows to the normalized rules, so every caller of
+// crClassify sees them without a new argument.
+function crWithConferences(rules, rows) { rules.conferences = crNormalizeConferences(rows); return rules; }
+function crConferenceFor(ev, rules) {
+  const confs = (rules && rules.conferences) || [];
+  if (!confs.length) return null;
+  const t = crEventMs(ev);
+  if (!t || !crGuests(ev).some(crIsOutside)) return null;
+  const day = crDayKey(t.s), loc = String(ev.location || '').toLowerCase();
+  return confs.find(c => day >= c.start && day <= c.end && !!loc &&
+    ((c.city && loc.includes(c.city)) || (c.name && loc.includes(c.name.toLowerCase())))) || null;
+}
+
+// Meeting type, most specific first (v2, Alex 2026-12-25):
+//   1. the private property aosMeetingType (an exact rule_id)
+//   2. the event's Google colour (color_ids)
+//   3. a flight (crFlightInfo), when the FLIGHT row is active
+//   4. title keywords (location-specific rows first, then priority)
+//   5. inside an active Conferences window -> CONFERENCE
+//   6. DEFAULT, for a real meeting nothing else matched
+// TRAVEL is never a type. Location-specific rows need their location for 2 and 4.
+function crClassify(ev, rules) {
+  if (!ev) return null;
+  rules = rules || [];
+  const title = String(ev.summary || '');
+  const loc = String(ev.location || '');
+  const typed = rules.filter(r => r.id.toUpperCase() !== CR_TRAVEL_ID);
+  const locOk = r => !r.locationKeywords.length ||
+    r.locationKeywords.some(k => crKeywordMatch(loc, k) || crKeywordMatch(title, k));
+  const saved = String(crPriv(ev).aosMeetingType || '').trim().toLowerCase();
+  if (saved) {
+    const r = typed.find(x => x.id.toLowerCase() === saved);
+    if (r) return r;
+  }
+  const color = String(ev.colorId == null ? '' : ev.colorId).trim();
+  if (color) {
+    const r = typed.find(x => x.colorIds.includes(color) && locOk(x));
+    if (r) return r;
+  }
+  const flight = crSpecial(rules, CR_FLIGHT_ID);
+  if (flight && crFlightInfo(ev)) return flight;
+  for (const r of typed) {
+    if (!r.keywords.length || !r.keywords.some(k => crKeywordMatch(title, k))) continue;
+    if (!locOk(r)) continue;
+    return r;
+  }
+  const conf = crSpecial(rules, CR_CONFERENCE_ID);
+  if (conf && crConferenceFor(ev, rules)) return conf;
+  const dflt = crSpecial(rules, CR_DEFAULT_ID);
+  if (dflt && crIsRealMeeting(ev)) return dflt;
+  return null;
+}
 function crIsBufferEvent(ev) { return crPriv(ev).aosBufferOwner === CR_BUFFER_OWNER; }
 
 // Reclaim's own Decompress/Travel blocks are buffers already, never intruders.
@@ -365,29 +546,68 @@ function crBriefLine(vs) {
     (n > 2 ? '; +' + (n - 2) + ' more' : '') + ').';
 }
 
+// [C2] Full buffer minutes per side for one event, before any trimming (v2).
+// One buffer per side; its length is the type's minutes plus travel:
+//   type     buffer_before_min / buffer_after_min of its row, when creates_buffers
+//            is true (DEFAULT included: 0 / 10)
+//   travel   the TRAVEL row's minutes, when the location is a street address or
+//            venue and the type's row does not say travel_included
+//   flight   before = travel to the departure airport + time at the airport;
+//            after = the FLIGHT row's buffer_after_min (60)
+// Nothing for blocks that give way (work blocks, Alex Time), strict 0/0 rows
+// (the Mastercard daily) and Google's special event types.
+// Returns { rule, kind, before: { min, label }, after: { min, label }, notes }.
+function crBufferNeeds(ev, rules) {
+  const none = { rule: null, kind: 'none', before: { min: 0, label: '' }, after: { min: 0, label: '' }, notes: [] };
+  if (!ev || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || !crIsLive(ev) || crIsSpecialEventType(ev)) return none;
+  const rule = crClassify(ev, rules);
+  if (rule && crYields(rule)) return Object.assign(none, { rule });
+  if (rule && rule.strict && rule.before === 0 && rule.after === 0) return Object.assign(none, { rule });
+  if (rule && rule.id.toUpperCase() === CR_FLIGHT_ID) {
+    const f = crFlightInfo(ev) || { toAirport: CR_AIRPORT_TRAVEL_UNKNOWN, atAirport: CR_AT_AIRPORT.domestic,
+      dep: '', scope: 'domestic', flags: ['flight type set by hand, so ' + CR_AIRPORT_TRAVEL_UNKNOWN +
+      ' min to the airport and a domestic flight are assumed'] };
+    return { rule, kind: 'flight',
+      before: { min: f.toAirport + f.atAirport,
+        label: f.toAirport + ' to ' + (f.dep || 'airport') + ' + ' + f.atAirport + ' at airport' +
+          (f.flags.length ? ', check airports' : '') },
+      after: { min: rule.after, label: rule.after ? 'after landing' : '' },
+      notes: f.flags.map(x => 'flight: ' + x) };
+  }
+  const tb = rule && rule.createsBuffers ? rule.before : 0;
+  const ta = rule && rule.createsBuffers ? rule.after : 0;
+  const travel = crSpecial(rules, CR_TRAVEL_ID);
+  const inPerson = !!travel && !(rule && rule.travelIncluded) && crIsInPerson(ev.location);
+  const xb = inPerson ? travel.before : 0, xa = inPerson ? travel.after : 0;
+  const label = (x, t) => x && t ? x + ' travel + ' + t : (x ? 'travel' : '');
+  return { rule, kind: inPerson ? 'travel' : (rule ? 'type' : 'none'),
+    before: { min: tb + xb, label: label(xb, tb) }, after: { min: ta + xa, label: label(xa, ta) }, notes: [] };
+}
+
 // [C2] Desired buffers for one parent event. dayEvents: the calendar around it.
 function crDesiredBuffers(parent, rules, dayEvents) {
   if (!parent || crIsBufferEvent(parent) || !crIsLive(parent) || crIsReclaimNoise(parent)) return [];
   if (Array.isArray(parent.recurrence) && parent.recurrence.length) return []; // series masters: v1 skips
-  const rule = crClassify(parent, rules);
-  if (!rule || !rule.createsBuffers || crYields(rule)) return [];
+  const need = crBufferNeeds(parent, rules);
+  if (!need.before.min && !need.after.min) return [];
   const t = crEventMs(parent);
   const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&
     !(o.s < t.e && t.s < o.e));
   const out = [];
-  if (rule.before > 0) {
-    let s = t.s - rule.before * 60000;
+  if (need.before.min > 0) {
+    let s = t.s - need.before.min * 60000;
     for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);
-    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: rule.before });
+    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: need.before.min, label: need.before.label });
   }
-  if (rule.after > 0) {
-    let e = t.e + rule.after * 60000;
+  if (need.after.min > 0) {
+    let e = t.e + need.after.min * 60000;
     for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);
-    if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: rule.after });
+    if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: need.after.min, label: need.after.label });
   }
-  const summary = 'Buffer: ' + (String(parent.summary || '').trim() || '(no title)');
-  return out.map(b => ({ side: b.side, s: b.s, e: b.e, summary, ruleId: rule.id,
-    trimmed: (b.e - b.s) < b.full * 60000 }));
+  const base = 'Buffer: ' + (String(parent.summary || '').trim() || '(no title)');
+  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: base + (b.label ? ' (' + b.label + ')' : ''),
+    ruleId: need.rule ? need.rule.id : '', kind: need.kind,
+    trimmed: (b.e - b.s) < b.full * 60000, notes: i === 0 ? need.notes : [] }));
 }
 
 // Tags C2 keeps on the meeting itself (extendedProperties.private), so all

@@ -1,0 +1,531 @@
+{
+  "name": "[C3] Meeting Type Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## [C3] Meeting Type Sync: PLAN ONLY until Alex flips it\nEvery 15 minutes it reads the [R2a] agenda tasks (ClickUp list 901107582941) whose **Meeting type** dropdown is set, and copies the type onto the Google event named by the task's gCal ID: the private extended property `aosMeetingType` = the rule_id (Steerco = STEERCO, Readout = READOUT, Kickoff = KICKOFF, Working session = WORKING, Conference = CONFERENCE, Regular = DEFAULT). Only that key is written, and only when it differs. The title is never touched. The write fires C2's update trigger, which re-plans the buffers.\n\n**Plan only** (default): n8n variable `Meeting_Type_Sync_Apply` is anything but `true`. Kendra gets a DM with what it would write. **Apply**: set it to `true`.\n\nNeeds `ClickUp_Meeting_Type_Field_Id` (the dropdown's field id); without it C3 does nothing. Optional `Meeting_Type_Option_Map` (JSON, option id or name -> rule_id).\n\nLogic: `n8n/code-nodes/c3-*.js` in alex-os-automations (build script, do not edit here).",
+        "width": 600,
+        "height": 380
+      },
+      "id": "5dc31a1b-0ab9-5d1f-9269-a566ed3b96f1",
+      "name": "About C3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "ef3ed655-e04d-5ac4-86e3-c9ad67346965",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7129a69d-0fc1-5040-891c-1b37513a7dee",
+              "leftValue": "={{ !!$vars.ClickUp_Meeting_Type_Field_Id && $vars.ClickUp_Meeting_Type_Field_Id !== 'pending' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a23dc94c-7258-51e2-b869-1229087158d2",
+      "name": "Field Id Set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2017173d-ce2c-52c1-97b5-59dfb66ecad1",
+      "name": "Not Set Up Yet",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        440,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.clickup.com/api/v2/list/901107582941/task",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "include_closed",
+              "value": "true"
+            },
+            {
+              "name": "subtasks",
+              "value": "false"
+            },
+            {
+              "name": "due_date_gt",
+              "value": "={{ $now.minus({ days: 2 }).toMillis() }}"
+            },
+            {
+              "name": "custom_fields",
+              "value": "={{ JSON.stringify([{ field_id: $vars.ClickUp_Meeting_Type_Field_Id, operator: 'IS NOT NULL' }]) }}"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "page",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.last_page === true || (($response.body.tasks || []).length < 100) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20,
+              "requestInterval": 250
+            }
+          }
+        }
+      },
+      "id": "41714b8a-9413-551f-8ef9-463fbd0bdb84",
+      "name": "Get Agenda Tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "WiEsUqUCPM9Xds21",
+          "name": "ClickUp Alex Oauth"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C3] Plan Type Sync (2026-12-25). Read-only.\n// Reads the [R2a] agenda tasks (ClickUp list 901107582941) and, for each task\n// whose \"Meeting type\" dropdown is set, plans one write: the private extended\n// property aosMeetingType = <rule_id> on the Google event named by the task's\n// gCal ID field. One item per task to check; a task with a problem (no gCal ID,\n// an option with no rule_id) carries `problem` and is never written.\n// Variables:\n//   ClickUp_Meeting_Type_Field_Id  id of the \"Meeting type\" dropdown (required;\n//                                  without it C3 does nothing)\n//   Meeting_Type_Option_Map        optional JSON {\"<option id or name>\": \"<rule_id>\"};\n//                                  option names below are the default map\n// A task already confirmed for the same value and the same task version is\n// skipped (workflow static data), so a quiet run reads no events.\nconst GCAL_ID_FIELD = 'f776c228-cef3-4405-aad5-0b279e2dcb8f';   // [R2a] \"gCal ID\"\nconst DEFAULT_MAP = { 'steerco': 'STEERCO', 'readout': 'READOUT', 'kickoff': 'KICKOFF',\n  'working session': 'WORKING', 'conference': 'CONFERENCE', 'regular': 'DEFAULT' };\n\nlet fieldId = '';\ntry { fieldId = String($vars.ClickUp_Meeting_Type_Field_Id || '').trim(); } catch (e) { fieldId = ''; }\nif (!fieldId || fieldId === 'pending') return [];\nlet custom = {};\ntry {\n  const raw = String($vars.Meeting_Type_Option_Map || '').trim();\n  if (raw) custom = JSON.parse(raw);\n} catch (e) { custom = {}; }\nconst map = {};\nfor (const k of Object.keys(DEFAULT_MAP)) map[k] = DEFAULT_MAP[k];\nfor (const k of Object.keys(custom || {})) map[String(k).trim().toLowerCase()] = String(custom[k] || '').trim().toUpperCase();\n\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nconst now = Date.now();\nfor (const k of Object.keys(store.c3Done)) if ((store.c3Done[k].x || 0) < now) delete store.c3Done[k];\n\n// Every page of the HTTP request arrives as its own item: { tasks: [...] }.\nconst tasks = [];\nconst seen = {};\nfor (const it of $input.all()) {\n  const body = it.json || {};\n  for (const t of (Array.isArray(body.tasks) ? body.tasks : [])) {\n    if (t && t.id && !seen[t.id]) { seen[t.id] = true; tasks.push(t); }\n  }\n}\n\nfunction optionOf(field) {\n  const opts = ((field.type_config || {}).options) || [];\n  const v = field.value;\n  if (v === null || v === undefined || v === '') return null;\n  // ClickUp returns a dropdown value as the option's orderindex (number) or its id.\n  const byIdx = opts.find(o => String(o.orderindex) === String(v));\n  const byId = opts.find(o => String(o.id) === String(v));\n  return byId || byIdx || { id: String(v), name: '' };\n}\n\nconst out = [];\nfor (const t of tasks) {\n  try {\n    const fields = Array.isArray(t.custom_fields) ? t.custom_fields : [];\n    const typeField = fields.find(f => f && f.id === fieldId);\n    if (!typeField) continue;\n    const opt = optionOf(typeField);\n    if (!opt) continue;                                   // field empty: nothing to sync\n    const gcal = fields.find(f => f && f.id === GCAL_ID_FIELD);\n    const gcalId = String((gcal && gcal.value) || '').trim();\n    const ruleId = map[String(opt.id).toLowerCase()] || map[String(opt.name || '').trim().toLowerCase()] || '';\n    const base = { taskId: t.id, taskName: String(t.name || ''), taskUrl: String(t.url || ''),\n      option: String(opt.name || opt.id), gcalId, ruleId, version: String(t.date_updated || '') };\n    if (!ruleId || !/^[A-Z0-9][A-Z0-9_-]*$/.test(ruleId)) { out.push(Object.assign(base, { problem: 'unknown option' })); continue; }\n    if (!gcalId) { out.push(Object.assign(base, { problem: 'no gCal ID on the task' })); continue; }\n    const done = store.c3Done[t.id];\n    if (done && done.v === ruleId && done.u === base.version && done.g === gcalId) continue;\n    out.push(base);\n  } catch (e) {\n    out.push({ taskId: String((t && t.id) || ''), taskName: String((t && t.name) || ''), gcalId: '', ruleId: '',\n      problem: 'task could not be read' });\n  }\n}\nreturn out.map(j => ({ json: j }));\n"
+      },
+      "id": "a5127977-9604-5dfa-aa47-42356b622b27",
+      "name": "Plan Type Sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.gcalId || 'none') }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {}
+      },
+      "id": "f2ec08ea-8d1e-53ba-8d30-2620bed776ee",
+      "name": "Get Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C3] Decide Type Writes. Pairs each planned task (Plan Type Sync) with the\n// event read for it (Get Event, same order) and decides:\n//   write    the event's aosMeetingType differs: PATCH only that key\n//   same     already set: nothing to do (remembered, so it is not read again)\n//   skipped  the event is deleted or unreadable, or the task has a problem\n// Plan only unless the n8n variable Meeting_Type_Sync_Apply is exactly \"true\":\n// then the writes go out; otherwise Kendra gets one DM per new planned change.\n// Problems are DM'd once a day per task, in either mode.\nlet apply = false;\ntry { apply = String($vars.Meeting_Type_Sync_Apply) === 'true'; } catch (e) { apply = false; }\nlet plans = [];\ntry { plans = $('Plan Type Sync').all().map(i => i.json); } catch (e) {}\nconst reads = $input.all().map(i => i.json || {});\n\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nstore.c3Told = store.c3Told || {};\nconst now = Date.now();\nfor (const k of Object.keys(store.c3Told)) if ((store.c3Told[k] || 0) < now) delete store.c3Told[k];\nconst DAY = 86400000;\n\nconst writes = [], lines = [], problems = [];\nplans.forEach((p, idx) => {\n  try {\n    const tell = (why) => {\n      const k = p.taskId + '|' + why + '|' + (p.option || '');\n      if (store.c3Told[k]) return;\n      store.c3Told[k] = now + DAY;\n      problems.push('• ' + (p.taskUrl ? '<' + p.taskUrl + '|' + p.taskName + '>' : p.taskName) + ': ' + why +\n        (why === 'unknown option' ? ' (\"' + p.option + '\")' : ''));\n    };\n    if (p.problem) { tell(p.problem); return; }\n    const ev = reads[idx] || {};\n    const gone = /\\b(404|410)\\b/.test(JSON.stringify(ev.error || '')) || ev.status === 'cancelled';\n    if (gone) { tell('the calendar event was deleted'); return; }\n    if (ev.id !== p.gcalId) { tell('the calendar event could not be read'); return; }\n    const have = String((((ev.extendedProperties || {}).private) || {}).aosMeetingType || '');\n    if (have === p.ruleId) {\n      store.c3Done[p.taskId] = { v: p.ruleId, u: p.version, g: p.gcalId, x: now + 60 * DAY };\n      return;\n    }\n    const k = 'plan|' + p.gcalId + '|' + p.ruleId;\n    const line = '• ' + String(ev.summary || p.taskName) + ': ' + (have ? have + ' → ' : '') + p.ruleId;\n    if (apply) {\n      writes.push({ gcalId: p.gcalId, taskId: p.taskId, ruleId: p.ruleId, version: p.version, line,\n        body: { extendedProperties: { private: { aosMeetingType: p.ruleId } } } });\n    } else if (!store.c3Told[k]) {\n      store.c3Told[k] = now + DAY;\n      lines.push(line);\n    }\n  } catch (e) {\n    problems.push('• ' + String(p.taskName || p.taskId) + ': could not be checked');\n  }\n});\n\nconst parts = [];\nif (lines.length) parts.push(':test_tube: *[C3] Meeting Type Sync, plan only.* Nothing was written. ' +\n  'It would set these meeting types on the calendar:\\n' + lines.join('\\n'));\nif (problems.length) parts.push(':warning: *[C3] Meeting Type Sync* skipped these agenda tasks:\\n' + problems.join('\\n'));\nreturn [{ json: { apply, writes, anyWrites: writes.length > 0, dmText: parts.join('\\n\\n'), anyDm: parts.length > 0 } }];\n"
+      },
+      "id": "1953d884-215f-5a5c-a208-5c2561a28abd",
+      "name": "Decide Type Writes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7ce335b3-d26c-5b65-b26d-3ae024db4a55",
+              "leftValue": "={{ $json.anyDm }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f28f404-0215-50a6-82c5-6e1f2c0457e7",
+      "name": "Anything To Tell?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ $json.dmText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "f7c36653-ba04-55c4-8aca-b398f8e54e66",
+      "name": "DM Kendra (C3)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1540,
+        -120
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "0710dede-7cf5-5c75-b4c0-cc6e28d14722"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7cb44d3c-1f99-5c1f-926a-b6fe0c304fdf",
+              "leftValue": "={{ $json.anyWrites }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "87c3718f-459a-5132-a5c1-26e4b4267827",
+      "name": "Apply Writes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "writes",
+        "options": {}
+      },
+      "id": "c5d09155-4ae1-5bd3-8bbd-68430f62c7da",
+      "name": "Split Writes",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.gcalId) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "08bb14a9-35ef-5077-890e-d66506a417ea",
+      "name": "Set Meeting Type",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1760,
+        120
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C3] Remember Writes: after a successful PATCH, remember the task's value and\n// version so the next run does not read the event again. Items arrive from\n// Set Meeting Type's success output, paired with Split Writes by index.\nlet writes = [];\ntry { writes = $('Split Writes').all().map(i => i.json); } catch (e) {}\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nconst now = Date.now();\nconst done = [];\nfor (const it of $input.all()) {\n  const ev = it.json || {};\n  const w = writes.find(x => x.gcalId === ev.id);\n  if (!w) continue;\n  if (String((((ev.extendedProperties || {}).private) || {}).aosMeetingType || '') !== w.ruleId) continue;\n  store.c3Done[w.taskId] = { v: w.ruleId, u: w.version, g: w.gcalId, x: now + 60 * 86400000 };\n  done.push(w.taskId);\n}\nreturn [{ json: { remembered: done.length } }];\n"
+      },
+      "id": "2aefc782-6112-566d-9f51-ec649d3a90d3",
+      "name": "Remember Writes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "mode": "id",
+          "value": "U09M2QMJACF"
+        },
+        "text": "={{ ':warning: *[C3] Meeting Type Sync* could not set the meeting type:\\n' + ($('Split Writes').item.json.line || '') + '\\nIt tries again in 15 minutes.' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "8d9c454d-abf1-5b21-923b-2979d1736c05",
+      "name": "DM Kendra (Set Meeting Type Failed)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1980,
+        240
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "91214cf5-62fe-54b1-a5a3-d6506cd90895"
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Field Id Set?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Field Id Set?": {
+      "main": [
+        [
+          {
+            "node": "Get Agenda Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Set Up Yet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Agenda Tasks": {
+      "main": [
+        [
+          {
+            "node": "Plan Type Sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Type Sync": {
+      "main": [
+        [
+          {
+            "node": "Get Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Event": {
+      "main": [
+        [
+          {
+            "node": "Decide Type Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide Type Writes": {
+      "main": [
+        [
+          {
+            "node": "Anything To Tell?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Apply Writes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything To Tell?": {
+      "main": [
+        [
+          {
+            "node": "DM Kendra (C3)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Writes?": {
+      "main": [
+        [
+          {
+            "node": "Split Writes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Writes": {
+      "main": [
+        [
+          {
+            "node": "Set Meeting Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Meeting Type": {
+      "main": [
+        [
+          {
+            "node": "Remember Writes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "DM Kendra (Set Meeting Type Failed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

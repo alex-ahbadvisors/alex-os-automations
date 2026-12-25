@@ -1,4 +1,4 @@
-// [R2c] Slot Engine (rules-aware, 2026-12-16). Deterministic; no LLM.
+// [R2c] Slot Engine (rules-aware, 2026-12-16; v2 buffers 2026-12-25). Deterministic; no LLM.
 // Replaces the flat "any weekday 10-6, 15-min buffer" engine. The first three
 // times offered now follow the Calendar Rules table:
 //   - meeting type comes from 'Extract with AI' (one new field); an inbound
@@ -21,6 +21,8 @@ function safeAll(nodeName) { try { return $(nodeName).all().map(i => i.json); } 
 const win = safeFirst('Search Window Fields');
 const extract = (safeFirst('Extract with AI').output) || {};
 const rules = crNormalizeRules(safeAll('Get Calendar Rules'));
+// v2: Conferences windows classify CONFERENCE meetings the way C2 does.
+crWithConferences(rules, safeAll('Get Conferences'));
 
 const DEFAULT_START_MIN = 10 * 60;   // 10:00 ET
 const DEFAULT_LATEST_END_MIN = 18 * 60;
@@ -96,10 +98,13 @@ for (const ev of events) {
   di.titles.push(String(ev.summary || ''));
   if (r) { di.rules.push(r); if (r.dayGroup) di.groups[r.dayGroup] = true; }
   if (crYields(r)) { soft.push({ s: t.s, e: t.e }); continue; }
-  // Strict rows set their own clear time (MC daily 0/0, readout 30/15);
-  // everything else keeps the old engine's 15 minutes either side.
-  const padB = r && r.strict ? r.before : DEFAULT_PAD;
-  const padA = r && r.strict ? r.after : DEFAULT_PAD;
+  // Strict rows set their own clear time (MC daily 0/0, readout 30/60);
+  // everything else keeps the old engine's 15 minutes either side. v2: never
+  // less than the full buffer C2 puts on that event (type + travel, or a
+  // flight's airport time), so an offered time never sits inside one.
+  const need = crBufferNeeds(ev, rules);
+  const padB = Math.max(r && r.strict ? r.before : DEFAULT_PAD, need.before.min);
+  const padA = Math.max(r && r.strict ? r.after : DEFAULT_PAD, need.after.min);
   hard.push({ s: t.s, e: t.e, padB, padA, rule: r });
 }
 const clash = (list, s, e) => list.some(b => s < b.e && e > b.s);
