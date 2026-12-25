@@ -1,6 +1,6 @@
 # [C2] Calendar Buffers: state table
 
-Written in fix rounds 6 and 7 of the calendar-rules build (2026-12-17) and shipped with C2. This is one adversarial pass over the C2 state machine: `n8n/code-nodes/c2-*.js`, the buffer functions in `calendar-rules-engine.js`, and the wiring in `n8n-workflows/c2-calendar-buffers.json`. Each row names the test that proves it. The tests are in `scripts/tests/test_calendar_rules.py`: `test_c2_state_table` checks start with the row id, and the other functions are named in the row. The suite runs the shipped Code-node JavaScript against a simulated Google Calendar. In that simulation, Google assigns ids, PATCH merges private properties, and the meeting's trigger copy and re-read are taken in the workflow's order.
+Written in fix rounds 6 and 7 of the calendar-rules build (2026-12-17) and shipped with C2. Rows S46–S54 were added with v2 (2026-12-25: meeting types from colour, a saved type or a conference window; DEFAULT; travel; flights). v2 changes only what a meeting's buffers should be; how C2 finds, tags, moves and deletes them is unchanged, so S01–S45 and the known limits all still hold. This is one adversarial pass over the C2 state machine: `n8n/code-nodes/c2-*.js`, the buffer functions in `calendar-rules-engine.js`, and the wiring in `n8n-workflows/c2-calendar-buffers.json`. Each row names the test that proves it. The tests are in `scripts/tests/test_calendar_rules.py`: `test_c2_state_table` checks start with the row id, and the other functions are named in the row. The suite runs the shipped Code-node JavaScript against a simulated Google Calendar. In that simulation, Google assigns ids, PATCH merges private properties, and the meeting's trigger copy and re-read are taken in the workflow's order.
 
 ## State
 
@@ -92,6 +92,15 @@ A cancel trigger that gets a 404 or 410 means the meeting is purged: its buffers
 | S40 | Meeting moved to another day; the trigger copy shows the old day | The nearby window is read around the new day | Trimmed against the right day | `S40 …` |
 | S41 | A meeting whose buffers change on every run (Kendra and C2 fighting, or a flapping sync) | Four changing runs, then one Kendra notice, then nothing for ten minutes | Stops | `S41 …` |
 | S43 | A meeting that has already ended is updated (an RSVP, notes or an attachment added afterwards), or C2 goes live and an old meeting is touched | none if it has no buffers (skipped, "meeting already over"); a meeting with buffers is planned as usual, so a deleted one still retires them; a meeting in progress is planned as usual | No buffers in the past | `S43 …` (fails on the carried round-7 code) |
+| S46 | (v2) A meeting with no type and someone besides Alex invited | Create (after side only), then Mark | One 10-min "Buffer: <meeting>" after it (DEFAULT) | `S46 …` |
+| S47 | (v2) No guest, Alex declined, Alex Time or a work block, the Mastercard daily (strict 0/0), or an all-day event | none | No default buffer | `S47 …` ×5 |
+| S48 | (v2) The meeting's location is a street address or venue | Create ×2: one buffer per side, travel + type minutes, titled "Buffer: <meeting> (30 travel + 60)". A row with `travel_included` (lunch, coffee, conference) gets its own minutes only | One buffer per side; the same Made / Suppressed tags as before | `S48 …` |
+| S49 | (v2) An address is added to a meeting that already has buffers | Move (the existing side grows and is retitled), Create (a side that was not wanted before) | Same buffer ids kept; nothing suppressed | `S49 …` |
+| S50 | (v2) The meeting's colour changes to a type with other buffers | Move and Create, as for a type change by title | Buffers of the new type | `S50 …` |
+| S51 | (v2) [C3] writes `aosMeetingType` on the meeting (Kendra picked a type in ClickUp) | That write triggers C2, which re-plans: Move / Retire as needed. The saved type beats colour and title | Buffers of the saved type | `S51 …` |
+| S52 | (v2) A flight | Create ×2: before = travel to the departure airport + time there, after = 60 min. If an airport cannot be read: domestic and 75 min, and the DM carries a ⚠️ line | Two buffers | `S52 …` |
+| S53 | (v2) The location is a video link, "Zoom" or a phone number | No travel; only the type's minutes | As for a meeting with no location | `S53 …` |
+| S54 | (v2) A meeting with an outside guest inside an active Conferences window, at that city | Create ×2 of 30 min (CONFERENCE, travel included). With the Conferences table missing it is DEFAULT plus travel | Two buffers | `S54 …` ×2, and the wiring check |
 
 ## Known limits (accepted, documented)
 
@@ -114,5 +123,7 @@ A cancel trigger that gets a 404 or 410 means the meeting is purged: its buffers
 - That a PATCH to an event's private properties merges keys rather than replacing them.
 - That a PATCH is accepted on a **deleted** (cancelled) meeting. Google documents that deleted events keep their details so they can be restored, and patching deleted events is reported to work. If the PATCH is refused, S23 applies: the buffer is kept and Kendra is DM'd.
 - That clearing a Made tag by writing an empty string (`""`, not `null`) persists on a deleted meeting. If Google accepted the PATCH but dropped the change, restoring the meeting would suppress both sides. Step 5 of the live check (restore from Trash) shows exactly this: the after buffer must come back.
+- (v2) That the n8n Google Calendar node (**Get Nearby Events**, and C1's reads) returns each event's `colorId` and `extendedProperties.private`. The HTTP reads (**Get Meeting**, the triggers' raw events) are the Google API's own format and do. If the node drops them, a colour or a saved type is still seen on the meeting itself, but a neighbour typed only by colour is classified by title when buffers are trimmed against it.
+- (v2) That a PATCH writing `aosMeetingType` ([C3]) leaves C2's Made / Suppressed tags in place (the same merge as above).
 
 `TEST-PLAN.md` Part D, Step D2 ("First live check") proves each one in its own step: the tag search (step 2), the merge (step 3) and the PATCH on a deleted meeting, including the empty-string clear (step 4, then restore from Trash in step 5). Step 6 settles S44.
