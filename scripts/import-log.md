@@ -277,3 +277,23 @@
   - The real colour numbers: `color_ids` ships blank; Kendra fills it on 1/4 (Flamingo 4 is already used for flights, Banana 5 for "Business Development / New People").
 - **Follow-ups**: write the type from Slack (buttons) instead of ClickUp; C1 flag for a meeting booked into another's travel time; the "conference" keyword also matches "conference call" (Kendra sets the type in ClickUp for those); R2c adds no travel for a proposal (it cannot know the address).
 - **Rollback**: `Calendar_Buffers_Dry_Run` = `true` and `Meeting_Type_Sync_Apply` = `false` are instant. Workflows: re-import the previous JSON from git (`git show eb8b4b7:n8n-workflows/<file>.json`); deactivate or delete C3.
+- **Review round, same day** (adversarial review BLOCK, edge-case review pass with notes; plus two decisions from Alex). Fixed on the same branch, one regression check group per item in `test_v2_review_fixes` / `test_c3_review_fixes`:
+  1. CONFERENCE has no title keyword ("Conference call with Bob" is DEFAULT); it comes from a saved type, a colour or the Conferences table.
+  2. Buffers need a real meeting (`CR_BUFFERS_NEED_GUEST`, one place: `crBufferNeeds`). Alex's own in-person events get travel only (Alex). Solo types: FLIGHT and the new BRADFORD row (0/30, travel included; real title "P: Bradford Training", keyword "Bradford" only, "training" is not safe).
+  3. Rows that write no buffer (Check-in, Europe) fall back to DEFAULT; only strict 0/0 suppresses it.
+  4. Buffers never overlap a meeting (double-bookings included) or another buffer; the gap is split, the next meeting's before-buffer first; connecting flights share the layover.
+  5. Neighbours re-planned (closes L4): the new 11th writer **Nudge Neighbour** stamps the nearest meeting on each side when a meeting's place, deletion or buffer minutes change; keyed on that, so no ping-pong. Loop breaker unchanged.
+  6. Vimcal mirror copies get no buffers (the copy with guests, else the oldest, wins).
+  7. Flights: international if either end is outside the US; ~120 US codes incl. NYC/WAS/CHI and territories; city map; airline codes and names, case-insensitive route; planning-word veto; same-airport and unknown departure flagged; no buffer written that is already over.
+  8. Title qualifiers veto keyword types (prep, dry run, internal, pre-read, rehearsal; virtual for Lunch/Coffee).
+  9. Conferences: `venues` column (seed CSV now 6 columns), whole-word match, event's own time zone, virtual never counts, bad rows DM'd.
+  10. `location_keywords` match the location only.
+  11. MC-DAILY keywords: "P+ Daily Connect, Daily Connect, Mastercard daily" (real title read from the calendar; organizer elyse.bunbury@mastercard.com). Alex is also invited as alexander.brownstein@mastercard.com, now in `CR_ALEX_EMAILS`.
+  12. In-person: non-US street-first forms, "15 Hudson Yards", "1 World Trade Center", corners ("Park Ave & 59th"), named venues.
+  13. C3: values checked against active Calendar Rules ids (new `Get Calendar Rules` node); a cleared dropdown removes `aosMeetingType` (no `IS NOT NULL` filter any more: every agenda task in the window is read); two tasks on one event write neither; plan-only DMs once per distinct change. [R2a] sets `dueDate` on create and on update (checked in its JSON), so `due_date_gt` finds every agenda task (P007 does not bite).
+  14. "Declined" checks every Alex address (declined under one and accepted under none).
+  15. Table check (C1 and C2, new `Table Problems?` + `DM Kendra (Table Check)` in C2): missing required columns or rows DM Kendra once a day; seed values fill missing rows.
+  16. Invalid `color_ids` tokens are listed in that DM; HOW-TO lists the colours already in use (4 flights, 5 BD / New People, 8 buffers, 9 Family / Personal, 11 Client).
+  - Not done, deliberately: C1 still does not flag a meeting booked into another's travel time; R2c adds no travel for the proposal itself; `CR_SOLO_TYPES` is a code constant, not a column (a new solo type needs the builder).
+  - After the round: `test_calendar_rules.py` 1613 passed, 0 failed. Validator 0 high on all six files; mediums as before. The generator is idempotent, [8] is unchanged in this round, and R2c keeps the Flatten Messages fix and its webhook path.
+  - Import changes: the seed CSV is 19 rows (BRADFORD added, CONFERENCE keyword removed, MC-DAILY keywords), the Conferences CSV gains `venues`; C2 has a new writer (**Nudge Neighbour**, AHB Advisors Calendar credential) and a table-check DM; C3 has a `Get Calendar Rules` node (pick the table if the expression is not accepted). Import order unchanged.

@@ -221,7 +221,8 @@ def gcal_http(name, pos, method, url, body_expr=None, **extra):
 
 
 WRITERS = ("Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",
-           "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer")
+           "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer",
+           "Nudge Neighbour")
 
 
 def fail_dm(writer):
@@ -284,7 +285,7 @@ def build_c2(src):
                                             "operator": {"type": "string", "operation": "equals"}}],
                             "combinator": "and"},
              "renameOutput": True, "outputKey": op}
-            for op in ("create", "move", "delete", "retire", "tag", "purge", "notify")]},
+            for op in ("create", "move", "delete", "retire", "tag", "purge", "notify", "nudge")]},
         "options": {}}))
     parent_url = "=" + base + "/{{ encodeURIComponent($json.parentId) }}"
     N.append(gcal_http("Tag Meeting", [2240, 20], "PATCH", parent_url, "={{ JSON.stringify($json.body) }}"))
@@ -322,6 +323,13 @@ def build_c2(src):
     N.append(gcal_http("Delete Orphan Buffer", [2240, 880], "DELETE",
                        "=" + base + "/{{ encodeURIComponent($json.bufferId) }}"))
     N.append(slack_dm("DM Kendra (C2 Notice)", [2240, 1020], "={{ $json.line }}"))
+    # v2: a timestamp tag on the nearest meeting before / after one that moved,
+    # was retyped or deleted. That update triggers C2 for the neighbour, which
+    # re-plans its buffers from the calendar (v1 limit L4).
+    N.append(gcal_http("Nudge Neighbour", [2240, 1160], "PATCH", parent_url, "={{ JSON.stringify($json.stampBody) }}"))
+    # v2 table check (missing rows or columns, bad colour numbers), once a day.
+    N.append(if_true("Table Problems?", [1340, 400], "={{ $json.anyTableDm }}"))
+    N.append(slack_dm("DM Kendra (Table Check)", [1560, 500], "={{ $json.tableDm }}"))
     # One DM node per writer (no convergence point; each fires once per failed item).
     pos = {n["name"]: n["position"] for n in N}
     for w in WRITERS:
@@ -358,6 +366,9 @@ def build_c2(src):
     link(C, "Route Action", "Tag Meeting", 4)
     link(C, "Route Action", "Delete Orphan Buffer", 5)
     link(C, "Route Action", "DM Kendra (C2 Notice)", 6)
+    link(C, "Route Action", "Nudge Neighbour", 7)
+    link(C, "Plan Buffers", "Table Problems?")
+    link(C, "Table Problems?", "DM Kendra (Table Check)", 0)
     link(C, "Move Buffer", "Stamp After Move")
     link(C, "Delete Buffer", "Stamp After Delete")
     link(C, "Create Buffer", "Mark Buffer Made")
@@ -381,11 +392,13 @@ def build_c3(src):
     plain = lambda f: read(os.path.join(src, f))   # C3 needs no rules engine
     N.append(note("About C3", [-460, -160],
         "## [C3] Meeting Type Sync: PLAN ONLY until Alex flips it\n"
-        "Every 15 minutes it reads the [R2a] agenda tasks (ClickUp list " + AGENDA_LIST + ") whose "
-        "**Meeting type** dropdown is set, and copies the type onto the Google event named by the task's "
+        "Every 15 minutes it reads the [R2a] agenda tasks (ClickUp list " + AGENDA_LIST + ") and copies "
+        "each task's **Meeting type** dropdown onto the Google event named by the task's "
         "gCal ID: the private extended property `aosMeetingType` = the rule_id (Steerco = STEERCO, "
         "Readout = READOUT, Kickoff = KICKOFF, Working session = WORKING, Conference = CONFERENCE, "
-        "Regular = DEFAULT). Only that key is written, and only when it differs. The title is never touched. "
+        "Regular = DEFAULT); clearing the dropdown removes it. Only that key is written, only when it "
+        "differs, and only for an active Calendar Rules id. Two tasks naming one event: neither is written. "
+        "The title is never touched. "
         "The write fires C2's update trigger, which re-plans the buffers.\n\n"
         "**Plan only** (default): n8n variable `Meeting_Type_Sync_Apply` is anything but `true`. Kendra gets "
         "a DM with what it would write. **Apply**: set it to `true`.\n\n"
@@ -404,15 +417,18 @@ def build_c3(src):
         "queryParameters": {"parameters": [
             {"name": "include_closed", "value": "true"},
             {"name": "subtasks", "value": "false"},
-            {"name": "due_date_gt", "value": "={{ $now.minus({ days: 2 }).toMillis() }}"},
-            {"name": "custom_fields",
-             "value": "={{ JSON.stringify([{ field_id: $vars.ClickUp_Meeting_Type_Field_Id, operator: 'IS NOT NULL' }]) }}"}]},
+            # [R2a] sets every agenda task's due date (meeting start minus 24 h) on
+            # create and on reschedule, so the due date bounds the window. Tasks
+            # with the field empty are read too, so a cleared type can be removed.
+            {"name": "due_date_gt", "value": "={{ $now.minus({ days: 2 }).toMillis() }}"}]},
         "options": {"pagination": {"pagination": {
             "parameters": {"parameters": [{"type": "qs", "name": "page", "value": "={{ $pageCount }}"}]},
             "paginationCompleteWhen": "other",
             "completeExpression": "={{ $response.body.last_page === true || (($response.body.tasks || []).length < 100) }}",
             "limitPagesFetched": True, "maxRequests": 20, "requestInterval": 250}}}},
-        credentials=CLICKUP_CRED, retryOnFail=True, maxTries=3, waitBetweenTries=2000))
+        credentials=CLICKUP_CRED, retryOnFail=True, maxTries=3, waitBetweenTries=2000, executeOnce=True))
+    # The values C3 may write: the active rule_ids of Calendar Rules.
+    N.append(rules_table("Get Calendar Rules", [550, 160]))
     N.append(code_node("Plan Type Sync", [660, 0], plain("c3-plan-type-sync.js")))
     # One read per planned task, index-aligned with Plan Type Sync. A deleted or
     # missing event continues, so one bad task never stops the run.
@@ -435,7 +451,8 @@ def build_c3(src):
     link(C, "Every 15 Minutes", "Field Id Set?")
     link(C, "Field Id Set?", "Get Agenda Tasks", 0)
     link(C, "Field Id Set?", "Not Set Up Yet", 1)
-    link(C, "Get Agenda Tasks", "Plan Type Sync")
+    link(C, "Get Agenda Tasks", "Get Calendar Rules")
+    link(C, "Get Calendar Rules", "Plan Type Sync")
     link(C, "Plan Type Sync", "Get Event")
     link(C, "Get Event", "Decide Type Writes")
     link(C, "Decide Type Writes", "Anything To Tell?")

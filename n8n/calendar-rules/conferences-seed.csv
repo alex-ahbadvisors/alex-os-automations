@@ -1,2 +1,2 @@
-name,city,start_date,end_date,active
-CES 2027,Las Vegas,2027-01-05,2027-01-08,true
+name,city,venues,start_date,end_date,active
+CES 2027,Las Vegas,"ARIA, Wynn, Venetian, LVCC, Las Vegas Convention Center, Bellagio, Cosmopolitan, Fontainebleau, Resorts World",2027-01-05,2027-01-08,true

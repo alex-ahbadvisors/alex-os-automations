@@ -86,9 +86,17 @@ def seed_rows():
         return list(csv.DictReader(fh))
 
 
-def ev(eid, title, start, end, **kw):
+# v2 (review fix 2): type buffers need a real meeting, so fixtures carry one
+# outside guest by default. solo=True makes an event of Alex's alone.
+FIXTURE_GUESTS = [{"email": "alex@ahbadvisors.com", "self": True, "responseStatus": "accepted"},
+                  {"email": "guest@client.example", "responseStatus": "accepted"}]
+
+
+def ev(eid, title, start, end, solo=False, **kw):
     e = {"id": eid, "summary": title, "status": "confirmed",
          "start": {"dateTime": start}, "end": {"dateTime": end}, "htmlLink": "https://cal/" + eid}
+    if not solo and "attendees" not in kw:
+        e["attendees"] = copy.deepcopy(FIXTURE_GUESTS)
     e.update(kw)
     return e
 
@@ -151,8 +159,9 @@ def test_structure():
                and n["parameters"]["method"] in ("POST", "PATCH", "DELETE")]
     check(sorted(n["name"] for n in writers) == sorted([
         "Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",
-        "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer"]) or not HAS_C2,
-        "C2 calendar writers are exactly the ten named",
+        "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer",
+        "Nudge Neighbour"]) or not HAS_C2,
+        "C2 calendar writers are exactly the eleven named (v2 adds Nudge Neighbour)",
         str([n["name"] for n in writers]))
     if HAS_C2:
         dry_true = c2["connections"]["Dry Run?"]["main"][0][0]["node"]
@@ -365,9 +374,13 @@ def test_c2_trims_and_skips():
     plan, _ = c2_plan([lunch], [lunch, before], None, vars={}, static={})
     t = plan["dmText"]
     check("12:15 PM–12:30 PM (15 min)" in t and "shortened" in t, "buffer trimmed to the free gap", t)
-    readonly = ev("q", "Team check-in", iso(d, "10:00"), iso(d, "10:30"))
+    readonly = ev("q", "Team check-in", iso(d, "10:00"), iso(d, "10:30"), solo=True)
     plan, _ = c2_plan([readonly], [readonly], None, vars={}, static={})
-    check(plan["anyChanges"] is False, "types without creates_buffers get no buffers")
+    check(plan["anyChanges"] is False, "a solo check-in gets no buffers")
+    withguest = ev("q2", "Team check-in", iso(d, "10:00"), iso(d, "10:30"))
+    plan, _ = c2_plan([withguest], [withguest], None, vars={}, static={})
+    check([a["op"] for a in plan["actions"]] == ["create"] and "(10 min)" in plan["dmText"],
+          "review fix 3: a check-in (creates_buffers false) with a guest gets the DEFAULT 10 after", plan["dmText"])
     buf = ev("bb", "Buffer: Lunch", iso(d, "12:00"), iso(d, "12:30"), extendedProperties={"private": {
         "aosBufferOwner": "c2-calendar-buffers", "aosBufferParent": "L3", "aosBufferSide": "before"}})
     wf = load("c2-calendar-buffers.json")
@@ -649,7 +662,8 @@ class FakeCal:
         return e
 
 
-def c2_live_run(cal, pid, snap=None, after_query=None, fresh_error=False, static=None, gone=False, now=None):
+def c2_live_run(cal, pid, snap=None, after_query=None, fresh_error=False, static=None, gone=False, now=None,
+                keep_nudges=False):
     """One live C2 execution for meeting pid: trigger copy, tag query, meeting re-read, plan."""
     snap = copy.deepcopy(snap if snap is not None else cal.ev[pid])
     query = {"kind": "calendar#events", "items": cal.buffers(pid)}
@@ -667,6 +681,11 @@ def c2_live_run(cal, pid, snap=None, after_query=None, fresh_error=False, static
     if static is not None:
         static.clear()
         static.update(st)
+    # v2: neighbour nudges are checked in test_v2_review_fixes; the v1 state rows
+    # look at one meeting, so they are set aside here.
+    plan["nudges"] = [a for a in plan["actions"] if a["op"] == "nudge"]
+    if not keep_nudges:
+        plan["actions"] = [a for a in plan["actions"] if a["op"] != "nudge"]
     return plan
 
 
@@ -728,13 +747,15 @@ def c2_steps_full(cal, plan, by_node=True):
             per.append([S(delete(a), "Delete Orphan Buffer", i)])
         elif op == "notify":
             per.append([])
+        elif op == "nudge":
+            per.append([S(stamp(a), "Nudge Neighbour", i)])
         else:
             per.append([S(unmark(a), "Unmark Buffer Made", i),
                         S(delete(a), "Delete Retired Buffer", i, "Unmark Buffer Made")])
     if not by_node:
         return [s for chain in per for s in chain]
     order = ["Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",
-             "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer"]
+             "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer", "Nudge Neighbour"]
     flat = [s for chain in per for s in chain]
     return [s for node in order for s in flat if s["node"] == node]
 
@@ -924,7 +945,8 @@ def test_preclose_round4():
           "no plan without the meeting re-read (S26), and Kendra is told", str(plan))
     # Dry run still writes nothing and keeps no buffer state beyond its own preview memory.
     _, st = c2_plan([lunch], [lunch], None, vars={}, static={})
-    check(set(st) == {"c2DryRun"}, "dry run keeps only its preview memory", str(list(st)))
+    check(set(st) <= {"c2DryRun", "c2DrySpan", "crTableDay"} and "c2Span" not in st and "c2Seen" not in st,
+          "dry run keeps only its preview memory (and its own neighbour memory)", str(list(st)))
 
     # 6. Wiring.
     c2 = load("c2-calendar-buffers.json")
@@ -1183,8 +1205,8 @@ def test_c2_state_table():
     for a in plan["actions"]:
         byp.setdefault(a["parentId"], []).append(a["op"])
     check(byp == {"L": ["retire", "retire"]}, "S28 two meetings in one poll keep their own buffers", str(byp))
-    # S29 no buffers for non-buffered types, series masters and Reclaim blocks
-    for e_ in (ev("q", "Team check-in", iso(d, "10:00"), iso(d, "10:30")),
+    # S29 no buffers for a strict 0/0 type (v2: Check-in now falls back to DEFAULT), series masters and Reclaim blocks
+    for e_ in (ev("q", "P+ Daily Connect", iso(d, "09:00"), iso(d, "09:30")),
                ev("r", "Client Lunch", iso(d, "12:30"), iso(d, "13:30"), recurrence=["RRULE:FREQ=WEEKLY"]),
                ev("t", "😎 Decompress", iso(d, "15:00"), iso(d, "15:30"),
                   description="This AI-powered event was created by Reclaim.ai")):
@@ -1212,9 +1234,9 @@ def test_c2_state_table():
           "S32 a hand-moved buffer is put back on the meeting's next change", str(c2_state(cal, "L")))
     # S33 meeting becomes a type without buffers, then back
     cal = copy.deepcopy(base)
-    cal.ev["L"]["summary"] = "Team check-in"
+    cal.ev["L"]["summary"] = "P+ Daily Connect"
     plan = c2_live_run(cal, "L")
-    check(ops(plan) == ["retire", "retire"], "S33 a type without buffers retires both", str(plan["actions"]))
+    check(ops(plan) == ["retire", "retire"], "S33 a type without buffers (strict 0/0) retires both", str(plan["actions"]))
     c2_apply(cal, plan)
     cal.ev["L"]["summary"] = "Client Lunch"
     c2_converge(cal, "L")
@@ -1332,7 +1354,9 @@ def test_c2_state_table():
           str(plan["actions"]))
     cal = FakeCal([lunch])
     plan = c2_live_run(cal, "L", now=end_ms - 60000)
-    check(ops(plan) == ["create", "create"], "S43 a meeting still in progress is planned as usual", str(plan["actions"]))
+    check(ops(plan) == ["create"] and plan["actions"][0]["side"] == "after",
+          "S43 a meeting in progress gets its after-buffer; its before-buffer is over, so it is not written (fix 7)",
+          str(plan["actions"]))
     # S44 known limit: a meeting carrying Made tags copied from another meeting (if a
     # duplicate copies private properties) reads as hand-deleted on both sides
     cal = copy.deepcopy(base)
@@ -1390,7 +1414,7 @@ INTERNAL = [{"email": "alex@ahbadvisors.com", "self": True}, {"email": "kendra@a
 def test_v2_seed():
     by = {r["rule_id"]: r for r in RULES}
     check({"color_ids", "travel_included"} <= set(RULES[0]), "seed has color_ids and travel_included columns")
-    check(len(RULES[0]) == 24 and len(RULES) == 18, "seed is 18 rows x 24 columns", "%d x %d" % (len(RULES), len(RULES[0])))
+    check(len(RULES[0]) == 24 and len(RULES) == 19, "seed is 19 rows x 24 columns", "%d x %d" % (len(RULES), len(RULES[0])))
     want = {"STEERCO": ("30", "60"), "READOUT": ("30", "60"), "CONFERENCE": ("30", "30"), "DEFAULT": ("0", "10"),
             "TRAVEL": ("30", "30"), "LUNCH": ("30", "45"), "COFFEE": ("30", "45"), "KICKOFF": ("30", "15"),
             "WORKING": ("15", "15"), "MC-DAILY": ("0", "0")}
@@ -1399,13 +1423,18 @@ def test_v2_seed():
               str((by[rid]["buffer_before_min"], by[rid]["buffer_after_min"])))
     check(by["FLIGHT"]["buffer_after_min"] == "60", "seed FLIGHT: 60 min after landing")
     check(by["STEERCO"]["title_keywords"] == "steerco, steering committee, steer co", "seed STEERCO keywords")
-    check(by["CONFERENCE"]["title_keywords"] == "conference", "seed CONFERENCE keyword")
-    check({r["rule_id"] for r in RULES if crbool(r["travel_included"])} == {"LUNCH", "COFFEE", "COFFEE-GOTHAM", "CONFERENCE", "FLIGHT"},
-          "travel already included for lunch, coffee, conference and flights")
+    check(by["CONFERENCE"]["title_keywords"] == "", "review fix 1: CONFERENCE has no title keyword")
+    check(by["BRADFORD"]["title_keywords"] == "Bradford" and (by["BRADFORD"]["buffer_before_min"], by["BRADFORD"]["buffer_after_min"]) == ("0", "30"),
+          "BRADFORD row: keyword Bradford, 0/30")
+    check("P+ Daily Connect" in by["MC-DAILY"]["title_keywords"] and "Daily Connect" in by["MC-DAILY"]["title_keywords"],
+          "review fix 11: MC-DAILY matches the real title")
+    check({r["rule_id"] for r in RULES if crbool(r["travel_included"])} == {"LUNCH", "COFFEE", "COFFEE-GOTHAM", "CONFERENCE", "FLIGHT", "BRADFORD"},
+          "travel already included for lunch, coffee, conference, flights and Bradford")
     check(all(not r["color_ids"] for r in RULES), "seed colours start blank (Kendra fills them on 1/4)")
     c = conf_rows()
-    check(c == [{"name": "CES 2027", "city": "Las Vegas", "start_date": "2027-01-05", "end_date": "2027-01-08", "active": "true"}],
-          "conferences seed is CES 2027, Las Vegas, 1/5-1/8", str(c))
+    check(len(c) == 1 and c[0]["name"] == "CES 2027" and c[0]["city"] == "Las Vegas" and
+          (c[0]["start_date"], c[0]["end_date"], c[0]["active"]) == ("2027-01-05", "2027-01-08", "true") and
+          "Fontainebleau" in c[0]["venues"] and "LVCC" in c[0]["venues"], "conferences seed: CES 2027 with venues", str(c))
 
 
 def crbool(v):
@@ -1440,7 +1469,7 @@ FLIGHTS = [  # synthetic, in the formats Vimcal and Gmail use on Alex's calendar
     ("B6 1234 LGA to BOS", "", ("LGA", "BOS", "domestic", 30, 90, 0)),
     ("UA 88 EWR-LHR", "", ("EWR", "LHR", "international", 75, 150, 0)),
     ("Flight to Vegas", "", ("", "LAS", "domestic", 75, 90, 1)),
-    ("✈️ Flight to Lisbon", "", ("", "", "domestic", 75, 90, 2)),
+    ("✈️ Flight to Lisbon", "", ("", "LIS", "international", 75, 150, 1)),
 ]
 NOT_FLIGHTS = ["Q1 2027 planning", "Flight review with Acme", "Intro: JFK office team", "AHB | Calendar Management",
                "Readout for MCM to LAS team", "Flights of fancy", "CES 2027 prep"]
@@ -1481,7 +1510,7 @@ def test_v2_classify():
         ("colour beats flight detection", E("✈️ Flight DL 607 | JFK to LAS", colorId="10"), "CONFERENCE"),
         ("untyped meeting with a guest is DEFAULT", E("Acme catch-up", attendees=GUEST), "DEFAULT"),
         ("internal meeting with Kendra is DEFAULT", E("AHB | weekly", attendees=INTERNAL), "DEFAULT"),
-        ("no guests: no DEFAULT", E("Think time"), None),
+        ("no guests: no DEFAULT", E("Think time", solo=True), None),
         ("only Alex invited: no DEFAULT", E("Think time", attendees=[{"email": "alex@ahbadvisors.com", "self": True}]), None),
         ("a room is not a guest", E("Think time", attendees=[{"email": "room@resource.calendar.google.com", "resource": True}]), None),
         ("out of office is never DEFAULT", E("OOO", eventType="outOfOffice", attendees=GUEST), None),
@@ -1522,19 +1551,19 @@ def test_v2_classify():
         E("Coffee with Pat", location="Gotham, 12 E 12th St"),                 # Gotham 15/15
         E("FW: P+ Daily Connect", attendees=GUEST, location=addr),             # strict 0/0
         E("W: Work Block 1", location=addr),                                   # yields
-        E("Pilates", location="Pilates studio"),                               # travel only
+        E("Pilates", location="Pilates studio", solo=True),                    # travel only
         E("Acme check-in", attendees=GUEST, location=addr),                    # no type buffer, travel
         E("Acme catch-up", attendees=GUEST, location="Zoom"),                  # no travel
         E("Acme catch-up", attendees=[GUEST[0] | {"responseStatus": "declined"}, GUEST[1]], location=addr),
         {"id": "ad", "summary": "Acme day", "start": {"date": d}, "end": {"date": "2026-12-23"}, "location": addr},
-        E("✈️ Flight DL 607 | JFK to LAS"),
-        E("Flight to Vegas"),
+        E("✈️ Flight DL 607 | JFK to LAS", solo=True),
+        E("Flight to Vegas", solo=True),
     ]
     got = needs(evs)
     want = [("DEFAULT", 0, 10, "", ""), ("DEFAULT", 30, 40, "travel", "30 travel + 10"),
             ("STEERCO", 60, 90, "30 travel + 30", "30 travel + 60"), ("LUNCH", 30, 45, "", ""),
             ("COFFEE-GOTHAM", 15, 15, "", ""), ("MC-DAILY", 0, 0, "", ""), ("WORK-BLOCK", 0, 0, "", ""),
-            (None, 30, 30, "travel", "travel"), ("CHECKIN", 30, 30, "travel", "travel"), ("DEFAULT", 0, 10, "", ""),
+            (None, 30, 30, "travel", "travel"), ("CHECKIN", 30, 40, "travel", "30 travel + 10"), ("DEFAULT", 0, 10, "", ""),
             ("DEFAULT", 0, 0, "", ""), (None, 0, 0, "", ""),
             ("FLIGHT", 165, 60, "75 to JFK + 90 at airport", "after landing"),
             ("FLIGHT", 165, 60, "75 to airport + 90 at airport, check airports", "after landing")]
@@ -1642,7 +1671,7 @@ def test_v2_c2_state_rows():
     check([(a["op"], a["side"]) for a in plan["actions"]] == [("create", "after")] and
           "11:00 AM–11:10 AM (10 min)" in plan["dmText"], "S46 untyped meeting gets a 10-minute after buffer", plan["dmText"])
     # S47 never DEFAULT: no guest, declined, Alex Time, Mastercard daily, all-day.
-    for name, e in (("no guest", ev("N1", "Think time", iso(d, "10:00"), iso(d, "11:00"))),
+    for name, e in (("no guest", ev("N1", "Think time", iso(d, "10:00"), iso(d, "11:00"), solo=True)),
                     ("declined", ev("N2", "Acme catch-up", iso(d, "10:00"), iso(d, "11:00"),
                                     attendees=[GUEST[0] | {"responseStatus": "declined"}, GUEST[1]])),
                     ("Alex Time", ev("N3", "P: ALEX TIME", iso(d, "10:00"), iso(d, "11:00"), attendees=GUEST)),
@@ -1746,9 +1775,10 @@ def test_c3():
     plan_js, decide_js, remember_js = (code_of(wf, n) for n in ("Plan Type Sync", "Decide Type Writes", "Remember Writes"))
     V = {"ClickUp_Meeting_Type_Field_Id": C3_FIELD}
 
-    def plan(tasks, vars=None, static=None, pages=None):
+    def plan(tasks, vars=None, static=None, pages=None, rules=None):
         inp = pages if pages is not None else [{"tasks": tasks}]
-        out, st = run(plan_js, inp=inp, vars=V if vars is None else vars, static=static if static is not None else {})
+        out, st = run(plan_js, nodes={"Get Agenda Tasks": inp, "Get Calendar Rules": RULES if rules is None else rules},
+                      inp=RULES, vars=V if vars is None else vars, static=static if static is not None else {})
         return [o["json"] for o in out], st
 
     # Mapping: every dropdown option, by orderindex and by option id.
@@ -1791,7 +1821,7 @@ def test_c3():
     # Plan only (default): nothing written, Kendra is told once.
     d, st2 = decide(p, reads, static=st)
     check(d["apply"] is False and d["writes"] == [] and d["anyWrites"] is False, "C3 is plan only unless Meeting_Type_Sync_Apply is 'true'")
-    check("Acme review: STEERCO" in d["dmText"] and "Nothing was written" in d["dmText"], "C3 plan-only DM lists the would-be write", d["dmText"])
+    check("Acme review: (none) → STEERCO" in d["dmText"] and "Nothing was written" in d["dmText"], "C3 plan-only DM lists the would-be write", d["dmText"])
     check(d["dmText"].count("READOUT") == 0, "C3: an event already carrying the type is not listed (idempotent)", d["dmText"])
     for why in ('unknown option ("Lunch-ish")', "no gCal ID on the task", "the calendar event was deleted"):
         check(why in d["dmText"], "C3 tells Kendra: " + why, d["dmText"])
@@ -1834,13 +1864,279 @@ def test_c3():
     trig = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.scheduleTrigger"][0]
     check(trig["parameters"]["rule"]["interval"][0] == {"field": "minutes", "minutesInterval": 15}, "C3 runs every 15 minutes")
     get = [n for n in wf["nodes"] if n["name"] == "Get Agenda Tasks"][0]
-    check("list/901107582941/task" in get["parameters"]["url"] and "IS NOT NULL" in json.dumps(get["parameters"]),
-          "C3 reads the [R2a] agenda list, only tasks with the field set")
+    check("list/901107582941/task" in get["parameters"]["url"], "C3 reads the [R2a] agenda list")
     gev = [n for n in wf["nodes"] if n["name"] == "Get Event"][0]
     check(gev.get("onError") == "continueRegularOutput", "C3: a missing event does not stop the run")
     dms = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.slack"]
     check(dms and all(n["parameters"]["user"]["value"] == "U09M2QMJACF" for n in dms), "C3 DMs only Kendra")
     check(not any(n["type"].endswith("webhook") for n in wf["nodes"]), "C3 has no webhook")
+
+
+def classify_ids(events, rules=None, conferences=None):
+    out, _ = run(engine_js("return %s.map(e => { const r = crClassify(e, RULES); return r ? r.id : null; });"
+                           % json.dumps(events), rules, conferences))
+    return out
+
+
+def test_v2_review_fixes():
+    """Review round 2026-12-25 (adversarial BLOCK + edge-case notes). Check names start with the fix number."""
+    d = "2026-12-22"
+    E = lambda title, **kw: ev("x", title, kw.pop("start", iso(d, "10:00")), kw.pop("end", iso(d, "11:00")), **kw)
+    addr = "14 E 60th St, New York, NY 10022"
+    # 1 "conference" is not a title keyword.
+    check(classify_ids([E("Conference call with Bob")]) == ["DEFAULT"], "1 'Conference call with Bob' is DEFAULT")
+    check(classify_ids([E("Acme sync", colorId="10")], rules_with(CONFERENCE={"color_ids": "10"})) == ["CONFERENCE"],
+          "1 CONFERENCE still comes from a colour")
+    # 2 + Alex (a): type buffers need a guest; Alex's own in-person events get travel only.
+    got = needs([E("Lunch", solo=True), E("Dentist", location="123 Main St", solo=True),
+                 E("Hold", location="Smith Bar", solo=True), E("Lunch", location="Avra, 14 E 60th St", solo=True),
+                 E("Lunch", attendees=[{"email": "alex@ahbadvisors.com", "self": True},
+                                       {"email": "room-4b@resource.calendar.google.com", "resource": True},
+                                       {"email": "alexander.brownstein@mastercard.com"}], location=addr),
+                 E("W: Work Block 1", location=addr, solo=True), E("P: ALEX TIME", location=addr, solo=True),
+                 E("OOO", location=addr, eventType="outOfOffice", solo=True),
+                 E("Dentist", location=addr, solo=True, transparency="transparent"),
+                 E("Lunch with Pat", location=addr)])
+    want = [(0, 0), (30, 30), (30, 30), (30, 30), (30, 30), (0, 0), (0, 0), (0, 0), (0, 0), (30, 45)]
+    names = ["a solo 'Lunch' gets nothing", "a solo dentist at a street address gets travel only",
+             "a solo hold at a bar gets travel only", "a solo lunch at an address gets travel, not lunch buffers",
+             "Alex + a room + Alex's Mastercard address is solo: travel only", "a work block gets nothing",
+             "Alex Time gets nothing", "out of office gets nothing", "a free (transparent) event gets nothing",
+             "a lunch with a guest keeps 30/45"]
+    for n, w, g in zip(names, want, got):
+        check((g[1], g[2]) == w, "2 " + n, str(g))
+    check(got[1][3] == "travel" and got[1][4] == "travel", "2 solo travel is labelled 'travel'", str(got[1]))
+    # Alex (b): BRADFORD.
+    got = needs([E("P: Bradford Training", solo=True), E("P: Bradford Training ", solo=True, location="Equinox gym, 14 E 61st St"),
+                 E("Kendra training", attendees=INTERNAL)])
+    check(got[0][:3] == ["BRADFORD", 0, 30], "b Bradford session (solo) gets 0 before, 30 after", str(got[0]))
+    check(got[1][:3] == ["BRADFORD", 0, 30], "b Bradford at a gym address gets no extra travel", str(got[1]))
+    check(got[2][0] == "DEFAULT", "b 'training' alone is not Bradford", str(got[2]))
+    # 3 creates_buffers false rows fall back to DEFAULT; strict 0/0 suppresses.
+    got = needs([E("Acme check-in"), E("Europe sync with Zed"), E("FW: P+ Daily Connect")])
+    check([(g[0], g[1], g[2]) for g in got] == [("CHECKIN", 0, 10), ("EUROPE", 0, 10), ("MC-DAILY", 0, 0)],
+          "3 check-in and Europe get DEFAULT 0/10; the Mastercard daily (strict 0/0) gets none", str(got))
+    # 4 neighbouring buffers.
+    A = ev("A", "Acme steerco", iso(d, "10:00"), iso(d, "11:00"))          # after 60
+    B = ev("B", "Beta readout", iso(d, "11:45"), iso(d, "12:45"))          # before 30
+    plan_a, _ = c2_plan([A], [A, B], None, vars={}, static={})
+    plan_b, _ = c2_plan([B], [A, B], None, vars={}, static={})
+    check("11:00 AM–11:15 AM (15 min)" in plan_a["dmText"] and "11:15 AM–11:45 AM (30 min)" in plan_b["dmText"],
+          "4 a 45-min gap is split: the next meeting's 30 before first, the rest (15) after", plan_a["dmText"] + plan_b["dmText"])
+    B2 = ev("B", "Beta readout", iso(d, "11:20"), iso(d, "12:20"))         # gap 20 < 30
+    plan_a, _ = c2_plan([A], [A, B2], None, vars={}, static={})
+    plan_b, _ = c2_plan([B2], [A, B2], None, vars={}, static={})
+    check("add after" not in plan_a["dmText"] and "11:00 AM–11:20 AM (20 min)" in plan_b["dmText"],
+          "4 a gap smaller than the next before-buffer goes to it entirely", plan_a["dmText"] + "|" + plan_b["dmText"])
+    dbl = ev("DB", "Other client call", iso(d, "10:30"), iso(d, "11:30"))  # double-booked over the end of A
+    plan_a, _ = c2_plan([A], [A, dbl], None, vars={}, static={})
+    check("add after" not in plan_a["dmText"] and "add before" in plan_a["dmText"],
+          "4 a double-booking that runs past the end leaves no after-buffer", plan_a["dmText"])
+    f1 = ev("F1", "✈️ Flight | JFK to SCL | LA0533", "2027-01-18T20:15:00-05:00", "2027-01-19T05:50:00-05:00")
+    f2 = ev("F2", "✈️ Flight | SCL to PUQ | LA0083", "2027-01-19T08:50:00-05:00", "2027-01-19T11:18:00-05:00")
+    p1, _ = c2_plan([f1], [f1, f2], None, vars={}, static={})
+    p2, _ = c2_plan([f2], [f1, f2], None, vars={}, static={})
+    a1 = [a for a in p1["actions"] if a["side"] == "after"]
+    b2 = [a for a in p2["actions"] if a["side"] == "before"]
+    check(b2 and _dt(b2[0]["body"]["start"]["dateTime"]) >= _dt(f1["end"]["dateTime"]) and
+          (not a1 or _dt(a1[0]["body"]["end"]["dateTime"]) <= _dt(b2[0]["body"]["start"]["dateTime"])),
+          "4 connecting flights: the layover buffers do not overlap (the 3-h layover goes to the next departure)",
+          str([x["line"] for x in a1 + b2]))
+    # 5 neighbours are re-planned (live): a new meeting nudges the nearest ones, once.
+    L = ev("L", "Client Lunch", iso(d, "12:30"), iso(d, "13:30"))
+    n1 = ev("N1", "Call A", iso(d, "11:00"), iso(d, "11:45"))
+    n2 = ev("N2", "Call B", iso(d, "14:30"), iso(d, "15:00"))
+    far = ev("N3", "Call C", iso("2026-12-23", "09:00"), iso("2026-12-23", "09:30"))
+    cal = FakeCal([L, n1, n2, far])
+    st = {}
+    plan = c2_live_run(cal, "L", static=st, keep_nudges=True)
+    check(sorted(a["parentId"] for a in plan["nudges"]) == ["N1", "N2"], "5 a new meeting re-plans its nearest neighbours", str(plan["nudges"]))
+    c2_apply(cal, plan)
+    plan = c2_live_run(cal, "L", static=st, keep_nudges=True)
+    check(plan["nudges"] == [], "5 an unchanged meeting nudges nobody (idempotent)", str(plan["nudges"]))
+    cal.ev["L"].update(start={"dateTime": iso(d, "16:00")}, end={"dateTime": iso(d, "17:00")})
+    plan = c2_live_run(cal, "L", static=st, keep_nudges=True)
+    check({"N1", "N2"} <= {a["parentId"] for a in plan["nudges"]}, "5 a moved meeting re-plans the neighbours it left", str(plan["nudges"]))
+    nud = [n_ for n_ in load("c2-calendar-buffers.json")["nodes"] if n_["name"] == "Nudge Neighbour"][0]
+    c2 = load("c2-calendar-buffers.json")
+    check(nud.get("onError") == "continueErrorOutput" and
+          [c["node"] for c in c2["connections"]["Route Action"]["main"][7]] == ["Nudge Neighbour"],
+          "5 nudges go through Nudge Neighbour and report failures")
+    dplan, _ = c2_plan([L], [L, n1, n2], None, vars={}, static={})
+    check("would re-check the buffers of *Call A*" in dplan["dmText"] and
+          not any(a["op"] == "nudge" for a in dplan["actions"]), "5 dry run only names the neighbours", dplan["dmText"])
+    # 6 mirror copies.
+    m = ev("M1", "Acme review", iso(d, "15:00"), iso(d, "16:00"), created="2026-12-01T10:00:00Z")
+    copy_ = ev("M2", "Acme review", iso(d, "15:00"), iso(d, "16:00"), created="2026-12-01T10:05:00Z", solo=True)
+    pm, _ = c2_plan([m], [m, copy_], None, vars={}, static={})
+    pc, _ = c2_plan([copy_], [m, copy_], None, vars={}, static={})
+    check([a["op"] for a in pm["actions"]] == ["create"] and pc["actions"] == [],
+          "6 a meeting and its mirror copy get one set of buffers", pm["dmText"] + "|" + pc["dmText"])
+    copy2 = dict(copy.deepcopy(m), id="M3", created="2026-12-01T10:09:00Z")
+    pc2, _ = c2_plan([copy2], [m, copy2], None, vars={}, static={})
+    check(pc2["actions"] == [], "6 a later copy with the same guests is skipped too")
+    # 7 flights.
+    got = needs([E("Flight to Santiago (LA 533)", solo=True, location="Kennedy Intl JFK"),
+                 E("United 123 EWR to LAX", solo=True), E("JetBlue 1234 jfk to bos", solo=True),
+                 E("Flight plan review | JFK to LAS", solo=True), E("Flight: LAS to LAS", solo=True),
+                 E("Flight to SJU (B6 1)", solo=True, location="New York JFK"), E("Flight to London", solo=True),
+                 E("Lunch at 3 in LA", attendees=GUEST)])
+    check(got[0][:3] == ["FLIGHT", 225, 60], "7 Flight to Santiago from JFK is international (225 before)", str(got[0]))
+    check(got[1][:3] == ["FLIGHT", 165, 60], "7 'United 123' is a flight number", str(got[1]))
+    check(got[2][:3] == ["FLIGHT", 165, 60], "7 lower-case route and 'JetBlue 1234'", str(got[2]))
+    check(got[3][0] != "FLIGHT", "7 'Flight plan review | JFK to LAS' is not a flight", str(got[3]))
+    check(got[4][0] == "FLIGHT" and got[4][1] == 165 and "check airports" in got[4][3],
+          "7 departure = arrival is flagged and uses the unknown-departure default", str(got[4]))
+    check(got[5][:3] == ["FLIGHT", 165, 60], "7 San Juan (SJU) counts as domestic", str(got[5]))
+    check(got[6][1] == 225, "7 Flight to London: international, departure unknown (75 + 150)", str(got[6]))
+    check(got[7][0] == "LUNCH", "7 'Lunch at 3 in LA' is not a flight", str(got[7]))
+    out, _ = run(engine_js("return crFlightInfo({ summary: '✈️ Flight | SCL to JFK | LA0532' }).scope;"))
+    check(out == "international", "7 international when the departure is outside the US", str(out))
+    past = ev("FP", "✈️ Flight DL 607 | JFK to LAS", iso(d, "11:00"), iso(d, "14:00"))
+    plan, _ = c2_plan([past], [past], None, vars=C2_LIVE, static={}, now=_dt(iso(d, "11:30")) * 1000)
+    check([a["side"] for a in plan["actions"] if a["op"] == "create"] == ["after"],
+          "7 a before-buffer that is already over is not written", str([a["line"] for a in plan["actions"]]))
+    # 8 qualifier vetoes on title keywords only.
+    ids = classify_ids([E("Steerco prep (internal)"), E("Readout dry run"), E("Readout dry-run"), E("Lunch & Learn (virtual)"),
+                        E("Kickoff rehearsal"), E("Acme pre-read: readout"), E("Coffee", location="Zoom"),
+                        E("Readout dry run", extendedProperties={"private": {"aosMeetingType": "READOUT"}}),
+                        E("Readout dry run", colorId="3")], rules_with(READOUT={"color_ids": "3"}))
+    check(ids == ["DEFAULT"] * 7 + ["READOUT", "READOUT"],
+          "8 prep / dry run / internal / pre-read / rehearsal / virtual veto keywords; a saved type or colour still wins", str(ids))
+    # 9 conferences: venues, whole words, the event's own time zone, virtual, bad rows.
+    C = conf_rows()
+    j = lambda loc, start="2027-01-06T10:00:00-08:00", end="2027-01-06T10:30:00-08:00", tz="America/Los_Angeles": \
+        dict(ev("c", "Acme catch-up", start, end, attendees=GUEST, location=loc),
+             start={"dateTime": start, "timeZone": tz}, end={"dateTime": end, "timeZone": tz})
+    ids = classify_ids([j("Fontainebleau, Suite 4"), j("ARIA Sky Suites"), j("Atlanta office"),
+                        j("Zoom (Las Vegas)"), j("Wynn", "2027-01-08T23:30:00-08:00", "2027-01-08T23:50:00-08:00"),
+                        j("Wynn", "2027-01-04T22:30:00-08:00", "2027-01-04T22:50:00-08:00")], None, C)
+    check(ids == ["CONFERENCE", "CONFERENCE", "DEFAULT", "DEFAULT", "CONFERENCE", "DEFAULT"],
+          "9 venues match, 'la' in Atlanta does not, virtual never counts, the window is judged in Vegas time", str(ids))
+    bad = [dict(C[0], name="Bad dates", start_date="Jan 5"), dict(C[0], name="NoPlace", city="", venues="")]
+    out, _ = run(engine_js("const r = crWithConferences(crNormalizeRules(%s), %s); return [r.conferences.length, r.conferenceProblems];"
+                           % (json.dumps(RULES), json.dumps(bad + C))))
+    check(out[0] == 1 and len(out[1]) == 2 and "Bad dates" in out[1][0], "9 a Conferences row that cannot be read is reported", str(out))
+    # 10 Gotham: location only.
+    ids = classify_ids([E("Coffee at Gotham", location="Blue Bottle, 1 Rockefeller Plaza"), E("Coffee", location="Gotham, 12 E 12th St")])
+    check(ids == ["COFFEE", "COFFEE-GOTHAM"], "10 location_keywords match the location field only", str(ids))
+    # 12 in person: non-US and named places.
+    more = ["Av. Apoquindo 4700, Las Condes", "Calle de Alcalá 42", "Rue de Rivoli 10", "15 Hudson Yards",
+            "1 World Trade Center", "Park Ave & 59th", "Grand Central", "Bellagio", "Friedrichstraße 43"]
+    out, _ = run(engine_js("return %s.map(crIsInPerson);" % json.dumps(more)))
+    for loc, v in zip(more, out):
+        check(v is True, "12 in person: %r" % loc)
+    out, _ = run(engine_js("return ['Rue', 'Calle', 'Plaza meeting room', 'Conference Room 4B'].map(crIsInPerson);"))
+    check(out == [False, False, False, False], "12 still conservative: a bare street word is not an address", str(out))
+    # 14 every Alex address counts for "declined".
+    got = needs([E("Acme review", attendees=[{"email": "alexander.brownstein@mastercard.com", "responseStatus": "declined"},
+                                             {"email": "pat@acme.com"}]),
+                 E("Acme review", attendees=[{"email": "alex@ahbadvisors.com", "self": True, "responseStatus": "accepted"},
+                                             {"email": "alexander.brownstein@mastercard.com", "responseStatus": "declined"},
+                                             {"email": "pat@acme.com"}])])
+    check(got[0][2] == 0 and got[1][2] == 10, "14 declined under another address counts, unless he accepted under one", str(got))
+    # 15 + 16 table check.
+    rows = [r for r in copy.deepcopy(RULES) if r["rule_id"] not in ("DEFAULT", "TRAVEL")]
+    for r in rows:
+        r.pop("travel_included", None)
+        if r["rule_id"] == "STEERCO":
+            r["color_ids"] = "3, 05, 12"
+    out, _ = run(engine_js("const r = crNormalizeRules(%s); return [r.tableProblems, crSpecial(r, 'DEFAULT').after, "
+                           "crSpecial(r, 'TRAVEL').before, crSpecial(r, 'STEERCO').colorIds];" % json.dumps(rows)))
+    probs = " ".join(out[0])
+    check("travel_included" in probs and "no DEFAULT row" in probs and "no TRAVEL row" in probs,
+          "15 a missing column or required row is reported", probs)
+    check(out[1] == 10 and out[2] == 30, "15 missing rows fall back to the seed values", str(out))
+    check('"05, 12"' in probs and out[3] == ["3"], "16 invalid colour tokens are reported and ignored", probs)
+    c1 = load("c1-calendar-rule-check.json")
+    st = {}
+    trig = ev("r1", "Test Readout", iso("2026-12-21", "13:00"), iso("2026-12-21", "14:00"))
+    norm, _ = run(code_of(c1, "Normalize Trigger"), inp=[trig], now=C1_NOW)
+    out, st = run(code_of(c1, "Check Rules"), nodes={"Normalize Trigger": [norm[0]["json"]], "Get Calendar Rules": rows},
+                  inp=[trig], static=st, now=C1_NOW)
+    texts = [o["json"]["text"] for o in out]
+    check(any("rules tables need a fix" in t for t in texts), "15 C1 DMs Kendra about the table", str(texts)[:300])
+    out, _ = run(code_of(c1, "Check Rules"), nodes={"Normalize Trigger": [norm[0]["json"]], "Get Calendar Rules": rows},
+                 inp=[trig], static=st, now=C1_NOW + 3600000)
+    check(not any("rules tables need a fix" in o["json"]["text"] for o in out), "15 the table DM is sent once a day")
+    plan, _ = c2_plan([L], [L], None, vars={}, static={})
+    check(plan["anyTableDm"] is False, "15 no table DM when the table is complete")
+    pl = c2_plan_rows([L], rows)
+    check(pl["anyTableDm"] is True and "rules tables need a fix" in pl["tableDm"], "15 C2 DMs Kendra about the table", pl["tableDm"])
+    check([x["node"] for x in c2["connections"]["Table Problems?"]["main"][0]] == ["DM Kendra (Table Check)"],
+          "15 C2 table DM is wired")
+
+
+def c2_plan_rows(trigger_items, rows):
+    wf = load("c2-calendar-buffers.json")
+    norm, _ = run(code_of(wf, "Normalize Trigger"), inp=trigger_items)
+    normj = [n["json"] for n in norm]
+    out, _ = run(code_of(wf, "Plan Buffers"), nodes={"Normalize Trigger": normj, "Get Calendar Rules": rows,
+                 "Find Existing Buffers": [{"items": []} for _ in normj], "Get Meeting": [n["parent"] for n in normj],
+                 "Get Conferences": []}, inp=trigger_items, vars={}, static={}, now=C2_NOW)
+    return out[0]["json"]
+
+
+def test_c3_review_fixes():
+    """Review fix 13 for [C3]."""
+    wf = load("c3-meeting-type-sync.json")
+    plan_js, decide_js = code_of(wf, "Plan Type Sync"), code_of(wf, "Decide Type Writes")
+    V = {"ClickUp_Meeting_Type_Field_Id": C3_FIELD}
+    A = dict(V, Meeting_Type_Sync_Apply="true")
+
+    def plan(tasks, static=None, rules=None):
+        out, st = run(plan_js, nodes={"Get Agenda Tasks": [{"tasks": tasks}], "Get Calendar Rules": RULES if rules is None else rules},
+                      vars=V, static={} if static is None else static)
+        return [o["json"] for o in out], st
+
+    def decide(plans, reads, vars=None, static=None):
+        out, st = run(decide_js, nodes={"Plan Type Sync": plans}, inp=reads, vars=vars or {}, static={} if static is None else static)
+        return out[0]["json"], st
+
+    evx = lambda gid, mt=None: {"id": gid, "summary": "Acme review", "status": "confirmed",
+                                "extendedProperties": {"private": ({"aosMeetingType": mt} if mt else {})}}
+    # A mapped id that is not an active row.
+    p, _ = plan([c3_task("t", 2, "g")], rules=rules_with(KICKOFF={"active": "false"}))
+    check(p[0].get("problem", "").startswith("maps to KICKOFF, which is not an active row"), "13 an inactive rule id is never written", str(p))
+    p, _ = plan([c3_task("t", 0, "g")], rules=[{"error": {"message": "table"}}])
+    check(len(p) == 1 and "could not be read" in p[0]["problem"], "13 an unreadable rules table writes nothing and says so", str(p))
+    # Clearing the dropdown removes aosMeetingType.
+    p, st = plan([c3_task("t", 1, "g")])
+    d, st = decide(p, [evx("g", "READOUT")], vars=A, static=st)
+    p, st = plan([c3_task("t", None, "g", updated="1800000000000")], static=st)
+    check(len(p) == 1 and p[0]["clear"] is True and p[0]["ruleId"] == "", "13 a cleared dropdown plans a removal", str(p))
+    d, st = decide(p, [evx("g", "READOUT")], vars=A, static=st)
+    check(d["writes"] and d["writes"][0]["body"] == {"extendedProperties": {"private": {"aosMeetingType": ""}}},
+          "13 the removal writes an empty aosMeetingType", str(d["writes"]))
+    d2, st2 = decide(p, [evx("g")], vars=A, static=st)
+    check(d2["writes"] == [] and "t" not in st2["c3Seen"], "13 once removed, the task is forgotten", str(st2.get("c3Seen")))
+    p, _ = plan([c3_task("never", None, "g9")])
+    check(p == [], "13 a task that never had a type writes nothing")
+    # Two tasks pointing at the same event.
+    p, _ = plan([c3_task("t1", 0, "same"), c3_task("t2", 1, "same"), c3_task("t3", 2, "other")])
+    probs = {x["taskId"]: x.get("problem", "") for x in p}
+    check(probs["t1"] == probs["t2"] == "two agenda tasks point at the same calendar event" and not probs["t3"],
+          "13 two tasks on one event: neither is written", str(p))
+    d, _ = decide(p, [{"error": {"message": "404"}}, {"error": {"message": "404"}}, evx("other")], vars=A)
+    check([w["gcalId"] for w in d["writes"]] == ["other"] and "same calendar event" in d["dmText"],
+          "13 the duplicate is DM'd and the other task still syncs", d["dmText"])
+    # Plan-only: one DM per distinct change, not daily.
+    p, st = plan([c3_task("t", 0, "g")])
+    d, st = decide(p, [evx("g")], static=st)
+    later = dict(st, c3Told={k: v for k, v in st["c3Told"].items()})
+    out, st3 = run(decide_js, nodes={"Plan Type Sync": p}, inp=[evx("g")], vars={}, static=later, now=C2_NOW + 3 * 86400000)
+    check("STEERCO" in d["dmText"] and out[0]["json"]["anyDm"] is False, "13 plan-only DM is not repeated days later", out[0]["json"]["dmText"])
+    p2 = [dict(p[0], ruleId="READOUT")]
+    d3, _ = decide(p2, [evx("g")], static=st3)
+    check("READOUT" in d3["dmText"], "13 a different change is DM'd again", d3["dmText"])
+    get = [n for n in wf["nodes"] if n["name"] == "Get Agenda Tasks"][0]
+    check("due_date_gt" in json.dumps(get["parameters"]) and "IS NOT NULL" not in json.dumps(get["parameters"]),
+          "13 C3 reads every agenda task in the window (cleared fields included)")
+    check([c["node"] for c in wf["connections"]["Get Agenda Tasks"]["main"][0]] == ["Get Calendar Rules"],
+          "13 C3 reads Calendar Rules before planning")
+    r2a = json.dumps(load("r2a-calendar-clickup-agenda.json"))
+    check('"dueDate": "={{ $json.dueMs }}"' in r2a and r2a.count('"dueDate": "={{ $json.dueMs }}"') == 2,
+          "13 [R2a] sets the due date on create and on update (so due_date_gt finds every agenda task)")
 
 
 def _dt(s):
@@ -1870,7 +2166,8 @@ def main():
     if not HAS_C2:
         print("C2 not in this checkout: C2 and R2d checks skipped")
     v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c,
-                test_v2_untyped_list_off) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3,) if HAS_C3 else ())
+                test_v2_untyped_list_off) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
+        ((test_v2_review_fixes,) if HAS_C2 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
               test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
               test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,
