@@ -82,6 +82,12 @@ ok(run({ workflow: { name: 'W' }, execution: { error: { message: 'x'.repeat(1000
 const emo = run({ execution: { error: { message: '😀'.repeat(200) } } });
 ok(!/[\ud800-\udbff](?![\udc00-\udfff])/.test(emo.subject + emo.slack), 'clip never splits an emoji');
 
+// --- second review: ReDoS bound, scheme false positives ---
+let t0 = Date.now(); run({ execution: { error: { message: 'abcdefgh-'.repeat(40000), description: '1-'.repeat(150000) } } });
+ok(Date.now() - t0 < 2000, '300 KB hyphenated runs format in under 2 s (' + (Date.now() - t0) + ' ms)');
+ok(run({ execution: { error: { message: 'Token expired for user' } } }).output.includes('Token expired'), '"Token expired" is not masked');
+ok(run({ execution: { error: { message: 'Basic validation failed' } } }).output.includes('Basic validation'), '"Basic validation" is not masked');
+
 // --- wiring ---
 const g = by['Send a message'];
 ok(!JSON.stringify(g.parameters).includes("$('Error Trigger')") && g.onError === 'continueRegularOutput', 'Gmail reads only guarded values and cannot stop the Slack branch');
