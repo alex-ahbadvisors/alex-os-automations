@@ -29,6 +29,9 @@ PASSES = [0]
 # C2 can ship as its own PR: without its workflow, the C2 and R2d checks are skipped.
 HAS_C2 = os.path.exists(os.path.join(WF, "c2-calendar-buffers.json"))
 C2_FILES = ("c2-calendar-buffers.json", "r2d-detect-conflicting-events.json") if HAS_C2 else ()
+HAS_C3 = os.path.exists(os.path.join(WF, "c3-meeting-type-sync.json"))
+C3_FILES = ("c3-meeting-type-sync.json",) if HAS_C3 else ()
+CONF_SEED = os.path.join(REPO, "n8n", "calendar-rules", "conferences-seed.csv")
 
 RUNNER = r"""
 const fs = require('fs');
@@ -113,7 +116,7 @@ def test_build_in_sync():
         r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build-calendar-workflows.py"),
                             "--src", REPO, "--base", REPO, "--out", tmp], capture_output=True, text=True)
         check(r.returncode == 0, "build script runs", r.stderr[-500:])
-        for f in ("c1-calendar-rule-check.json", "r2c-scheduling-draft-assistant.json", "8-daily-brief.json") + C2_FILES:
+        for f in ("c1-calendar-rule-check.json", "r2c-scheduling-draft-assistant.json", "8-daily-brief.json") + C2_FILES + C3_FILES:
             same = filecmp.cmp(os.path.join(tmp, "n8n-workflows", f), os.path.join(WF, f), shallow=False)
             check(same, "committed %s matches a fresh rebuild (idempotent, code nodes in sync)" % f)
     finally:
@@ -121,7 +124,7 @@ def test_build_in_sync():
 
 
 def test_node_syntax():
-    for f in ("c1-calendar-rule-check.json", "r2c-scheduling-draft-assistant.json") + C2_FILES[:1]:
+    for f in ("c1-calendar-rule-check.json", "r2c-scheduling-draft-assistant.json") + C2_FILES[:1] + C3_FILES:
         for n in load(f)["nodes"]:
             if n["type"] == "n8n-nodes-base.code":
                 p = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(0,'utf8'))"],
@@ -130,7 +133,7 @@ def test_node_syntax():
 
 
 def test_structure():
-    for f in ("c1-calendar-rule-check.json",) + C2_FILES[:1]:
+    for f in ("c1-calendar-rule-check.json",) + C2_FILES[:1] + C3_FILES:
         wf = load(f)
         check(wf.get("active") is False, f + " ships inactive")
         blob = json.dumps(wf)
@@ -172,12 +175,18 @@ def test_structure():
 
 
 # ------------------------------------------------------------------ C1
-def c1_check(events, trig_events, static=None):
+# C1 runs on a fixed clock before every fixture date: its "already told Kendra"
+# memory expires two days after each event, so a real clock made the repeat-flag
+# test fail once 12/23 had passed.
+C1_NOW = 1797238800000  # 2026-12-14T09:00:00Z
+
+
+def c1_check(events, trig_events, static=None, now=C1_NOW):
     wf = load("c1-calendar-rule-check.json")
-    norm, _ = run(code_of(wf, "Normalize Trigger"), inp=trig_events)
+    norm, _ = run(code_of(wf, "Normalize Trigger"), inp=trig_events, now=now)
     out, st = run(code_of(wf, "Check Rules"),
                   nodes={"Normalize Trigger": [norm[0]["json"]], "Get Calendar Rules": RULES},
-                  inp=events, static=static)
+                  inp=events, static=static, now=now)
     return norm[0]["json"], out, st
 
 
@@ -196,6 +205,9 @@ def test_c1_monday_readout():
         check("Fix:" in t, "DM carries a suggested fix")
     _, again, _ = c1_check([prior, readout], [readout], static=st)
     check(len(again) == 0, "C1 does not repeat the same flag")
+    # The memory is pruned two days after the event: run well after it and the flag is fresh again.
+    _, later, _ = c1_check([prior, readout], [readout], static=st, now=C1_NOW + 30 * 86400000)
+    check(len(later) == 1, "C1 forgets a flag two days after its event (memory pruned)")
 
 
 def test_c1_real_week():
@@ -273,14 +285,15 @@ def test_c1_brief_line():
 C2_NOW = 1797238800000  # 2026-12-14T09:00:00Z
 
 
-def c2_plan(trigger_items, nearby, existing_resp, vars=None, static=None, fresh=None, now=None):
+def c2_plan(trigger_items, nearby, existing_resp, vars=None, static=None, fresh=None, now=None, confs=None):
     wf = load("c2-calendar-buffers.json")
     norm, _ = run(code_of(wf, "Normalize Trigger"), inp=trigger_items)
     normj = [n["json"] for n in norm]
     out, st = run(code_of(wf, "Plan Buffers"),
                   nodes={"Normalize Trigger": normj, "Get Calendar Rules": RULES,
                          "Find Existing Buffers": existing_resp or [{"items": []} for _ in normj],
-                         "Get Meeting": fresh if fresh is not None else [n["parent"] for n in normj]},
+                         "Get Meeting": fresh if fresh is not None else [n["parent"] for n in normj],
+                         "Get Conferences": confs if confs is not None else []},
                   inp=nearby, vars=vars, static=static, now=C2_NOW if now is None else now)
     return out[0]["json"], st
 
@@ -1347,6 +1360,489 @@ def test_c2_state_table():
           "S23 Delete Retired Buffer runs only on a successful unmark")
 
 
+# ------------------------------------------------------------------ v2 (2026-12-25)
+# Meeting type from aosMeetingType / colour / flight / title / conference window /
+# DEFAULT; travel for in-person events; flights; Conferences table; [C3].
+def engine_js(tail, rules=None, conferences=None):
+    js = code_of(load("c1-calendar-rule-check.json"), "Brief Line").split("// [C1] Brief Line")[0]
+    return js + "\nconst RULES = crWithConferences(crNormalizeRules(%s), %s);\n" % (
+        json.dumps(RULES if rules is None else rules), json.dumps(conferences or [])) + tail
+
+
+def conf_rows():
+    with open(CONF_SEED, encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
+
+
+def rules_with(**changes):
+    """Seed rules with per-row overrides, e.g. rules_with(STEERCO={'color_ids': '3'})."""
+    out = copy.deepcopy(RULES)
+    for r in out:
+        r.update(changes.get(r["rule_id"].replace("-", "_"), {}))
+    return out
+
+
+GUEST = [{"email": "alex@ahbadvisors.com", "self": True, "responseStatus": "accepted"},
+         {"email": "pat@acme.com", "responseStatus": "accepted"}]
+INTERNAL = [{"email": "alex@ahbadvisors.com", "self": True}, {"email": "kendra@ahbadvisors.com"}]
+
+
+def test_v2_seed():
+    by = {r["rule_id"]: r for r in RULES}
+    check({"color_ids", "travel_included"} <= set(RULES[0]), "seed has color_ids and travel_included columns")
+    check(len(RULES[0]) == 24 and len(RULES) == 18, "seed is 18 rows x 24 columns", "%d x %d" % (len(RULES), len(RULES[0])))
+    want = {"STEERCO": ("30", "60"), "READOUT": ("30", "60"), "CONFERENCE": ("30", "30"), "DEFAULT": ("0", "10"),
+            "TRAVEL": ("30", "30"), "LUNCH": ("30", "45"), "COFFEE": ("30", "45"), "KICKOFF": ("30", "15"),
+            "WORKING": ("15", "15"), "MC-DAILY": ("0", "0")}
+    for rid, (b, a) in want.items():
+        check((by[rid]["buffer_before_min"], by[rid]["buffer_after_min"]) == (b, a), "seed %s is %s/%s" % (rid, b, a),
+              str((by[rid]["buffer_before_min"], by[rid]["buffer_after_min"])))
+    check(by["FLIGHT"]["buffer_after_min"] == "60", "seed FLIGHT: 60 min after landing")
+    check(by["STEERCO"]["title_keywords"] == "steerco, steering committee, steer co", "seed STEERCO keywords")
+    check(by["CONFERENCE"]["title_keywords"] == "conference", "seed CONFERENCE keyword")
+    check({r["rule_id"] for r in RULES if crbool(r["travel_included"])} == {"LUNCH", "COFFEE", "COFFEE-GOTHAM", "CONFERENCE", "FLIGHT"},
+          "travel already included for lunch, coffee, conference and flights")
+    check(all(not r["color_ids"] for r in RULES), "seed colours start blank (Kendra fills them on 1/4)")
+    c = conf_rows()
+    check(c == [{"name": "CES 2027", "city": "Las Vegas", "start_date": "2027-01-05", "end_date": "2027-01-08", "active": "true"}],
+          "conferences seed is CES 2027, Las Vegas, 1/5-1/8", str(c))
+
+
+def crbool(v):
+    return str(v).strip().lower() in ("true", "yes", "y", "1")
+
+
+IN_PERSON = ["Gotham, 12 E 12th St", "Avra 48th Street", "Avra Madison, 14 E 60th St, New York, NY 10022, USA",
+             "The Venetian Expo, 201 Sands Ave, Las Vegas, NV 89169", "1500 Broadway", "Pilates studio",
+             "Ambassadors Clubhouse", "10 Downing St, London SW1A 2AA", "Le Bernardin restaurant",
+             "Wynn Las Vegas Resort"]
+NOT_IN_PERSON = ["", "Zoom", "https://us02web.zoom.us/j/123456789", "Google Meet", "Microsoft Teams Meeting",
+                 "meet.google.com/abc-defg-hij", "+1 (212) 555-1234", "Phone call", "Kennedy Intl JFK",
+                 "Conference Room 4B", "New York, NY", "TBD", "123 Main St / Zoom", "Webex", "calendly.com/acme",
+                 "Alex to call Pat", "Dial-in: 646 558 8656"]
+
+
+def test_v2_in_person():
+    out, _ = run(engine_js("return [%s.map(crIsInPerson), %s.map(crIsInPerson)];" %
+                           (json.dumps(IN_PERSON), json.dumps(NOT_IN_PERSON))))
+    for loc, v in zip(IN_PERSON, out[0]):
+        check(v is True, "in person: %r" % loc)
+    for loc, v in zip(NOT_IN_PERSON, out[1]):
+        check(v is False, "not in person (when in doubt, no): %r" % loc)
+
+
+FLIGHTS = [  # synthetic, in the formats Vimcal and Gmail use on Alex's calendar
+    ("✈️ Flight DL 607 | JFK to LAS", "", ("JFK", "LAS", "domestic", 75, 90, 0)),
+    ("✈️ Flight | JFK to SCL | LA0533", "", ("JFK", "SCL", "international", 75, 150, 0)),
+    ("✈️ Flight | SCL to PUQ  | LA0083", "", ("SCL", "PUQ", "international", 45, 150, 0)),
+    ("Flight to San Antonio (DL 1166)", "Kennedy Intl JFK", ("JFK", "SAT", "domestic", 75, 90, 0)),
+    ("Flight to Kennedy Intl (DL 1166)", "San Antonio SAT", ("SAT", "JFK", "domestic", 45, 90, 0)),
+    ("B6 1234 LGA to BOS", "", ("LGA", "BOS", "domestic", 30, 90, 0)),
+    ("UA 88 EWR-LHR", "", ("EWR", "LHR", "international", 75, 150, 0)),
+    ("Flight to Vegas", "", ("", "LAS", "domestic", 75, 90, 1)),
+    ("✈️ Flight to Lisbon", "", ("", "", "domestic", 75, 90, 2)),
+]
+NOT_FLIGHTS = ["Q1 2027 planning", "Flight review with Acme", "Intro: JFK office team", "AHB | Calendar Management",
+               "Readout for MCM to LAS team", "Flights of fancy", "CES 2027 prep"]
+
+
+def test_v2_flights():
+    evs = [{"summary": t, "location": l} for t, l, _ in FLIGHTS]
+    out, _ = run(engine_js("return [%s.map(crFlightInfo), %s.map(t => crFlightInfo({ summary: t }))];" %
+                           (json.dumps(evs), json.dumps(NOT_FLIGHTS))))
+    for (title, _, want), got in zip(FLIGHTS, out[0]):
+        ok = got and (got["dep"], got["arr"], got["scope"], got["toAirport"], got["atAirport"], len(got["flags"])) == want
+        check(ok, "flight %r -> %s" % (title, want), str(got))
+    for title, got in zip(NOT_FLIGHTS, out[1]):
+        check(got is None, "not a flight: %r" % title, str(got))
+
+
+def needs(events, rules=None, conferences=None):
+    out, _ = run(engine_js("return %s.map(e => { const n = crBufferNeeds(e, RULES); const c = crClassify(e, RULES); "
+                           "return [c ? c.id : null, n.before.min, n.after.min, n.before.label, n.after.label, n.notes]; });"
+                           % json.dumps(events), rules, conferences))
+    return out
+
+
+def test_v2_classify():
+    d = "2026-12-22"
+    E = lambda title, **kw: ev("x", title, kw.pop("start", iso(d, "10:00")), kw.pop("end", iso(d, "11:00")), **kw)
+    rules = rules_with(STEERCO={"color_ids": "3"}, CONFERENCE={"color_ids": "10"}, READOUT={"color_ids": "3"})
+    cases = [
+        ("colour alone sets the type (no type word)", E("Weekly sync", colorId="3", attendees=GUEST), "READOUT"),
+        ("saved property beats colour", E("Weekly sync", colorId="10",
+            extendedProperties={"private": {"aosMeetingType": "STEERCO"}}, attendees=GUEST), "STEERCO"),
+        ("unknown saved property falls through to colour", E("Weekly sync", colorId="10",
+            extendedProperties={"private": {"aosMeetingType": "NOPE"}}, attendees=GUEST), "CONFERENCE"),
+        ("title keyword still works", E("Acme steerco", attendees=GUEST), "STEERCO"),
+        ("steering committee keyword", E("Q1 Steering Committee", attendees=GUEST), "STEERCO"),
+        ("colour beats title", E("Acme readout", colorId="10", attendees=GUEST), "CONFERENCE"),
+        ("flight beats a title keyword", E("Flight to Las Vegas conference (DL 1)"), "FLIGHT"),
+        ("colour beats flight detection", E("✈️ Flight DL 607 | JFK to LAS", colorId="10"), "CONFERENCE"),
+        ("untyped meeting with a guest is DEFAULT", E("Acme catch-up", attendees=GUEST), "DEFAULT"),
+        ("internal meeting with Kendra is DEFAULT", E("AHB | weekly", attendees=INTERNAL), "DEFAULT"),
+        ("no guests: no DEFAULT", E("Think time"), None),
+        ("only Alex invited: no DEFAULT", E("Think time", attendees=[{"email": "alex@ahbadvisors.com", "self": True}]), None),
+        ("a room is not a guest", E("Think time", attendees=[{"email": "room@resource.calendar.google.com", "resource": True}]), None),
+        ("out of office is never DEFAULT", E("OOO", eventType="outOfOffice", attendees=GUEST), None),
+        ("Mastercard daily stays MC-DAILY", E("FW: P+ Daily Connect", attendees=GUEST), "MC-DAILY"),
+        ("work block stays a block", E("W: Work Block 1", attendees=GUEST), "WORK-BLOCK"),
+    ]
+    out, _ = run(engine_js("return %s.map(e => { const r = crClassify(e, RULES); return r ? r.id : null; });"
+                           % json.dumps([c[1] for c in cases]), rules))
+    for (name, _, want), got in zip(cases, out):
+        check(got == want, "classify: " + name, "%s != %s" % (got, want))
+    # Conferences window (CES 2027, Las Vegas, 1/5-1/8).
+    j = lambda day, **kw: ev("c", kw.pop("title", "Acme catch-up"), iso(day, "10:00"), iso(day, "10:30"), **kw)
+    cases = [
+        ("in the window, outside guest, Vegas location -> CONFERENCE", j("2027-01-06", location="Wynn Las Vegas", attendees=GUEST), "CONFERENCE"),
+        ("conference name in the location", j("2027-01-07", location="CES 2027 booth 4", attendees=GUEST), "CONFERENCE"),
+        ("internal guests only -> DEFAULT", j("2027-01-06", location="Wynn Las Vegas", attendees=INTERNAL), "DEFAULT"),
+        ("after the window -> DEFAULT", j("2027-01-12", location="Wynn Las Vegas", attendees=GUEST), "DEFAULT"),
+        ("Zoom during CES -> DEFAULT", j("2027-01-06", location="Zoom", attendees=GUEST), "DEFAULT"),
+        ("a title keyword wins over the window", j("2027-01-06", title="Lunch with Acme", location="Wynn Las Vegas", attendees=GUEST), "LUNCH"),
+    ]
+    out, _ = run(engine_js("return %s.map(e => { const r = crClassify(e, RULES); return r ? r.id : null; });"
+                           % json.dumps([c[1] for c in cases]), None, conf_rows()))
+    for (name, _, want), got in zip(cases, out):
+        check(got == want, "conference: " + name, "%s != %s" % (got, want))
+    out, _ = run(engine_js("return [crNormalizeConferences(%s).length, crNormalizeConferences([{error: 'x'}]).length, "
+                           "crNormalizeConferences([{ name: 'X', city: 'Y', start_date: '2027-02-02', end_date: '2027-02-01', active: 'true' }]).length,"
+                           "crNormalizeConferences(%s).length];" %
+                           (json.dumps(conf_rows()), json.dumps([dict(conf_rows()[0], active="false")]))))
+    check(out == [1, 0, 0, 0], "Conferences rows: a failed read, a reversed window or an inactive row give no window", str(out))
+
+    # Buffer minutes per side.
+    addr = "Avra Madison, 14 E 60th St, New York, NY 10022"
+    evs = [
+        E("Acme catch-up", attendees=GUEST),                                   # DEFAULT 0/10
+        E("Acme catch-up", attendees=GUEST, location=addr),                    # + travel
+        E("Acme steerco", attendees=GUEST, location=addr),                     # 30+30 / 60+30
+        E("Lunch with Pat", location=addr),                                    # travel included
+        E("Coffee with Pat", location="Gotham, 12 E 12th St"),                 # Gotham 15/15
+        E("FW: P+ Daily Connect", attendees=GUEST, location=addr),             # strict 0/0
+        E("W: Work Block 1", location=addr),                                   # yields
+        E("Pilates", location="Pilates studio"),                               # travel only
+        E("Acme check-in", attendees=GUEST, location=addr),                    # no type buffer, travel
+        E("Acme catch-up", attendees=GUEST, location="Zoom"),                  # no travel
+        E("Acme catch-up", attendees=[GUEST[0] | {"responseStatus": "declined"}, GUEST[1]], location=addr),
+        {"id": "ad", "summary": "Acme day", "start": {"date": d}, "end": {"date": "2026-12-23"}, "location": addr},
+        E("✈️ Flight DL 607 | JFK to LAS"),
+        E("Flight to Vegas"),
+    ]
+    got = needs(evs)
+    want = [("DEFAULT", 0, 10, "", ""), ("DEFAULT", 30, 40, "travel", "30 travel + 10"),
+            ("STEERCO", 60, 90, "30 travel + 30", "30 travel + 60"), ("LUNCH", 30, 45, "", ""),
+            ("COFFEE-GOTHAM", 15, 15, "", ""), ("MC-DAILY", 0, 0, "", ""), ("WORK-BLOCK", 0, 0, "", ""),
+            (None, 30, 30, "travel", "travel"), ("CHECKIN", 30, 30, "travel", "travel"), ("DEFAULT", 0, 10, "", ""),
+            ("DEFAULT", 0, 0, "", ""), (None, 0, 0, "", ""),
+            ("FLIGHT", 165, 60, "75 to JFK + 90 at airport", "after landing"),
+            ("FLIGHT", 165, 60, "75 to airport + 90 at airport, check airports", "after landing")]
+    names = ["default", "default in person", "steerco in person", "lunch at an address", "Gotham coffee",
+             "Mastercard daily", "work block", "personal event at a venue", "check-in in person", "Zoom",
+             "declined", "all-day", "flight", "flight, airport unknown"]
+    for n, w, g in zip(names, want, got):
+        check(tuple(g[:5]) == w, "buffer minutes: " + n, "%s != %s" % (g[:5], w))
+    check(got[13][5] and "departure airport not found" in got[13][5][0], "an unknown airport is flagged", str(got[13]))
+    # Switches: TRAVEL or DEFAULT inactive.
+    off = needs(evs[:2], rules_with(TRAVEL={"active": "false"}))
+    check([tuple(x[1:3]) for x in off] == [(0, 10), (0, 10)], "TRAVEL inactive: no travel added", str(off))
+    off = needs(evs[:1], rules_with(DEFAULT={"active": "false"}))
+    check(off[0][:3] == [None, 0, 0], "DEFAULT inactive: untyped meetings get nothing", str(off))
+    off = needs(evs[12:13], rules_with(FLIGHT={"active": "false"}))
+    check(off[0][0] != "FLIGHT" and off[0][1] == 0, "FLIGHT inactive: no airport buffer", str(off))
+
+
+def test_v2_r2c():
+    d = "2026-12-18"   # Friday
+    addr = "1500 Broadway, New York, NY 10036"
+    busy = [ev("ip", "Acme catch-up", iso(d, "12:00"), iso(d, "13:00"), location=addr, attendees=GUEST),
+            ev("fl", "✈️ Flight DL 607 | JFK to LAS", iso("2026-12-21", "15:00"), iso("2026-12-21", "18:00")),
+            ev("st", "Acme steerco", iso("2026-12-22", "10:00"), iso("2026-12-22", "11:00"), attendees=GUEST)]
+    windows = [(_dt(iso(d, "11:30")), _dt(iso(d, "13:40"))),                       # 30 before, 30+10 after
+               (_dt(iso("2026-12-21", "12:15")), _dt(iso("2026-12-21", "19:00"))),  # 165 before, 60 after
+               (_dt(iso("2026-12-22", "09:30")), _dt(iso("2026-12-22", "12:00")))]  # 30 / 60
+    total = 0
+    for mtype, known in (("other", True), ("intro", False), ("bd", True), ("check-in", True)):
+        o = r2c(mtype, busy, sender_known=known, all_slots=True)
+        for s in o["slots"]:
+            a, b = _dt(s["startISO"]), _dt(s["endISO"])
+            total += 1
+            hit = [w for w in windows if a < w[1] and b > w[0]]
+            check(not hit, "R2c never offers a time inside a C2 buffer (%s, %s %s)" % (mtype, s["Date"], s["Start"]))
+    check(total > 50, "R2c v2 buffer check covers a meaningful number of times", str(total))
+    o = r2c("intro", busy, sender_known=False, all_slots=True)
+    fri = [s["Start"] for s in o["slots"] if s["Date"].startswith("Friday, December 18")]
+    check("11:00 AM ET" in fri and "2:00 PM ET" in fri and "1:30 PM ET" not in fri,
+          "R2c keeps travel clear around an in-person meeting (30 before, 40 after)", str(fri))
+    o = r2c("steerco", [], duration=60)
+    check(o["ruleId"] == "STEERCO" and "30 min clear before, 60 after" in o["ruleNote"], "R2c knows the steerco type", o["ruleNote"])
+    wf = load("r2c-scheduling-draft-assistant.json")
+    check(wf["connections"]["Get Calendar Rules"]["main"][0][0]["node"] == "Get Conferences" and
+          wf["connections"]["Get Conferences"]["main"][0][0]["node"] == "Slot Engine (Code)", "R2c reads Conferences before slots")
+    gc = [n for n in wf["nodes"] if n["name"] == "Get Conferences"][0]
+    check(gc.get("onError") == "continueRegularOutput" and "Conferences_Table_Id" in json.dumps(gc),
+          "R2c Conferences read is optional (continues without the table)")
+    schema = json.loads([n for n in wf["nodes"] if n["name"] == "Extract Parser"][0]["parameters"]["inputSchema"])
+    check({"steerco", "conference"} <= set(schema["properties"]["Meeting type"]["enum"]), "R2c extract knows steerco and conference")
+    sm = [n for n in wf["nodes"] if n["name"] == "Extract with AI"][0]["parameters"]["options"]["systemMessage"]
+    check(sm.count('ALSO RETURN "Meeting type"') == 1 and "- steerco:" in sm, "R2c addendum replaced once, not stacked")
+    cl = json.dumps([n for n in wf["nodes"] if n["name"] == "Classify with AI"][0]["parameters"])
+    check("$('Flatten Messages').first().json.messagesText" in cl, "R2c keeps the 12/25 classifier fix")
+    check([n["parameters"]["path"] for n in wf["nodes"] if n["type"].endswith("webhook")] ==
+          ["d3f7a9c2-6b1e-4a80-9d54-scheduling2c01"], "R2c webhook path unchanged")
+    # With the Conferences table missing (node errored), the slot engine still runs.
+    nodes = {"Search Window Fields": [{"durationMinutes": 30, "searchStartDate": "2026-12-16", "searchEndDate": "2026-12-30"}],
+             "Extract with AI": [{"output": {"Meeting type": "other"}}], "Aggregate Busy Events": [{"data": busy}],
+             "Get Calendar Rules": RULES, "Get Conferences": [{"error": {"message": "variable missing"}}]}
+    out, _ = run(code_of(wf, "Slot Engine (Code)"), nodes=nodes, now=NOW_MS)
+    check(out[0]["json"]["slotCount"] == 3, "R2c works when the Conferences read failed")
+
+
+def untyped_js():
+    src = os.path.join(REPO, "n8n", "code-nodes")
+    with open(os.path.join(src, "calendar-rules-engine.js"), encoding="utf-8") as a, \
+            open(os.path.join(src, "c1-untyped-list.js"), encoding="utf-8") as b:
+        return a.read() + "\n" + b.read()
+
+
+def test_v2_untyped_list_off():
+    c1 = load("c1-calendar-rule-check.json")
+    check(not any("Untyped" in n["name"] for n in c1["nodes"]), "the Slack morning list is off in C1 (replaced by C3)")
+    # The code is kept; it still runs (source, not shipped).
+    now = 1797238800000 + 86400000   # Tue 2026-12-15 09:00Z
+    up = "2026-12-15T12:00:00Z"
+    mk = lambda i, title, a, b, **kw: dict(ev(i, title, iso("2026-12-22", a), iso("2026-12-22", b),
+                                              updated=up, created=up, attendees=GUEST), **kw)
+    evs = [mk("a", "Acme review", "10:00", "11:00"), mk("b", "Quick sync", "12:00", "12:30"),
+           mk("c", "AHB | weekly", "14:00", "15:00", attendees=INTERNAL),
+           mk("d", "Acme weekly", "15:00", "16:00", recurringEventId="series1"), mk("e", "Acme readout", "16:00", "17:00")]
+    out, st = run(untyped_js(), nodes={"Get Calendar Rules (Untyped)": RULES}, inp=evs, now=now)
+    t = out[0]["json"]["text"] if out else ""
+    check(out and out[0]["json"]["count"] == 4 and "Acme readout" not in t and "other meeting" not in t,
+          "untyped list: every untyped meeting, no importance filter (flag off)", t)
+    js = untyped_js().replace("const ONLY_LIKELY_IMPORTANT = false;", "const ONLY_LIKELY_IMPORTANT = true;")
+    out_f, _ = run(js, nodes={"Get Calendar Rules (Untyped)": RULES}, inp=evs, now=now)
+    t = out_f[0]["json"]["text"] if out_f else ""
+    check(out_f and out_f[0]["json"]["count"] == 1 and "3 other meetings got the default 10-minute buffer" in t,
+          "untyped list: the importance filter still works behind its flag", t)
+    out2, _ = run(untyped_js(), nodes={"Get Calendar Rules (Untyped)": RULES}, inp=evs, now=now, static=st)
+    check(out2 == [], "untyped list does not repeat a meeting")
+
+
+def test_v2_c2_state_rows():
+    """C2-STATE-TABLE.md rows S46-S54 (v2 types, travel, flights). Check names start with the row id."""
+    d = "2026-12-22"
+    addr = "Avra Madison, 14 E 60th St, New York, NY 10022"
+    sums = lambda plan: sorted((a["op"], a["side"], a.get("body", {}).get("summary", "") if a.get("body") else "",
+                                a["line"].split("(")[-1].rstrip(")")) for a in plan["actions"])
+    # S46 untyped meeting with a guest: one 10-minute after buffer.
+    m = ev("D1", "Acme catch-up", iso(d, "10:00"), iso(d, "11:00"), attendees=GUEST)
+    plan, _ = c2_plan([m], [m], None, vars=C2_LIVE, static={})
+    check([(a["op"], a["side"]) for a in plan["actions"]] == [("create", "after")] and
+          "11:00 AM–11:10 AM (10 min)" in plan["dmText"], "S46 untyped meeting gets a 10-minute after buffer", plan["dmText"])
+    # S47 never DEFAULT: no guest, declined, Alex Time, Mastercard daily, all-day.
+    for name, e in (("no guest", ev("N1", "Think time", iso(d, "10:00"), iso(d, "11:00"))),
+                    ("declined", ev("N2", "Acme catch-up", iso(d, "10:00"), iso(d, "11:00"),
+                                    attendees=[GUEST[0] | {"responseStatus": "declined"}, GUEST[1]])),
+                    ("Alex Time", ev("N3", "P: ALEX TIME", iso(d, "10:00"), iso(d, "11:00"), attendees=GUEST)),
+                    ("Mastercard daily", ev("N4", "FW: P+ Daily Connect", iso(d, "09:00"), iso(d, "09:30"), attendees=GUEST)),
+                    ("all-day", {"id": "N5", "summary": "Acme", "status": "confirmed", "start": {"date": d},
+                                 "end": {"date": "2026-12-23"}, "attendees": GUEST})):
+        plan, _ = c2_plan([e], [e], None, vars=C2_LIVE, static={})
+        check(plan["actions"] == [], "S47 no default buffer: " + name, str(plan["actions"]))
+    # S48 in person: one buffer per side, travel + type, labelled; lunch keeps 30/45.
+    s = ev("ST", "Acme steerco", iso(d, "13:00"), iso(d, "14:00"), attendees=GUEST, location=addr)
+    plan, _ = c2_plan([s], [s], None, vars=C2_LIVE, static={})
+    bodies = {a["side"]: a["body"]["summary"] for a in plan["actions"] if a["op"] == "create"}
+    check(bodies == {"before": "Buffer: Acme steerco (30 travel + 30)", "after": "Buffer: Acme steerco (30 travel + 60)"},
+          "S48 in-person steerco: travel + type in one buffer per side, labelled", str(bodies))
+    check("12:00 PM–1:00 PM (60 min)" in plan["dmText"] and "2:00 PM–3:30 PM (90 min)" in plan["dmText"],
+          "S48 in-person steerco: 60 before, 90 after", plan["dmText"])
+    l = ev("LU", "Lunch with Pat", iso(d, "12:30"), iso(d, "13:30"), location=addr)
+    plan, _ = c2_plan([l], [l], None, vars=C2_LIVE, static={})
+    check(sorted(a["body"]["summary"] for a in plan["actions"]) == ["Buffer: Lunch with Pat"] * 2 and
+          "12:00 PM–12:30 PM (30 min)" in plan["dmText"] and "1:30 PM–2:15 PM (45 min)" in plan["dmText"],
+          "S48 lunch at an address keeps 30/45 (travel included)", plan["dmText"])
+    # S49 an address is added to a meeting that already has its buffers: same sides, moved and retitled.
+    cal = FakeCal([m])
+    c2_converge(cal, "D1")
+    after_id = cal.by_side("D1")["after"][0]["id"]
+    cal.ev["D1"]["location"] = addr
+    runs = c2_converge(cal, "D1")
+    sides = cal.by_side("D1")
+    check(runs is not None and sorted(runs[0]) == ["create", "move"] and sides["after"][0]["id"] == after_id and
+          sides["after"][0]["summary"] == "Buffer: Acme catch-up (30 travel + 10)" and
+          sides["before"][0]["summary"] == "Buffer: Acme catch-up (travel)",
+          "S49 address added: the after buffer grows in place, a before buffer is added", str(c2_state(cal, "D1")))
+    check(not any(k.startswith("aosBufferSuppressed") and v == "1" for k, v in cal.priv("D1").items()), "S49 nothing suppressed")
+    # S50 a colour turns a DEFAULT meeting into a steerco (rules with a colour for STEERCO).
+    global RULES
+    saved = RULES
+    try:
+        RULES = rules_with(STEERCO={"color_ids": "3"})
+        cal = FakeCal([m])
+        c2_converge(cal, "D1")
+        cal.ev["D1"]["colorId"] = "3"
+        runs = c2_converge(cal, "D1")
+        check(runs is not None and sorted(runs[0]) == ["create", "move"], "S50 colour set: steerco buffers replace the default", str(runs))
+        c2_ok(cal, "D1", {"before": ("14:30", "15:00"), "after": ("16:00", "17:00")}, "S50 colour set")
+        # S51 C3 writes aosMeetingType: it wins over the colour.
+        cal.patch_private("D1", {"aosMeetingType": "DEFAULT"})
+        runs = c2_converge(cal, "D1")
+        check(runs is not None and sorted(runs[0]) == ["move", "retire"], "S51 saved type DEFAULT beats the steerco colour", str(runs))
+        c2_ok(cal, "D1", {"after": ("16:00", "16:10")}, "S51 saved type")
+    finally:
+        RULES = saved
+    # S52 flights: before = travel to the airport + time there, after = 60 min.
+    f = ev("FL", "✈️ Flight | JFK to SCL | LA0533", "2027-01-18T20:15:00-05:00", "2027-01-19T05:50:00-05:00")
+    plan, _ = c2_plan([f], [f], None, vars=C2_LIVE, static={})
+    b = {a["side"]: (a["body"]["summary"], a["line"]) for a in plan["actions"]}
+    check(b["before"][0] == "Buffer: ✈️ Flight | JFK to SCL | LA0533 (75 to JFK + 150 at airport)" and "(225 min)" in b["before"][1],
+          "S52 international flight from JFK: 225 min before", str(b))
+    check("(60 min)" in b["after"][1] and b["after"][0].endswith("(after landing)"), "S52 60 min after landing", str(b))
+    u = ev("FU", "Flight to Vegas", iso(d, "15:00"), iso(d, "18:00"))
+    plan, _ = c2_plan([u], [u], None, vars={}, static={})
+    check("(165 min)" in plan["dmText"] and ":warning: flight: departure airport not found" in plan["dmText"],
+          "S52 unknown airport: domestic, 75 min, flagged in the DM", plan["dmText"])
+    # S53 a video location never adds travel.
+    z = ev("Z1", "Acme catch-up", iso(d, "10:00"), iso(d, "11:00"), attendees=GUEST, location="https://zoom.us/j/1")
+    plan, _ = c2_plan([z], [z], None, vars=C2_LIVE, static={})
+    check([(a["op"], a["side"]) for a in plan["actions"]] == [("create", "after")] and "(10 min)" in plan["dmText"],
+          "S53 Zoom location: default buffer only", plan["dmText"])
+    # S54 a meeting inside the CES window: CONFERENCE 30/30, no extra travel.
+    c = ev("CE", "Acme catch-up", iso("2027-01-06", "10:00"), iso("2027-01-06", "10:30"), attendees=GUEST,
+           location="Wynn Las Vegas, 3131 S Las Vegas Blvd, Las Vegas, NV 89109")
+    plan, _ = c2_plan([c], [c], None, vars=C2_LIVE, static={}, confs=conf_rows())
+    check("9:30 AM–10:00 AM (30 min)" in plan["dmText"] and "10:30 AM–11:00 AM (30 min)" in plan["dmText"],
+          "S54 CES meeting: 30/30 from the Conferences window", plan["dmText"])
+    plan, _ = c2_plan([c], [c], None, vars=C2_LIVE, static={}, confs=[{"error": {"message": "no table"}}])
+    check("(40 min)" in plan["dmText"] and "(30 min)" in plan["dmText"],
+          "S54 Conferences table missing: the meeting is DEFAULT plus travel", plan["dmText"])
+    c2 = load("c2-calendar-buffers.json")
+    nx = lambda n: [x["node"] for x in c2["connections"][n]["main"][0]]
+    check(nx("Get Calendar Rules") == ["Get Conferences"] and nx("Get Conferences") == ["Get Nearby Events"],
+          "S54 C2 reads Conferences between the rules and the nearby events")
+
+
+C3_FIELD = "mt-field"
+C3_OPTIONS = [{"id": "o-steer", "name": "Steerco", "orderindex": 0}, {"id": "o-read", "name": "Readout", "orderindex": 1},
+              {"id": "o-kick", "name": "Kickoff", "orderindex": 2}, {"id": "o-work", "name": "Working session", "orderindex": 3},
+              {"id": "o-conf", "name": "Conference", "orderindex": 4}, {"id": "o-reg", "name": "Regular", "orderindex": 5},
+              {"id": "o-x", "name": "Lunch-ish", "orderindex": 6}]
+
+
+def c3_task(tid, value, gcal, updated="1700000000000"):
+    fields = [{"id": C3_FIELD, "name": "Meeting type", "type": "drop_down", "value": value,
+               "type_config": {"options": C3_OPTIONS}}]
+    if gcal is not None:
+        fields.append({"id": "f776c228-cef3-4405-aad5-0b279e2dcb8f", "name": "gCal ID", "type": "short_text", "value": gcal})
+    return {"id": tid, "name": "[2026-12-22] Acme " + tid, "url": "https://app.clickup.com/t/" + tid,
+            "date_updated": updated, "custom_fields": fields}
+
+
+def test_c3():
+    wf = load("c3-meeting-type-sync.json")
+    plan_js, decide_js, remember_js = (code_of(wf, n) for n in ("Plan Type Sync", "Decide Type Writes", "Remember Writes"))
+    V = {"ClickUp_Meeting_Type_Field_Id": C3_FIELD}
+
+    def plan(tasks, vars=None, static=None, pages=None):
+        inp = pages if pages is not None else [{"tasks": tasks}]
+        out, st = run(plan_js, inp=inp, vars=V if vars is None else vars, static=static if static is not None else {})
+        return [o["json"] for o in out], st
+
+    # Mapping: every dropdown option, by orderindex and by option id.
+    tasks = [c3_task("t%d" % i, i, "g%d" % i) for i in range(6)] + [c3_task("tid", "o-read", "gid")]
+    p, _ = plan(tasks)
+    check([x["ruleId"] for x in p] == ["STEERCO", "READOUT", "KICKOFF", "WORKING", "CONFERENCE", "DEFAULT", "READOUT"],
+          "C3 maps Steerco/Readout/Kickoff/Working session/Conference/Regular to rule ids", str([x["ruleId"] for x in p]))
+    check(all(not x.get("problem") for x in p) and [x["gcalId"] for x in p][:2] == ["g0", "g1"], "C3 reads the gCal ID field")
+    # Two pages, one duplicate task: each task once.
+    p, _ = plan(None, pages=[{"tasks": tasks[:2]}, {"tasks": tasks[1:3]}])
+    check([x["taskId"] for x in p] == ["t0", "t1", "t2"], "C3 reads every page and de-duplicates tasks", str(p))
+    # Unknown option, custom map, missing gCal ID, empty field, no field id.
+    p, _ = plan([c3_task("u", 6, "gu")])
+    check(len(p) == 1 and p[0]["problem"] == "unknown option" and not p[0]["ruleId"], "C3: an unknown option is a problem, never written", str(p))
+    p, _ = plan([c3_task("u", 6, "gu")], vars=dict(V, Meeting_Type_Option_Map='{"o-x": "lunch"}'))
+    check(p[0]["ruleId"] == "LUNCH" and not p[0].get("problem"), "C3: Meeting_Type_Option_Map adds or overrides an option", str(p))
+    p, _ = plan([c3_task("m", 0, None), c3_task("m2", 0, "  ")])
+    check([x["problem"] for x in p] == ["no gCal ID on the task"] * 2, "C3: a task with no gCal ID is a problem", str(p))
+    p, _ = plan([c3_task("e", None, "ge"), c3_task("e2", "", "ge2")])
+    check(p == [], "C3: tasks with the field empty are ignored")
+    p, _ = plan(tasks, vars={})
+    check(p == [], "C3 does nothing until ClickUp_Meeting_Type_Field_Id is set")
+    p, _ = plan(tasks, vars={"ClickUp_Meeting_Type_Field_Id": "pending"})
+    check(p == [], "C3 does nothing while the field id is 'pending'")
+    p, _ = plan(None, pages=[{"tasks": [{"id": "bad", "name": "x", "custom_fields": "garbage"}]}])
+    check(p == [], "C3: a malformed task is skipped, not fatal", str(p))
+
+    def decide(plans, reads, vars=None, static=None):
+        out, st = run(decide_js, nodes={"Plan Type Sync": plans}, inp=reads, vars=vars or {},
+                      static=static if static is not None else {})
+        return out[0]["json"], st
+
+    ev_ = lambda gid, mt=None, **kw: dict({"id": gid, "summary": "Acme review", "status": "confirmed",
+                                           "extendedProperties": {"private": dict({"aosBufferMade_after": "b1"},
+                                                                                  **({"aosMeetingType": mt} if mt else {}))}}, **kw)
+    p, st = plan([c3_task("t0", 0, "g0"), c3_task("t1", 1, "g1"), c3_task("u", 6, "gu"), c3_task("m", 0, None),
+                  c3_task("dl", 2, "gdel"), c3_task("cx", 2, "gcx")])
+    reads = [ev_("g0"), ev_("g1", "READOUT"), {"error": {"message": "404"}}, {"error": {"message": "404"}},
+             {"error": {"message": "410 - Resource has been deleted", "httpCode": "410"}}, ev_("gcx", status="cancelled")]
+    # Plan only (default): nothing written, Kendra is told once.
+    d, st2 = decide(p, reads, static=st)
+    check(d["apply"] is False and d["writes"] == [] and d["anyWrites"] is False, "C3 is plan only unless Meeting_Type_Sync_Apply is 'true'")
+    check("Acme review: STEERCO" in d["dmText"] and "Nothing was written" in d["dmText"], "C3 plan-only DM lists the would-be write", d["dmText"])
+    check(d["dmText"].count("READOUT") == 0, "C3: an event already carrying the type is not listed (idempotent)", d["dmText"])
+    for why in ('unknown option ("Lunch-ish")', "no gCal ID on the task", "the calendar event was deleted"):
+        check(why in d["dmText"], "C3 tells Kendra: " + why, d["dmText"])
+    check(d["dmText"].count("the calendar event was deleted") == 2, "C3: a cancelled or purged event is skipped", d["dmText"])
+    d2, _ = decide(p, reads, static=st2)
+    check(d2["anyDm"] is False, "C3 does not repeat the same plan or problem within a day", d2["dmText"])
+    for v in ("True", " true", "yes"):
+        dv, _ = decide(p, reads, vars={"Meeting_Type_Sync_Apply": v})
+        check(dv["apply"] is False, "C3: only exactly 'true' applies (%r stays plan only)" % v)
+    # Apply: one PATCH body per change, only the aosMeetingType key.
+    d, st3 = decide(p, reads, vars={"Meeting_Type_Sync_Apply": "true"}, static=st)
+    check([w["gcalId"] for w in d["writes"]] == ["g0"], "C3 applies only the event whose type differs", str(d["writes"]))
+    check(d["writes"][0]["body"] == {"extendedProperties": {"private": {"aosMeetingType": "STEERCO"}}},
+          "C3 writes only aosMeetingType (no title, no other key)", str(d["writes"][0]["body"]))
+    check(st3["c3Done"].get("t1", {}).get("v") == "READOUT", "C3 remembers a task whose event already has the type")
+    # Change of type on an already-typed event writes the new value.
+    d, _ = decide([dict(p[1], ruleId="STEERCO")], [ev_("g1", "READOUT")], vars={"Meeting_Type_Sync_Apply": "true"})
+    check([w["body"]["extendedProperties"]["private"]["aosMeetingType"] for w in d["writes"]] == ["STEERCO"],
+          "C3 overwrites a different saved type")
+    # Remember after a successful PATCH, then the next Plan skips both tasks (no event read).
+    out, st4 = run(remember_js, nodes={"Split Writes": d["writes"] and [dict(d["writes"][0], gcalId="g1", taskId="t1")]},
+                   inp=[ev_("g1", "STEERCO")], static=st3)
+    check(out[0]["json"]["remembered"] == 1 and st4["c3Done"]["t1"]["v"] == "STEERCO", "C3 remembers a successful write")
+    p2, _ = plan([c3_task("t1", 0, "g1")], static=st4)
+    check(p2 == [], "C3: a remembered task with no change is not read again (idempotent)", str(p2))
+    p3, _ = plan([c3_task("t1", 0, "g1", updated="1800000000000")], static=st4)
+    check(len(p3) == 1, "C3: an edited task is checked again", str(p3))
+    out, st5 = run(remember_js, nodes={"Split Writes": [{"gcalId": "g9", "taskId": "t9", "ruleId": "KICKOFF", "version": "1"}]},
+                   inp=[ev_("g9", "READOUT")], static={})
+    check(out[0]["json"]["remembered"] == 0, "C3 does not remember a write the event does not show")
+    # Wiring and safety.
+    check(wf.get("active") is False, "C3 ships inactive")
+    writers = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.httpRequest" and n["parameters"].get("method") in ("POST", "PATCH", "PUT", "DELETE")]
+    check([n["name"] for n in writers] == ["Set Meeting Type"], "C3 has one calendar writer", str([n["name"] for n in writers]))
+    con = wf["connections"]
+    nx = lambda n, o=0: [x["node"] for x in con[n]["main"][o]]
+    check(nx("Apply Writes?") == ["Split Writes"] and nx("Split Writes") == ["Set Meeting Type"] and
+          nx("Set Meeting Type", 1) == ["DM Kendra (Set Meeting Type Failed)"], "C3 write path: apply gate, then PATCH, failures DM Kendra")
+    check(nx("Field Id Set?") == ["Get Agenda Tasks"], "C3 reads ClickUp only once the field id is set")
+    trig = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.scheduleTrigger"][0]
+    check(trig["parameters"]["rule"]["interval"][0] == {"field": "minutes", "minutesInterval": 15}, "C3 runs every 15 minutes")
+    get = [n for n in wf["nodes"] if n["name"] == "Get Agenda Tasks"][0]
+    check("list/901107582941/task" in get["parameters"]["url"] and "IS NOT NULL" in json.dumps(get["parameters"]),
+          "C3 reads the [R2a] agenda list, only tasks with the field set")
+    gev = [n for n in wf["nodes"] if n["name"] == "Get Event"][0]
+    check(gev.get("onError") == "continueRegularOutput", "C3: a missing event does not stop the run")
+    dms = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.slack"]
+    check(dms and all(n["parameters"]["user"]["value"] == "U09M2QMJACF" for n in dms), "C3 DMs only Kendra")
+    check(not any(n["type"].endswith("webhook") for n in wf["nodes"]), "C3 has no webhook")
+
+
 def _dt(s):
     from datetime import datetime
     return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
@@ -1373,10 +1869,12 @@ def main():
                 test_preclose_round4, test_c2_state_table) if HAS_C2 else ()
     if not HAS_C2:
         print("C2 not in this checkout: C2 and R2d checks skipped")
+    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c,
+                test_v2_untyped_list_off) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3,) if HAS_C3 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
               test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
               test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,
-              test_preclose_round3, test_dst) + c2_tests:
+              test_preclose_round3, test_dst) + c2_tests + v2_tests:
         try:
             t()
         except Exception as e:  # a crash is a failure, not a skip
