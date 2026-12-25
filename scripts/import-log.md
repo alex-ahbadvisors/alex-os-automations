@@ -195,3 +195,20 @@
 - **Import**: into a new blank workflow, inactive. Success = one Slack summary with non-zero scanned counts for both tables.
 - **Unverified until the first apply**: whether the `updatedAt` equality filter matches on this instance. If it does not, every candidate reports changed/gone and nothing is written.
 - **Rollback**: deactivate [7]; nothing else depends on it.
+
+## [8] Daily Brief: ClickUp paging + Source Health names the failed relay — 2026-12-25 (prepared, not imported)
+
+- **Why**: studio-orch brief inventory, 12/24. (1) `CU: My Tasks (Alex)` fetched one 100-task page with no paging, so the brief always read "100 overdue". (2) When the News Brief or Notification summary relay missed a day, the brief said only "Not available", and Source Health showed it green ("no doc found for today").
+- **Change** (base: auto-export 5eec83e, the live version as of 12/16):
+  - `CU: My Tasks (Alex)`: HTTP Request pagination, `page` = `$pageCount`, stops on `last_page` or a short page, 20 pages max (2,000 tasks), 250 ms between calls.
+  - `Categorize My Tasks`: reads every page, removes duplicate ids, returns `fetch` = pages, tasks and truncated.
+  - `GDrive: Get Today's News Brief` / `GDrive: Get Yesterday Notifications`: Advanced Search over the last 30 days (`name contains … and modifiedTime > …`), return all, always output data.
+  - `Format News Doc` / `Format Notif Doc`: pick the expected day's doc by its `[YYYY-MM-DD]` title, and return `feed` with the relay name, the expected date and the last date it worked.
+  - `Deterministic Assembly`: the News section names the relay, the missing date and the last date it worked, with a link to that last doc. Source Health has a third state: amber for a feed that ran but has a gap (a missing doc, or task paging stopped at 20 pages). Red stays "FEED DID NOT RUN".
+  - Workflow setting `timezone` = `America/New_York` restored. #19 set it, but the live export has none, so the 07:45 cron runs in the instance's zone.
+- **Validator**: 0 high, 3 medium. The 3 mediums are the same P011 findings already present on main (`Filter & Format Emails`, `Collect Artifact URLs`), so this change adds none.
+- **Tests**: `NODE_PATH=<luxon 3> node scripts/tests/daily-brief-paging-health.test.cjs`, 15 checks, all pass. Covers 3 pages with a duplicate (236 tasks, not 100), truncation at 20 pages, an empty response, today's doc found among 30 days, a 3-day gap, no history, the end-to-end Markdown for each state, and an unchanged red for a node that never ran. `python3 scripts/tests/test_daily_brief_contract.py` passes; it failed on main only because the timezone was missing.
+- **C1 interaction**: the #22 `Calendar Rule Line` patch is not in the live export. `scripts/build-calendar-workflows.py` still finds its anchor exactly once in this file, so C1 can be re-applied on top later.
+- **Expect after import**: the overdue count goes up to the true number (more than 100), not down. Every overdue task is still listed in the brief.
+- **Unverified until the first run**: that Drive v3 Advanced Search applies the folder filter alongside the raw query, and that ClickUp returns `last_page` on `/team/{id}/task`. If `last_page` is missing, the short-page rule still stops it.
+- **Rollback**: re-import `git show 5eec83e:n8n-workflows/8-daily-brief.json` into [8], then Publish.
