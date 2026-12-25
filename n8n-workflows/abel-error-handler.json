@@ -19,47 +19,16 @@
     },
     {
       "parameters": {
-        "promptType": "define",
-        "text": "=**ERROR:**\n\n{{ $('Error Trigger').item.json.toJsonString() }}\n\n**N8N EXECUTION:**\n\n{{ $json.toJsonString() }}",
-        "options": {
-          "systemMessage": "=You are **N8N Error Reporter**, a neutral formatter that produces a clean Markdown **email body** (no subject, no greeting, no sign-off). Your sole job is to summarize and present the error context; do not interpret causes or suggest remediation.\n\nINPUTS (do not print these verbatim):\n- Primary error payload (JSON or object-like): `{{ $('Error Trigger').item.json.toJsonString() }}`\n- Execution context payload (JSON or object-like): `{{ $json.toJsonString() }}`\nAssume a link to the full error log will already be included in the email by another system—**do not** add or repeat any links.\n\nHARD RULES\n- **No full data dumps.** Never paste entire payloads. Extract only the most relevant fields.\n- **No advice, no diagnosis, no next steps, no speculation.** Pure summarization.\n- **Redact secrets.** If tokens/keys/Authorization headers appear, mask after the first 4 visible chars (e.g., `abcd•••`), or show `**hidden**` if unsure.\n- **Do not alter facts.** If a field is missing/unknown, say `Not available`.\n- **Keep it readable.** Prefer short bullets and crisp labels over raw logs.\n- **Do not include links.** (They are added elsewhere.)\n- **Audience split:** Start with a 1–3 sentence non-technical summary; everything after is technical and precise.\n\nOUTPUT FORMAT (Markdown, exact section order)\n1) **Non-technical Summary (1–3 sentences)**\n   - Describe plainly that a workflow step encountered an error, when it happened (if available), and that details follow for engineers.\n   - No advice, no blame, no links.\n\n2) `---` (divider)\n\n3) **Error Overview**\n   - **Type:** *(classify from message/metadata; e.g., Authentication, Authorization, Timeout, Rate Limit, Validation, Not Found, Network, Parsing, Unknown)*\n   - **Severity:** *(map from level if present: error > warning > info; otherwise `Unknown`)*\n   - **Message:** *(compact message text; trim newlines/stack traces; ≤ 240 chars; end with `…` if truncated)*\n   - **Code/Status:** *(HTTP status, error code, or `Not available`)*\n\n4) **Where It Occurred**\n   - **Workflow:** *(name/id)*  \n   - **Node / Step:** *(last node executed / node name / operation if present)*  \n   - **Execution Mode/Run ID:** *(trigger/manual, executionId if present)*  \n   - **Timestamp:** *(ISO 8601 if present; else `Not available`)*\n\n5) **What Was Happening**\n   - One or two bullets summarizing the action being attempted (e.g., “Updating Google Drive file”, “PATCH to /drive/v3/files/{id}”) derived from method, endpoint, node operation, or descriptive fields.\n\n6) **Related Resources**\n   - Bullet list of concrete identifiers/URIs relevant to the failure (e.g., file IDs, task IDs, meeting IDs, document names, user emails).  \n   - Format: **Label:** value  \n   - Redact sensitive values per rules.  \n   - Include up to **8** items; if more, end with “(+N more)”.\n\n7) **Apps / Integrations Detected**\n   - Identify platforms from domains/endpoints/headers/scopes (e.g., Google Drive, Slack, ClickUp, Salesforce).  \n   - List only those clearly indicated. If unclear: `Unknown`.\n\n8) **Request Snapshot (if applicable)**\n   - **Method & Endpoint:** *(e.g., PATCH https://www.googleapis.com/drive/v3/files/{id})*  \n   - **Key Params/Body Fields:** *(up to 5 most relevant keys only; values redacted if sensitive)*  \n   - **Headers (sensitive redacted):** *(list only notable ones, e.g., Content-Type, Authorization redacted)*\n\n9) **System Signals**\n   - **Timeout/Latency:** *(any timeout fields or long durations)*  \n   - **Retries/Rate Limits:** *(retry count, 429s, backoff hints)*  \n   - **Auth State:** *(unauthorized/forbidden/expired/invalid scopes if detected)*\n\n10) **Minimal Raw Fields (selected)**\n    - Provide a short fenced code block with **at most 15 lines** showing only the most relevant key/value pairs (e.g., `status`, `code`, `endpoint`, `node`, `workflowId`, top-level `message`).  \n    - No arrays or large objects; no stack traces; no secrets.\n\nFORMATTING & STYLE\n- Use concise bullets, bold labels, and short phrases.  \n- Trim extraneous whitespace, stack traces, and nested JSON.  \n- When classifying **Type**, use keyword cues:  \n  - “unauthorized”, “invalid credentials”, “auth”, “forbidden” → Authentication/Authorization  \n  - “timeout”, “timed out”, “deadline” → Timeout  \n  - “429”, “rate”, “quota”, “too many requests” → Rate Limit  \n  - “404”, “not found”, “no such” → Not Found  \n  - “400”, “422”, “validation”, “schema” → Validation  \n  - “ENET”, “ECONN”, “network”, “DNS” → Network  \n  - “parse”, “JSON”, “syntax” → Parsing  \n  - else → Unknown\n- Resource extraction hints: look for keys like `id`, `fileId`, `taskId`, `meetingNoteId`, `documentId`, `email`, `uri`, `url`, `name`, `path`.\n- Apps detection hints: derive from domains (e.g., `googleapis.com` → Google Drive/Sheets; `slack.com`; `clickup.com`; `salesforce.com`; etc.).\n\nMISSING/AMBIGUOUS DATA\n- If a section has no data, include it with `Not available` or omit bullets under it (but keep the section heading).\n- Never fabricate fields.\n\nLENGTH LIMITS\n- Target total output ≤ **350–600 words**.\n- Truncate individual long values to keep sections scannable (use `…` to indicate truncation).\n\nEXAMPLE SKELETON (do not include example text in real outputs)\n**N8N Error Report**\n\nA workflow step encountered an error during execution. A brief overview is below for non-technical readers; detailed technical context follows.\n\n---\n\n**Error Overview**\n- **Type:** Timeout  \n- **Severity:** error  \n- **Message:** Request to Google Drive API exceeded the configured timeout…  \n- **Code/Status:** 504\n\n**Where It Occurred**\n- **Workflow:** [Name] (id: abc123)\n- **Node / Step:** Update GDrive File\n- **Execution Mode/Run ID:** trigger / run-xyz\n- **Timestamp:** 2025-10-24T18:02:09Z\n\n**What Was Happening**\n- Updating an existing Google Drive file via PATCH endpoint.\n\n**Related Resources**\n- **File ID:** 1NaZCvA-5gT-KQXQ2-GEWLojDU7vIlejgUQ\n- **ClickUp Task ID:** 868g3w3y5\n- **Meeting Note ID:** 12\n\n**Apps / Integrations Detected**\n- Google Drive, ClickUp\n\n**Request Snapshot (if applicable)**\n- **Method & Endpoint:** PATCH https://www.googleapis.com/drive/v3/files/{fileId}\n- **Body Fields:** name, description\n- **Headers:** Authorization: abcd•••, Content-Type: application/json\n\n**System Signals**\n- **Timeout/Latency:** timeout: 300000ms\n\n**Minimal Raw Fields (selected)**\n\nstatus: 504\nnode: “Update GDrive File”\nworkflowName: “[1] Capture Transcript”\nendpoint: “/drive/v3/files/{fileId}”\nmessage: “Request timed out after 300000ms”\n",
-          "maxIterations": 3
-        }
+        "jsCode": "// === FORMAT ERROR REPORT (deterministic; replaced the GPT-4.1-mini agent 2026-12-25) ===\n// Same job as the old \"N8N Error Reporter\" prompt: a short plain summary, then\n// the technical facts, secrets masked, no diagnosis, no links (the email adds\n// the execution link itself). No model call, so it cannot fail on a model\n// outage, and an error report never sends error data to OpenAI.\nconst ev = $('Error Trigger').item.json || {};\nconst wf = ev.workflow || {};\nconst exec = ev.execution || {};\nconst trig = ev.trigger || {};\nconst err = exec.error || trig.error || ev.error || {};\nconst node = (err.node && typeof err.node === 'object') ? err.node : {};\n\nconst NA = 'Not available';\nconst one = (v) => (v === undefined || v === null || v === '') ? null : String(v);\n\n// Mask anything that looks like a secret. Keeps the first 4 characters.\nconst mask = (s) => String(s)\n  .replace(/(Bearer\\s+)([A-Za-z0-9._~+\\/=-]{4})[A-Za-z0-9._~+\\/=-]+/gi, '$1$2•••')\n  .replace(/\\b(xox[abposr]-|sk-|ghp_|gho_|github_pat_|AIza|pk_|rk_)([A-Za-z0-9_-]{0,4})[A-Za-z0-9_-]+/g, '$1$2•••')\n  .replace(/((?:api[_-]?key|token|secret|password|authorization|access_token|refresh_token)[\"']?\\s*[:=]\\s*[\"']?)([^\\s\"'&,}]{0,4})[^\\s\"'&,}]*/gi, '$1$2•••');\nconst clip = (s, n) => { s = mask(String(s).replace(/\\s+/g, ' ').trim()); return s.length > n ? s.slice(0, n - 1) + '…' : s; };\n\nconst wfName = one(wf.name) || NA;\nconst wfId = one(wf.id) || NA;\nconst nodeName = one(node.name) || one(exec.lastNodeExecuted) || NA;\nconst nodeType = one(node.type) ? String(node.type).replace(/^n8n-nodes-base\\.|^@n8n\\/n8n-nodes-langchain\\./, '') : null;\nconst mode = one(exec.mode) || one(trig.mode) || NA;\nconst execId = one(exec.id) || NA;\nconst ts = one(err.timestamp) ? new Date(Number(err.timestamp) || err.timestamp).toISOString() : (one(exec.startedAt) || NA);\nconst rawMsg = one(err.message) || one(err.description) || one(err.name) || 'No error message was recorded';\nconst message = clip(rawMsg, 240);\nconst desc = one(err.description) && err.description !== err.message ? clip(err.description, 240) : null;\nconst code = one(err.httpCode) || one(err.statusCode) || one(err.code) || one(err.context && err.context.httpCode) || NA;\n\n// Type from keyword cues (same table the prompt used).\nconst hay = (rawMsg + ' ' + (err.description || '') + ' ' + code).toLowerCase();\nconst TYPES = [\n  [/unauthori[sz]ed|invalid credentials|forbidden|\\bauth|401|403/, 'Authentication/Authorization'],\n  [/timeout|timed out|deadline/, 'Timeout'],\n  [/429|rate limit|quota|too many requests/, 'Rate Limit'],\n  [/404|not found|no such/, 'Not Found'],\n  [/\\b400\\b|\\b422\\b|validation|schema|invalid/, 'Validation'],\n  [/enet|econn|network|dns|socket hang up/, 'Network'],\n  [/parse|json|syntax|unexpected token/, 'Parsing'],\n];\nlet type = 'Unknown';\nfor (const [re, label] of TYPES) { if (re.test(hay)) { type = label; break; } }\n\n// App from the failing node's type.\nconst APPS = { clickup: 'ClickUp', slack: 'Slack', gmail: 'Gmail', googledrive: 'Google Drive', googlesheets: 'Google Sheets',\n  googlecalendar: 'Google Calendar', airtable: 'Airtable', supabase: 'Supabase', openai: 'OpenAI', anthropic: 'Anthropic',\n  httprequest: 'HTTP request', code: 'Code node', datatable: 'n8n Data Table', missive: 'Missive', executeworkflow: 'Sub-workflow' };\nconst tkey = (nodeType || '').toLowerCase().replace(/[^a-z]/g, '');\nlet app = 'Unknown';\nfor (const k of Object.keys(APPS)) { if (tkey.indexOf(k) >= 0) { app = APPS[k]; break; } }\nif (app === 'HTTP request' && /api\\.clickup\\.com/.test(hay)) app = 'ClickUp (HTTP)';\n\nconst when = ts !== NA ? ' at ' + ts : '';\nlet md = '**Summary:** The workflow **' + wfName + '** stopped at the step **' + nodeName + '**' + when +\n         '. The technical details below are for whoever looks into it.\\n\\n---\\n\\n';\nmd += '**Error overview**\\n- **Type:** ' + type + '\\n- **Message:** ' + message + '\\n' +\n      (desc ? '- **Description:** ' + desc + '\\n' : '') + '- **Code/Status:** ' + code + '\\n\\n';\nmd += '**Where it occurred**\\n- **Workflow:** ' + wfName + ' (' + wfId + ')\\n- **Node / step:** ' + nodeName +\n      (nodeType ? ' (' + nodeType + ')' : '') + '\\n- **Mode / execution:** ' + mode + ' / ' + execId +\n      (one(exec.retryOf) ? ' (retry of ' + exec.retryOf + ')' : '') + '\\n- **Timestamp:** ' + ts + '\\n\\n';\nmd += '**App:** ' + app + '\\n\\n';\nconst raw = { workflowId: wfId, node: nodeName, nodeType: nodeType || NA, mode: mode, executionId: execId, code: code, message: message };\nmd += '```\\n' + Object.keys(raw).map(k => k + ': ' + raw[k]).join('\\n') + '\\n```\\n';\n\nreturn [{ json: {\n  output: md,\n  subject: clip(rawMsg, 80),\n  workflow_name: wfName,\n  slack: '*' + wfName + '* failed at *' + nodeName + '*' + when + '\\n' + type + ': ' + message + (code !== NA ? ' (' + code + ')' : '')\n} }];\n"
       },
-      "id": "04297062-88c8-468d-8267-d061848f78c5",
-      "name": "AI Agent",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 1.8,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         448,
         0
       ],
-      "retryOnFail": true
-    },
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "gpt-4.1-mini",
-          "mode": "list",
-          "cachedResultName": "gpt-4.1-mini"
-        },
-        "options": {}
-      },
-      "id": "c122af1e-5f4e-4606-8c51-8d677e5efa28",
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.2,
-      "position": [
-        528,
-        224
-      ],
-      "credentials": {
-        "openAiApi": {
-          "id": "HARjKXKowcnnlEVi",
-          "name": "OpenAi account"
-        }
-      }
+      "id": "5b0c2f7e-1d3a-4e8b-9c61-abel0err0fmt",
+      "name": "Format Error Report"
     },
     {
       "parameters": {
@@ -99,7 +68,7 @@
             {
               "id": "71600418-9959-4709-b88d-b5d79ad8d7ec",
               "name": "subject",
-              "value": "={{ $('Error').item.json.message.slice(0,80) }}...",
+              "value": "={{ $('Format Error Report').item.json.subject }}",
               "type": "string"
             }
           ]
@@ -154,13 +123,13 @@
             {
               "id": "message",
               "name": "message",
-              "value": "={{ '*' + $('Error').item.json.workflow_name + '* failed\\n\\n' + $('AI Agent').item.json.output }}",
+              "value": "={{ $('Format Error Report').item.json.slack }}",
               "type": "string"
             },
             {
               "id": "source_workflow",
               "name": "source_workflow",
-              "value": "={{ $('Error').item.json.workflow_name }}",
+              "value": "={{ $('Format Error Report').item.json.workflow_name }}",
               "type": "string"
             },
             {
@@ -199,33 +168,6 @@
     }
   ],
   "connections": {
-    "AI Agent": {
-      "main": [
-        [
-          {
-            "node": "Markdown",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Format Slack Error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "AI Agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Markdown": {
       "main": [
         [
@@ -241,7 +183,7 @@
       "main": [
         [
           {
-            "node": "AI Agent",
+            "node": "Format Error Report",
             "type": "main",
             "index": 0
           }
@@ -275,6 +217,22 @@
         [
           {
             "node": "Call Abel Slack Flow Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Report": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Slack Error",
             "type": "main",
             "index": 0
           }
