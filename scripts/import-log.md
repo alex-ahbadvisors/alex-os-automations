@@ -196,16 +196,40 @@
 - **Unverified until the first apply**: whether the `updatedAt` equality filter matches on this instance. If it does not, every candidate reports changed/gone and nothing is written.
 - **Rollback**: deactivate [7]; nothing else depends on it.
 
-## Abel Error Handler: deterministic report, no model — 2026-12-25 (prepared, not imported)
+## Abel Error Handler: deterministic report, no model — 2026-12-25 (prepared, not imported; trial first)
 
-- **Why**: 3.0 removes AI Agent v1, and `AI Agent` here is v1.8 (runbook `docs/runbooks/2027-01-n8n-v2-migration.md`, hop-2 blocker). The audit approved replacing it with a Code node. This is the error workflow for 28 workflows, 9 of them active.
-- **Change** (base: the repo copy, the same as the 12/24 backup, updatedAt 2026-03-10):
-  - `AI Agent` and `OpenAI Chat Model` (gpt-4.1-mini) are replaced by the Code node `Format Error Report` (v2), with the same sections as the old prompt. It writes a plain summary, then the type (from the same keyword table), the message (at most 240 characters), the code, the workflow, node, mode, execution and timestamp, the app (from the node type), and a short block of raw fields. It masks secrets (Bearer, xox*, sk-, pk_, ghp_, AIza, and key=, token= and password= values), keeping the first 4 characters. It writes no links.
-  - `Email Header`: the subject now comes from the Code node. The old `$('Error').item.json.message.slice()` threw when an error had no message.
-  - `Format Slack Error`: one line naming the workflow, the step, the type and the message. The old version read `$('Error').item.json.workflow_name`, which the Error node never sets, so the Slack post began "*undefined* failed".
-  - Unchanged: Gmail send (to alex@ and cc c-ahb@projects.sayla.co), the Markdown node, the Abel Slack Flow Handler call, and the Error Trigger.
-- **Effect**: no OpenAI call per error, so no error data goes to OpenAI. A model outage can no longer block an error report.
-- **Validator**: 0 high, 1 medium. The medium is P019 on `Error Trigger` v1, the only Error Trigger in the repo. That node is unchanged and already live.
-- **Tests**: `node scripts/tests/abel-error-handler.test.cjs`, 11 checks, all pass. Covers execution and trigger-level errors, an empty payload, masking of a ClickUp `pk_` token and a Slack `xoxb-` token, clipping a 1,000-character message, no links, and the Slack line naming the workflow.
-- **Verify**: on the next real error from a live workflow. Do not trigger a test error, because that would send the email.
+- **Why**: 3.0 removes AI Agent v1, and `AI Agent` here is v1.8 (runbook hop-2 blocker). The audit approved replacing it with a Code node. Blessing (Sayla) built this handler. It is the error workflow for 28 workflows, 9 of them active. Alex asked for extra scrutiny.
+- **Review**: two fresh reviewers (adversarial and edge-case) each returned BLOCK on the first draft. Everything they raised is fixed here:
+  - The timestamp throwing on garbage input.
+  - `.item` in an all-items Code node, now `.first()`.
+  - The Gmail node reading `execution.url` and crashing on trigger-level errors. This bug was in the original.
+  - Secret forms the masking missed: JWT, basic-auth and database URLs, AKIA, ya29, sk_live, Airtable pat, sbp_, gh*_, Basic, Cookie, x-n8n-api-key, client_secret, and long opaque blobs. Names and codes are now masked too.
+  - `[object Object]` messages, string errors and string nodes.
+  - Slack mentions, links, HTML and Markdown injection.
+  - Emoji split by the clip.
+  - Classification: "author" read as auth, ETIMEDOUT, 5xx.
+  - The vestigial `Error` Set node, which could itself throw.
+- **Change**:
+  - `AI Agent` and `OpenAI Chat Model` (gpt-4.1-mini) are replaced by the Code node `Format Error Report`. Its whole body is wrapped in a try/catch fallback, so it always returns a report.
+  - The sections follow Blessing's prompt order: summary, error overview with severity and cause, where it occurred, app, request (method and host only), first stack lines, and a raw block.
+  - It writes no links. The email header carries the execution link, as before.
+  - The `Error` Set node is removed, and the Error Trigger feeds the formatter directly.
+  - `Send a message` reads only guarded values (`workflow_name`, `execution_url`) and is set to continue on error. `Call Abel Slack Flow Handler` is set to continue on error too, so one failed channel cannot stop the other.
+  - The Slack alert keeps the original shape: a "*<workflow>* failed" header plus the report, in Slack formatting. The old header always printed "*undefined* failed".
+  - The recipients are unchanged: alex@, cc c-ahb@projects.sayla.co.
+- **Losses vs the LLM report**:
+  - The request body keys and headers are not shown.
+  - "Related resources" IDs are not extracted, and IDs of 40 or more characters are masked. The execution link still leads to them.
+  - There is no "what was happening" sentence.
+- **Validator**: 0 high, 1 medium. The medium is P019 on the unchanged `Error Trigger` v1.
+- **Tests**: `node scripts/tests/abel-error-handler.test.cjs`, 47 checks, all pass. They include 13 payload shapes that must not throw, 16 secret forms checked across every output field, injection, classification, a 1 MB message, emoji, and wiring (no `.item`, Gmail guarded, continue-on-error set, recipients unchanged). The stub exposes only `first()` and `all()`. A sample was rendered through showdown 2.1.0, the library behind the Markdown node.
+- **Files**: `n8n-workflows/abel-error-handler.json`, the final version for import over Ka01FqAuhDXin0Kn. `n8n-workflows/abel-error-handler-v2-trial.json` has identical nodes, no id, and the name "Abel Error Handler v2 (trial)", so it imports as a new workflow.
+- **Rollout**:
+  1. Send the note to Blessing (draft at `~/alex-os-outbox/2026-12-25-abel-error-handler/2026-12-25-note-to-blessing.md`).
+  2. Import the trial copy as a new workflow. Point 1–2 often-failing workflows' Settings → Error workflow at it.
+  3. Read the first real reports.
+  4. At go/no-go (12/29), import the final version over Ka01FqAuhDXin0Kn and point the trial workflows back.
+  
+  Do not trigger a test error, because the handler sends the email.
+- **Open (inferred, check on the instance)**: whether 2.50 runs an error workflow's draft or only its published version. The 12/24 backup shows Ka01 as `active:false`, so the trial tells us. Also check whether the Abel Slack Flow Handler (JSM1IAZ8Bj4miEck) branches on `source_workflow`, which was always "undefined" before.
 - **Rollback**: re-import `git show 5eec83e:n8n-workflows/abel-error-handler.json`.

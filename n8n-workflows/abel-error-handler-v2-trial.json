@@ -1,0 +1,219 @@
+{
+  "name": "Abel Error Handler v2 (trial)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e8b04447-a0cf-40fa-9339-3ea0bc08f597",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// === FORMAT ERROR REPORT (deterministic; replaced the GPT-4.1-mini agent 2026-12-25) ===\n// Same job as the old \"N8N Error Reporter\" prompt: a plain summary, then the\n// technical facts, secrets masked, no diagnosis, no links (the email adds the\n// execution link itself). No model call. The whole body is guarded: an error\n// handler that throws loses the alert, so any failure here falls back to a\n// minimal report built from whatever is readable.\nvar ev = {};\ntry { var first = $('Error Trigger').first(); ev = (first && first.json) || {}; } catch (e) { ev = {}; }\nvar NA = 'Not available';\n\n// --- text helpers ---------------------------------------------------------\nfunction safeStr(v) {\n  if (v === undefined || v === null) return '';\n  if (typeof v === 'string') return v;\n  if (typeof v === 'number' || typeof v === 'boolean') return String(v);\n  try { var j = JSON.stringify(v); return j === undefined ? '' : j; } catch (e) { return '[unreadable value]'; }\n}\nfunction one(v) { var s = safeStr(v); return s === '' || s === '[object Object]' ? null : s; }\nvar SECRET_RULES = [\n  [/\\beyJ[\\w-]{5,}\\.[\\w-]{5,}\\.[\\w-]{5,}/g, 'jwt'],                       // JWT\n  [/(:\\/\\/)[^\\/\\s:@]+:[^@\\s\\/]+@/g, 'userinfo'],                          // basic auth in a URL\n  [/\\b(Bearer|Basic|Token)\\s+[^\\s\"',;]+/gi, 'scheme'],                     // Authorization schemes\n  [/\\b(cookie|set-cookie)\\s*:\\s*[^\\n]+/gi, 'cookie'],\n  [/\\bAKIA[0-9A-Z]{16}\\b/g, 'plain'],\n  [/\\bya29\\.[\\w.-]+/g, 'plain'],\n  [/\\b(xox[abposr]|xapp)-[\\w-]+/g, 'plain'],\n  [/\\b(sk|rk|pk)_(live|test)_[\\w]+/g, 'plain'],\n  [/\\b(sk|sk-proj|sk-ant)-[\\w-]{8,}/g, 'plain'],\n  [/\\bgh[pousr]_[\\w]{8,}/g, 'plain'],\n  [/\\bgithub_pat_[\\w]+/g, 'plain'],\n  [/\\bAIza[\\w-]{10,}/g, 'plain'],\n  [/\\bpat[A-Za-z0-9]{10,}\\.[\\w]+/g, 'plain'],                              // Airtable PAT\n  [/\\bsbp_[\\w]+/g, 'plain'],                                               // Supabase\n  [/\\bpk_\\d+_[\\w]+/g, 'plain'],                                            // ClickUp\n  [/((?:api[_-]?key|apikey|x-api-key|x-n8n-api-key|token|secret|password|passwd|pwd|authorization|access_token|refresh_token|client_secret|aws_secret_access_key|signature)[\"']?\\s*[:=]\\s*[\"']?)[^\\s\"'&,}]+/gi, 'kv'],\n  [/\\b(?=[A-Za-z0-9_\\-]*\\d)(?=[A-Za-z0-9_\\-]*[A-Za-z])[A-Za-z0-9_\\-]{40,}\\b/g, 'plain']                                     // any long opaque blob\n];\nfunction mask(s) {\n  s = safeStr(s);\n  for (var i = 0; i < SECRET_RULES.length; i++) {\n    var re = SECRET_RULES[i][0], kind = SECRET_RULES[i][1];\n    s = s.replace(re, function (m, a) {\n      if (kind === 'userinfo') return a + '•••@';\n      if (kind === 'scheme') return a + ' •••';\n      if (kind === 'cookie') return a + ': •••';\n      if (kind === 'kv') return a + '•••';\n      return m.slice(0, 4) + '•••';\n    });\n  }\n  return s;\n}\n// No links in the report (the original contract): strip URLs after masking.\nfunction noLinks(s) { return s.replace(/\\b(?:https?|ftp|postgres(?:ql)?|mysql|mongodb(?:\\+srv)?|redis):\\/\\/[^\\s)>\\]]+/gi, '[link removed]'); }\n// Neutralise Slack mentions/links and Markdown/HTML control characters.\nfunction plain(s) {\n  return s.replace(/<[!@#][^>]*>/g, '[mention removed]')\n          .replace(/@(here|channel|everyone)\\b/gi, '$1')\n          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n          .replace(/([\\\\`*_\\[\\]|~#])/g, '\\\\$1');\n}\n// Unicode-safe clip of one line.\nfunction clip(s, n) {\n  var t = Array.from(noLinks(mask(safeStr(s))).replace(/<[!@#][^>]*>/g, '[mention removed]')\n    .replace(/@(here|channel|everyone)\\b/gi, '$1').replace(/\\s+/g, ' ').trim());\n  return t.length > n ? t.slice(0, n - 1).join('') + '…' : t.join('');\n}\nfunction field(s, n) { return plain(clip(s, n)); }\n\nfunction isoTime(t) {\n  if (t === undefined || t === null || t === '') return null;\n  var n = Number(t);\n  if (typeof t !== 'object' && isFinite(n) && String(t).trim() !== '') {\n    if (n > 0 && n < 1e11) n = n * 1000;                                   // seconds -> ms\n    var d1 = new Date(n);\n    return isNaN(d1.getTime()) || n <= 0 ? null : d1.toISOString();\n  }\n  var d2 = new Date(safeStr(t));\n  return isNaN(d2.getTime()) ? null : d2.toISOString();\n}\n\nvar out;\ntry {\n  var wf = (ev.workflow && typeof ev.workflow === 'object') ? ev.workflow : {};\n  var exec = (ev.execution && typeof ev.execution === 'object') ? ev.execution : {};\n  var trig = (ev.trigger && typeof ev.trigger === 'object') ? ev.trigger : {};\n  var err = exec.error || trig.error || ev.error || {};\n  if (typeof err !== 'object') err = { message: err };\n  var node = (err.node && typeof err.node === 'object') ? err.node : (typeof err.node === 'string' ? { name: err.node } : {});\n\n  var wfNameRaw = one(wf.name) || NA;\n  var wfName = clip(wfNameRaw, 120);\n  var wfId = clip(one(wf.id) || NA, 40);\n  var nodeName = clip(one(node.name) || one(exec.lastNodeExecuted) || NA, 120);\n  var nodeTypeRaw = one(node.type);\n  var nodeType = nodeTypeRaw ? clip(nodeTypeRaw.replace(/^n8n-nodes-base\\.|^@n8n\\/n8n-nodes-langchain\\./, ''), 60) : null;\n  var mode = clip(one(exec.mode) || one(trig.mode) || NA, 30);\n  var execId = clip(one(exec.id) || NA, 40);\n  var ts = isoTime(err.timestamp) || isoTime(exec.startedAt) || NA;\n  var rawMsg = one(err.message) || one(err.description) || one(err.name) || 'No error message was recorded';\n  var message = clip(rawMsg, 240);\n  var descRaw = one(err.description);\n  var desc = descRaw && descRaw !== one(err.message) ? clip(descRaw, 600) : null;\n  var severity = clip(one(err.level) || one(err.severity) || 'error', 20);\n  var ctx = (err.context && typeof err.context === 'object') ? err.context : {};\n  var reqBits = [];\n  var reqMethod = one(ctx.method) || one(ctx.request && ctx.request.method);\n  var reqUrl = one(ctx.url) || one(ctx.uri) || one(ctx.request && (ctx.request.url || ctx.request.uri));\n  if (reqMethod) reqBits.push(clip(reqMethod, 10));\n  if (reqUrl) reqBits.push(clip(String(reqUrl).replace(/^[a-z]+:\\/\\/([^\\/?#]+).*$/i, '$1 (host only)'), 120));\n  var cause = one(err.cause && (err.cause.message || err.cause)) ;\n  cause = cause ? clip(cause, 240) : null;\n  var stack1 = one(err.stack) ? clip(String(err.stack).split('\\n').slice(0, 2).join(' | '), 200) : null;\n  var code = clip(one(err.httpCode) || one(err.statusCode) || one(err.code) || one(err.context && err.context.httpCode) || NA, 30);\n\n  // Type from keyword cues, most specific first; the HTTP code decides when present.\n  var hay = (rawMsg + ' ' + safeStr(err.description)).toLowerCase();\n  var type = 'Unknown';\n  if (/^(401|403)$/.test(code)) type = 'Authentication/Authorization';\n  else if (code === '429') type = 'Rate Limit';\n  else if (code === '404') type = 'Not Found';\n  else if (/^(400|422)$/.test(code)) type = 'Validation';\n  else if (/^5\\d\\d$/.test(code)) type = 'Server error (remote service)';\n  else {\n    var TYPES = [\n      [/timed? ?out|timeout|etimedout|esockettimedout|deadline exceeded/, 'Timeout'],\n      [/rate.?limit|quota|too many requests/, 'Rate Limit'],\n      [/unauthori[sz]ed|invalid credentials|forbidden|\\bauthenticat|\\bauthori[sz]ation|\\bauth (failed|error)/, 'Authentication/Authorization'],\n      [/not found|no such|does not exist/, 'Not Found'],\n      [/enet|econn|enotfound|network|dns|socket hang up/, 'Network'],\n      [/unexpected token|json|parse|syntax/, 'Parsing'],\n      [/validation|schema|invalid|required/, 'Validation']\n    ];\n    for (var ti = 0; ti < TYPES.length; ti++) { if (TYPES[ti][0].test(hay)) { type = TYPES[ti][1]; break; } }\n  }\n\n  var APPS = { clickup: 'ClickUp', slack: 'Slack', gmail: 'Gmail', googledrive: 'Google Drive', googlesheets: 'Google Sheets',\n    googlecalendar: 'Google Calendar', airtable: 'Airtable', supabase: 'Supabase', openai: 'OpenAI', anthropic: 'Anthropic',\n    httprequest: 'HTTP request', code: 'Code node', datatable: 'n8n Data Table', missive: 'Missive', executeworkflow: 'Sub-workflow' };\n  var tkey = (nodeTypeRaw || '').toLowerCase().replace(/[^a-z]/g, '');\n  var app = 'Unknown';\n  for (var k in APPS) { if (tkey.indexOf(k) >= 0) { app = APPS[k]; break; } }\n  if (app === 'HTTP request' && /api\\.clickup\\.com/.test(hay)) app = 'ClickUp (HTTP)';\n\n  var when = ts !== NA ? ' at ' + ts : '';\n  var md = '**Summary:** The workflow **' + plain(wfName) + '** stopped at the step **' + plain(nodeName) + '**' + when +\n           '. The technical details below are for whoever looks into it.\\n\\n---\\n\\n';\n  md += '**Error overview**\\n- **Type:** ' + type + '\\n- **Message:** ' + plain(message) + '\\n' +\n        (desc ? '- **Description:** ' + plain(desc) + '\\n' : '') + '- **Code/Status:** ' + plain(code) + '\\n- **Severity:** ' + plain(severity) + '\\n' +\n        (cause ? '- **Cause:** ' + plain(cause) + '\\n' : '') + '\\n';\n  md += '**Where it occurred**\\n- **Workflow:** ' + plain(wfName) + ' (' + plain(wfId) + ')\\n- **Node / step:** ' + plain(nodeName) +\n        (nodeType ? ' (' + plain(nodeType) + ')' : '') + '\\n- **Mode / execution:** ' + plain(mode) + ' / ' + plain(execId) +\n        (one(exec.retryOf) ? ' (retry of ' + plain(clip(exec.retryOf, 20)) + ')' : '') + '\\n- **Timestamp:** ' + ts + '\\n\\n';\n  md += '**App:** ' + app + '\\n' + (reqBits.length ? '**Request:** ' + plain(reqBits.join(' ')) + '\\n' : '') + '\\n';\n  if (stack1) md += '**First stack lines:** ' + plain(stack1) + '\\n\\n';\n  var raw = { workflowId: wfId, node: nodeName, nodeType: nodeType || NA, mode: mode, executionId: execId, code: code, message: message };\n  md += '```\\n' + Object.keys(raw).map(function (k2) { return k2 + ': ' + String(raw[k2]).replace(/`/g, \"'\"); }).join('\\n') + '\\n```\\n';\n\n  var slackSafe = function (s) { return s.replace(/<[!@#][^>]*>/g, '[mention removed]').replace(/@(here|channel|everyone)\\b/gi, '$1')\n    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[*`~]/g, ''); };\n  out = {\n    output: md,\n    subject: clip(rawMsg, 80),\n    workflow_name: wfName,\n    execution_url: one(exec.url) || '',\n    slack: '*' + slackSafe(wfName) + '* failed\\n\\n' +\n      'The workflow *' + slackSafe(wfName) + '* stopped at the step *' + slackSafe(nodeName) + '*' + when + '.\\n\\n' +\n      '*Error overview*\\n• Type: ' + type + '\\n• Message: ' + slackSafe(message) + '\\n' +\n      (desc ? '• Description: ' + slackSafe(desc) + '\\n' : '') + '• Code/Status: ' + slackSafe(code) + '\\n• Severity: ' + slackSafe(severity) + '\\n' +\n      (cause ? '• Cause: ' + slackSafe(cause) + '\\n' : '') +\n      '\\n*Where it occurred*\\n• Workflow: ' + slackSafe(wfName) + ' (' + slackSafe(wfId) + ')\\n• Node / step: ' + slackSafe(nodeName) +\n      (nodeType ? ' (' + slackSafe(nodeType) + ')' : '') + '\\n• Mode / execution: ' + slackSafe(mode) + ' / ' + slackSafe(execId) + '\\n• Timestamp: ' + ts + '\\n' +\n      '\\n*App:* ' + app + (reqBits.length ? '\\n*Request:* ' + slackSafe(reqBits.join(' ')) : ''),\n    format_ok: true\n  };\n} catch (e) {\n  // Last resort: never lose the alert.\n  var name = '';\n  try { name = clip((ev.workflow && ev.workflow.name) || NA, 120); } catch (e2) { name = NA; }\n  out = {\n    output: '**Summary:** A workflow failed, but its error details could not be formatted. Open the execution for details.\\n',\n    subject: 'Error report could not be formatted',\n    workflow_name: name,\n    execution_url: (ev.execution && typeof ev.execution.url === 'string') ? ev.execution.url : '',\n    slack: '*' + name.replace(/[*_`~<>&]/g, '') + '* failed (error details could not be formatted)',\n    format_ok: false\n  };\n}\nreturn [{ json: out }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5b0c2f7e-1d3a-4e8b-9c61-abel0err0fmt",
+      "name": "Format Error Report"
+    },
+    {
+      "parameters": {
+        "mode": "markdownToHtml",
+        "markdown": "={{ $json.output }}",
+        "destinationKey": "html",
+        "options": {}
+      },
+      "id": "05d37796-f6ff-4302-8b5b-43a4cab09f44",
+      "name": "Markdown",
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "71600418-9959-4709-b88d-b5d79ad8d7ec",
+              "name": "subject",
+              "value": "={{ $('Format Error Report').first().json.subject }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c31bd7e3-ad6a-4d8f-85bf-f293e2ec8516",
+      "name": "Email Header ",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1024,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "alex@ahbadvisors.com",
+        "subject": "=[ABEL.AI ERROR - {{ $('Format Error Report').first().json.workflow_name || 'Unknown workflow' }}] {{ $json.subject }}",
+        "message": "=Workflow: {{ $('Format Error Report').first().json.workflow_name || 'Unknown workflow' }}\n{{ $('Format Error Report').first().json.execution_url || '(no execution link: the error came from the trigger)' }}\n---\n\n{{ $('Markdown').first().json.html }}\n",
+        "options": {
+          "appendAttribution": false,
+          "ccList": "c-ahb@projects.sayla.co"
+        }
+      },
+      "id": "e771eb80-dcc1-4571-91f2-dd3a19e714ad",
+      "name": "Send a message",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1248,
+        0
+      ],
+      "webhookId": "a68575fc-5a43-4b6e-9e2a-746a4c030d24",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "XIl4ryxuxHi2Udom",
+          "name": "AHBrownstein Personal Email"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "channel",
+              "name": "channel",
+              "value": "C0AJQH5NFPS",
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "value": "={{ $('Format Error Report').first().json.slack }}",
+              "type": "string"
+            },
+            {
+              "id": "source_workflow",
+              "name": "source_workflow",
+              "value": "={{ $('Format Error Report').first().json.workflow_name }}",
+              "type": "string"
+            },
+            {
+              "id": "message_type",
+              "name": "message_type",
+              "value": "error",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-slack-error",
+      "name": "Format Slack Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "JSM1IAZ8Bj4miEck",
+        "mode": "id",
+        "options": {}
+      },
+      "id": "call-slack-handler",
+      "name": "Call Abel Slack Flow Handler",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1024,
+        256
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Email Header ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Header ": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Slack Error": {
+      "main": [
+        [
+          {
+            "node": "Call Abel Slack Flow Handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Report": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Slack Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  }
+}
