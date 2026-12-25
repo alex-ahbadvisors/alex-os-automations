@@ -226,3 +226,8 @@
   - [6]: the next 6-hourly run sends only new or edited rows.
 - **Behavior note**: fixing R2b and R2c turns their downstream actions back on after about 4.5 months. That means calendar checks, the Missive "_Checked" comment and R2c's Missive reply drafts. All of these are drafts and comments, never sends, and no backlog is replayed.
 - **Rollback**: re-import `git show ec7091a:n8n-workflows/r2b-check-avails-for-invitations.json`, `git show e0c9482:n8n-workflows/r2c-scheduling-draft-assistant.json` and `git show 8f1b0c2:n8n-workflows/6-export-meeting-notes-to-google-sheets.json`.
+- **Imported 2026-12-25 ~17:20 ET** (Alex). The R2b, R2c and [6] versions are published.
+  - On import, n8n replaced both webhook paths with random IDs, although the file carried the right ones. R2b got `c7a226dd-…` and R2c got `bb1b5342-…`.
+  - Alex caught it from screenshots. Missive rule 930 posts to `…avails2b0001` and rule 931 to `…scheduling2c01`, confirmed with Missive search_rules.
+  - Alex restored both paths and republished ("restore Missive webhook path"). The webhook was dead from roughly 17:20 to 17:35 ET.
+  - From now on, the step order for importing into an existing webhook workflow is: import, fix the path, then Publish.
