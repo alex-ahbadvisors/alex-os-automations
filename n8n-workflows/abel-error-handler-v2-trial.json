@@ -70,8 +70,7 @@
         "subject": "=[ABEL.AI ERROR - {{ $('Format Error Report').first().json.workflow_name || 'Unknown workflow' }}] {{ $json.subject }}",
         "message": "=Workflow: {{ $('Format Error Report').first().json.workflow_name || 'Unknown workflow' }}\n{{ $('Format Error Report').first().json.execution_url || '(no execution link: the error came from the trigger)' }}\n---\n\n{{ $('Markdown').first().json.html }}\n",
         "options": {
-          "appendAttribution": false,
-          "ccList": "c-ahb@projects.sayla.co"
+          "appendAttribution": false
         }
       },
       "id": "e771eb80-dcc1-4571-91f2-dd3a19e714ad",
