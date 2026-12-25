@@ -232,7 +232,10 @@
           "id": "80VJb4L9NWLlKxVM",
           "name": "Google Sheets account"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -478,7 +481,7 @@
             {
               "id": "ef4cd982-8d81-4016-af6e-bd87206e9380",
               "leftValue": "={{ $json.exportedToSheetAt }}",
-              "rightValue": "={{ $json.updatedAt }}",
+              "rightValue": "={{ new Date(new Date($json.updatedAt).getTime() - 2*60*1000).toISOString() }}",
               "operator": {
                 "type": "dateTime",
                 "operation": "before"
@@ -654,7 +657,8 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "errorWorkflow": "R13PnWNc00iTwmk7"
   },
   "staticData": {
     "node:Schedule Trigger": {
