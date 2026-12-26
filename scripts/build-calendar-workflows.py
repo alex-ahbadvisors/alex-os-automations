@@ -636,7 +636,7 @@ def patch_r2d(wf):
     hold_fn = (
         "function isHold(e) {\n"
         "  try { if ((((e || {}).extendedProperties || {}).private || {}).aosAgent) return true; } catch (x) {}\n"
-        "  let pre = 'Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';\n"
+        "  let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';\n"
         "  try { if ($vars.R2d_Hold_Title_Prefixes) pre = String($vars.R2d_Hold_Title_Prefixes); } catch (x) {}\n"
         "  const t = String((e || {}).summary || '').trim().toLowerCase();\n"
         "  return pre.split(',').map(p => p.trim().toLowerCase()).filter(Boolean).some(p => t.startsWith(p));\n"
@@ -655,6 +655,11 @@ def patch_r2d(wf):
         comp["jsCode"] = comp["jsCode"].replace(old, "// " + R2D_HOLD_MARK + "\n" + hold_fn + old)
         old2 = "  if (id && trigId && id === trigId) continue;\n"
         comp["jsCode"] = comp["jsCode"].replace(old2, old2 + "  if (isHold(ev)) continue;\n", 1)
+    # Keep the default prefix list current in an already-patched file.
+    for code in (norm, comp):
+        code["jsCode"] = code["jsCode"].replace(
+            "let pre = 'Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';",
+            "let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';")
     conns = wf["connections"]
     conns["Merge Write Branches"] = {"main": [[]]}
     conns["Create Conflict Task"] = {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}]]}
