@@ -110,8 +110,11 @@ def cal_get_all(name, pos, time_min, time_max):
 
 def slack_dm(name, pos, text_expr):
     return node(name, "n8n-nodes-base.slack", 2.3, pos, {
-        "select": "user",
-        "user": {"__rl": True, "mode": "id", "value": KENDRA_SLACK},
+        # Target is the n8n variable Calendar_Rules_Slack_Target: a channel id (C...)
+        # or a person's user id (U..., posts as a DM from the bot). Unset: Kendra.
+        "select": "channel",
+        "channelId": {"__rl": True, "mode": "id",
+                      "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % KENDRA_SLACK},
         "text": text_expr,
         "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
     }, credentials=SLACK_CRED, webhookId=nid(name + "|webhook"))
@@ -580,6 +583,7 @@ def patch_brief(wf):
 
 # ---------------------------------------------------------------------- R2d
 R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
+R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
 
 
 def patch_r2d(wf):
@@ -605,6 +609,28 @@ def patch_r2d(wf):
         comp["jsCode"] = comp["jsCode"].replace(old, old +
             "  // [C2] Calendar Buffers events never count as a conflict (2026-12-16).\n"
             "  if ((((ev.extendedProperties || {}).private) || {}).aosBufferOwner === 'c2-calendar-buffers') continue;\n")
+    # 2026-12-25 noise fixes (#scheduling was mostly repeats): skip events that have
+    # already ended, skip mirror copies of the trigger (same title, start and end),
+    # and post to Slack only when a conflict task is first created.
+    if R2D_NOISE_MARK not in norm["jsCode"]:
+        old = "const processTrigger = !isC2Buffer && !isAllDayTrigger"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger noise anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old,
+            "// " + R2D_NOISE_MARK + ": an event that has already ended raises nothing.\n"
+            "const trigEndMs = new Date((trig.end && (trig.end.dateTime || trig.end.date)) || 0).getTime();\n"
+            "const trigPast = trigEndMs > 0 && trigEndMs < Date.now();\n"
+            "const processTrigger = !trigPast && !isC2Buffer && !isAllDayTrigger")
+    if R2D_NOISE_MARK not in comp["jsCode"]:
+        old = "  if (id && trigId && id === trigId) continue;\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts noise anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, old +
+            "  // " + R2D_NOISE_MARK + ": a mirror copy (same title, start and end) is the same meeting.\n"
+            "  if (title.trim().toLowerCase() === String(trigTitle).trim().toLowerCase() && evStart === trigStart && evEnd === trigEnd) continue;\n")
+    conns = wf["connections"]
+    conns["Merge Write Branches"] = {"main": [[]]}
+    conns["Create Conflict Task"] = {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}]]}
     return wf
 
 

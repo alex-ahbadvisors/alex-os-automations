@@ -257,11 +257,11 @@
     },
     {
       "parameters": {
-        "select": "user",
-        "user": {
+        "select": "channel",
+        "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "U09M2QMJACF"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
         },
         "text": "={{ $json.dmText }}",
         "otherOptions": {
@@ -378,11 +378,11 @@
     },
     {
       "parameters": {
-        "select": "user",
-        "user": {
+        "select": "channel",
+        "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "U09M2QMJACF"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
         },
         "text": "={{ ':warning: *[C3] Meeting Type Sync* could not set the meeting type:\\n' + ($('Split Writes').item.json.line || '') + '\\nIt tries again in 15 minutes.' }}",
         "otherOptions": {

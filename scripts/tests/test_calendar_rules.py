@@ -171,7 +171,7 @@ def test_structure():
                   (n["type"] == "n8n-nodes-base.googleCalendar" and n["parameters"].get("operation") != "getAll")
                   for n in c1["nodes"]), "C1 is read-only (no calendar writes)")
     dm = [n for n in c1["nodes"] if n["type"] == "n8n-nodes-base.slack"][0]
-    check(dm["parameters"]["user"]["value"] == "U09M2QMJACF", "C1 DMs Kendra")
+    check(dm["parameters"]["select"] == "channel" and dm["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}", "C1 posts to Calendar_Rules_Slack_Target (default Kendra)")
     r2c = load("r2c-scheduling-draft-assistant.json")
     check(r2c["connections"]["Aggregate Busy Events"]["main"][0][0]["node"] == "Get Calendar Rules", "R2c reads rules before slots")
     schema = json.loads([n for n in r2c["nodes"] if n["name"] == "Extract Parser"][0]["parameters"]["inputSchema"])
@@ -1378,7 +1378,7 @@ def test_c2_state_table():
         outs = c2["connections"][w]["main"]
         dm = [n_ for n_ in c2["nodes"] if n_["name"] == "DM Kendra (%s Failed)" % w]
         check(node.get("onError") == "continueErrorOutput" and [c["node"] for c in outs[1]] == [dm[0]["name"]] and
-              dm[0]["type"] == "n8n-nodes-base.slack" and dm[0]["parameters"]["user"]["value"] == "U09M2QMJACF",
+              dm[0]["type"] == "n8n-nodes-base.slack" and dm[0]["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}",
               "S21 %s reports a failed write to Kendra" % w)
     check([c["node"] for c in c2["connections"]["Unmark Buffer Made"]["main"][0]] == ["Delete Retired Buffer"],
           "S23 Delete Retired Buffer runs only on a successful unmark")
@@ -1869,7 +1869,7 @@ def test_c3():
     gev = [n for n in wf["nodes"] if n["name"] == "Get Event"][0]
     check(gev.get("onError") == "continueRegularOutput", "C3: a missing event does not stop the run")
     dms = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.slack"]
-    check(dms and all(n["parameters"]["user"]["value"] == "U09M2QMJACF" for n in dms), "C3 DMs only Kendra")
+    check(dms and all(n["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}" for n in dms), "C3 posts only to Calendar_Rules_Slack_Target (default Kendra)")
     check(not any(n["type"].endswith("webhook") for n in wf["nodes"]), "C3 has no webhook")
 
 

@@ -209,11 +209,11 @@
     },
     {
       "parameters": {
-        "select": "user",
-        "user": {
+        "select": "channel",
+        "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "U09M2QMJACF"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
         },
         "text": "={{ $json.text }}",
         "otherOptions": {
