@@ -1,2 +1,6 @@
-name,city,venues,start_date,end_date,active
-CES 2027,Las Vegas,"ARIA, Wynn, Venetian, LVCC, Las Vegas Convention Center, Bellagio, Cosmopolitan, Fontainebleau, Resorts World",2027-01-05,2027-01-08,true
+name,city,venues,start_date,end_date,timezone,active
+CES 2027,Las Vegas,"ARIA, Wynn, Venetian, LVCC, Las Vegas Convention Center, Bellagio, Cosmopolitan, Fontainebleau, Resorts World",2027-01-05,2027-01-08,America/Los_Angeles,true
+IAB ALM 2027,San Antonio,,2027-02-01,2027-02-03,America/Chicago,true
+POSSIBLE Miami 2027,Miami Beach,Fontainebleau,2027-04-05,2027-04-07,America/New_York,true
+Cannes Lions 2027,Cannes,"Palais des Festivals, Croisette",2027-06-21,2027-06-25,Europe/Paris,true
+Advertising Week New York 2027,,Advertising Week,2027-09-27,2027-09-30,America/New_York,false

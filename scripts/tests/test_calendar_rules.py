@@ -1432,9 +1432,14 @@ def test_v2_seed():
           "travel already included for lunch, coffee, conference, flights and Bradford")
     check(all(not r["color_ids"] for r in RULES), "seed colours start blank (Kendra fills them on 1/4)")
     c = conf_rows()
-    check(len(c) == 1 and c[0]["name"] == "CES 2027" and c[0]["city"] == "Las Vegas" and
+    check(len(c) == 5 and c[0]["name"] == "CES 2027" and c[0]["city"] == "Las Vegas" and
           (c[0]["start_date"], c[0]["end_date"], c[0]["active"]) == ("2027-01-05", "2027-01-08", "true") and
           "Fontainebleau" in c[0]["venues"] and "LVCC" in c[0]["venues"], "conferences seed: CES 2027 with venues", str(c))
+    check([(r["name"], r["timezone"]) for r in c] == [("CES 2027", "America/Los_Angeles"), ("IAB ALM 2027", "America/Chicago"),
+          ("POSSIBLE Miami 2027", "America/New_York"), ("Cannes Lions 2027", "Europe/Paris"), ("Advertising Week New York 2027", "America/New_York")],
+          "conferences seed: every row names its time zone", str(c))
+    check(c[4]["active"] == "false" and not c[4]["city"],
+          "conferences seed: AWNY stays off with no city, so ordinary NYC meetings never count as conference", str(c[4]))
 
 
 def crbool(v):
@@ -1539,7 +1544,7 @@ def test_v2_classify():
                            "crNormalizeConferences([{ name: 'X', city: 'Y', start_date: '2027-02-02', end_date: '2027-02-01', active: 'true' }]).length,"
                            "crNormalizeConferences(%s).length];" %
                            (json.dumps(conf_rows()), json.dumps([dict(conf_rows()[0], active="false")]))))
-    check(out == [1, 0, 0, 0], "Conferences rows: a failed read, a reversed window or an inactive row give no window", str(out))
+    check(out == [4, 0, 0, 0], "Conferences rows: a failed read, a reversed window or an inactive row give no window", str(out))
 
     # Buffer minutes per side.
     addr = "Avra Madison, 14 E 60th St, New York, NY 10022"
@@ -2046,7 +2051,21 @@ def test_v2_review_fixes():
     bad = [dict(C[0], name="Bad dates", start_date="Jan 5"), dict(C[0], name="NoPlace", city="", venues="")]
     out, _ = run(engine_js("const r = crWithConferences(crNormalizeRules(%s), %s); return [r.conferences.length, r.conferenceProblems];"
                            % (json.dumps(RULES), json.dumps(bad + C))))
-    check(out[0] == 1 and len(out[1]) == 2 and "Bad dates" in out[1][0], "9 a Conferences row that cannot be read is reported", str(out))
+    check(out[0] == 4 and len(out[1]) == 2 and "Bad dates" in out[1][0], "9 a Conferences row that cannot be read is reported", str(out))
+    # 9b the conference's time zone wins over the event's: a 10:30 PM Vegas meeting on 1/4 saved
+    # in New York time (01:30 on 1/5) is before CES; without the column it would count.
+    ces = [dict(C[0])]
+    nyc = lambda s, e: dict(ev("c", "Acme catch-up", s, e, attendees=GUEST, location="Wynn"),
+                            start={"dateTime": s, "timeZone": "America/New_York"}, end={"dateTime": e, "timeZone": "America/New_York"})
+    early = nyc("2027-01-05T01:30:00-05:00", "2027-01-05T01:50:00-05:00")
+    ids = classify_ids([early, nyc("2027-01-06T13:00:00-05:00", "2027-01-06T13:30:00-05:00")], None, ces)
+    check(ids == ["DEFAULT", "CONFERENCE"], "9b the window is judged in the conference's time zone", str(ids))
+    ids = classify_ids([early], None, [dict(C[0], timezone="")])
+    check(ids == ["CONFERENCE"], "9b with no timezone the event's own zone is used (old behaviour)", str(ids))
+    out, _ = run(engine_js("const r = crWithConferences(crNormalizeRules(%s), %s); return [r.conferences.length, r.conferences[0].timezone, r.conferenceProblems];"
+                           % (json.dumps(RULES), json.dumps([dict(C[0], timezone="Vegas")]))))
+    check(out[0] == 1 and out[1] == "" and len(out[2]) == 1 and "Vegas" in out[2][0],
+          "9b a bad timezone is reported and the row still counts", str(out))
     # 10 Gotham: location only.
     ids = classify_ids([E("Coffee at Gotham", location="Blue Bottle, 1 Rockefeller Plaza"), E("Coffee", location="Gotham, 12 E 12th St")])
     check(ids == ["COFFEE", "COFFEE-GOTHAM"], "10 location_keywords match the location field only", str(ids))

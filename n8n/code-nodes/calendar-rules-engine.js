@@ -369,7 +369,9 @@ function crFlightInfo(ev) {
 
 // ---- Conferences (v2) ------------------------------------------------------
 // Rows of the n8n Data Table "Conferences" (name, city, venues, start_date,
-// end_date, active). A row that cannot be read is listed in rules.conferenceProblems.
+// end_date, timezone, active). timezone is an IANA name (America/Chicago); the
+// dates are days in that zone. A row that cannot be read is listed in
+// rules.conferenceProblems.
 function crNormalizeConferences(rows, problems) {
   const out = [];
   const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -382,7 +384,15 @@ function crNormalizeConferences(rows, problems) {
         'end on or after start, and it needs a city or venues); it is ignored.');
       continue;
     }
-    out.push({ name, city: String(r.city || '').trim().toLowerCase(), venues: crSplitList(r.venues), start, end });
+    let timezone = String(r.timezone || '').trim();
+    if (timezone) {
+      try { new Intl.DateTimeFormat('en-CA', { timeZone: timezone }); } catch (e) {
+        if (problems) problems.push('Conferences row "' + name + '" has timezone "' + timezone + '", which is not a ' +
+          'time zone name (use one like America/Chicago); the event\'s own time zone is used instead.');
+        timezone = '';
+      }
+    }
+    out.push({ name, city: String(r.city || '').trim().toLowerCase(), venues: crSplitList(r.venues), start, end, timezone });
   }
   return out;
 }
@@ -397,9 +407,10 @@ function crWholeWord(text, phrase) {
   if (!phrase) return false;
   return new RegExp('(^|[^a-z0-9])' + crEscape(String(phrase).toLowerCase()) + '(?=$|[^a-z0-9])').test(String(text || '').toLowerCase());
 }
-// The day of an event in its own time zone (a CES meeting is judged in Vegas time).
-function crLocalDay(ev, ms) {
-  const tz = (ev && ev.start && ev.start.timeZone) || CR_TZ;
+// The day of an event in the conference's time zone when the row gives one,
+// else the event's own time zone (a CES meeting is judged in Vegas time).
+function crLocalDay(ev, ms, zone) {
+  const tz = zone || (ev && ev.start && ev.start.timeZone) || CR_TZ;
   try {
     const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
     return f.format(new Date(ms));
@@ -412,9 +423,11 @@ function crConferenceFor(ev, rules) {
   if (!t || !crGuests(ev).some(crIsOutside)) return null;
   const loc = String(ev.location || '');
   if (!loc.trim() || crIsVirtual(loc)) return null;
-  const day = crLocalDay(ev, t.s);
-  return confs.find(c => day >= c.start && day <= c.end &&
-    (crWholeWord(loc, c.city) || crWholeWord(loc, c.name) || c.venues.some(v => crWholeWord(loc, v)))) || null;
+  return confs.find(c => {
+    const day = crLocalDay(ev, t.s, c.timezone);
+    return day >= c.start && day <= c.end &&
+      (crWholeWord(loc, c.city) || crWholeWord(loc, c.name) || c.venues.some(v => crWholeWord(loc, v)));
+  }) || null;
 }
 
 // Title words that mean "not the meeting itself": a prep, a dry run, an internal
