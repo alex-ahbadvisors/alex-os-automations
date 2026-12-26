@@ -301,7 +301,7 @@ function crIsInPerson(location) {
 const CR_NON_US_AIRPORTS = ('SCL PUQ LHR LGW STN LCY CDG ORY AMS FRA MUC ZRH GVA MAD BCN LIS FCO MXP DUB ' +
   'CPH ARN OSL HEL BRU VIE IST DXB DOH AUH TLV CAI JNB CPT NBO HKG NRT HND ICN PEK PVG SIN BKK SYD MEL ' +
   'AKL DEL BOM YYZ YUL YVR YYC MEX CUN SJD GRU GIG EZE LIM BOG MDE UIO PTY SJO LIR NAS MBJ PUJ SXM ' +
-  'AUA BGI KIN GCM BDA HAV EDI MAN ATH').split(' ');
+  'AUA BGI KIN GCM BDA HAV EDI MAN ATH BER NCE').split(' ');
 const CR_INTL_CITIES = [['santiago', 'SCL'], ['punta arenas', 'PUQ'], ['london', 'LHR'], ['paris', 'CDG'],
   ['amsterdam', 'AMS'], ['frankfurt', 'FRA'], ['munich', 'MUC'], ['zurich', 'ZRH'], ['geneva', 'GVA'],
   ['madrid', 'MAD'], ['barcelona', 'BCN'], ['lisbon', 'LIS'], ['rome', 'FCO'], ['milan', 'MXP'], ['dublin', 'DUB'],
@@ -309,7 +309,9 @@ const CR_INTL_CITIES = [['santiago', 'SCL'], ['punta arenas', 'PUQ'], ['london',
   ['dubai', 'DXB'], ['tel aviv', 'TLV'], ['hong kong', 'HKG'], ['tokyo', 'NRT'], ['seoul', 'ICN'],
   ['singapore', 'SIN'], ['sydney', 'SYD'], ['toronto', 'YYZ'], ['montreal', 'YUL'], ['vancouver', 'YVR'],
   ['mexico city', 'MEX'], ['cancun', 'CUN'], ['cabo', 'SJD'], ['sao paulo', 'GRU'], ['são paulo', 'GRU'],
-  ['buenos aires', 'EZE'], ['lima', 'LIM'], ['bogota', 'BOG'], ['edinburgh', 'EDI'], ['athens', 'ATH']];
+  ['buenos aires', 'EZE'], ['lima', 'LIM'], ['bogota', 'BOG'], ['edinburgh', 'EDI'], ['athens', 'ATH'],
+  ['berlin', 'BER'], ['nice', 'NCE'], ['cannes', 'NCE'],
+  ['abu dhabi', 'AUH'], ['doha', 'DOH'], ['qatar', 'DOH']];
 const CR_US_EXTRA = ('NYC WAS CHI SJU BQN PSE STT STX GUM SPN PPG HPN ISP SWF FRG TEB MMU ' +
   'DSM LIT TUL ICT GSP GSO CAE BHM HSV JAN LEX TYS CHA XNA SGF FAT RNO GEG SBA MRY LGB PSC BIL BZN JAC MSN GRR FNT ' +
   'ROC ORF PHF ILM AVL MHT ECP PNS VPS TLH DAB MLB GNV HHH').split(' ');
@@ -352,7 +354,13 @@ function crFlightInfo(ev) {
   if (route && !(CR_ALL_AIRPORTS.includes(route[1].toUpperCase()) && CR_ALL_AIRPORTS.includes(route[2].toUpperCase()))) route = null;
   const toPlace = CR_TO_PLACE_RE.exec(title);
   const known = route || crAirportCode(title) || crAirportCode(loc);
-  if (!known) return null;
+  // An airport we don't know: a ✈ or a flight number still makes it a flight, planned
+  // the long way (75 min to the airport, international time there) and flagged.
+  const strong = /✈/.test(title) || CR_FLIGHT_NUM_RE.test(title);
+  if (!known && !strong) return null;
+  if (!known) return { dep: '', arr: '', scope: 'international', toAirport: CR_AIRPORT_TRAVEL_UNKNOWN,
+    atAirport: CR_AT_AIRPORT.international, flags: ['airport not recognised, so the longest buffers are used ' +
+    '(' + CR_AIRPORT_TRAVEL_UNKNOWN + ' min to the airport, ' + CR_AT_AIRPORT.international + ' min there); add it to the airport list'] };
   let dep = route ? route[1].toUpperCase() : crAirportCode(loc);
   let arr = route ? route[2].toUpperCase() : (toPlace ? crAirportCode(toPlace[1]) : '');
   const flags = [];

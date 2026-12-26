@@ -2025,6 +2025,28 @@ def test_v2_review_fixes():
     check(got[5][:3] == ["FLIGHT", 165, 60], "7 San Juan (SJU) counts as domestic", str(got[5]))
     check(got[6][1] == 225, "7 Flight to London: international, departure unknown (75 + 150)", str(got[6]))
     check(got[7][0] == "LUNCH", "7 'Lunch at 3 in LA' is not a flight", str(got[7]))
+    # Alex's list (12/26): every city he flies to resolves, with the right scope.
+    cities = {"London": ("LHR", "international"), "Paris": ("CDG", "international"), "Amsterdam": ("AMS", "international"),
+              "Berlin": ("BER", "international"), "Nice": ("NCE", "international"), "Cannes": ("NCE", "international"),
+              "Detroit": ("DTW", "domestic"), "Miami": ("MIA", "domestic"), "New York": ("JFK", "domestic"),
+              "Los Angeles": ("LAX", "domestic"), "LA": ("LAX", "domestic"), "San Antonio": ("SAT", "domestic"),
+              "Las Vegas": ("LAS", "domestic"), "Salt Lake City": ("SLC", "domestic"), "Denver": ("DEN", "domestic"),
+              "Geneva": ("GVA", "international"), "Milan": ("MXP", "international"),
+              "Houston": ("IAH", "domestic"), "Dallas": ("DFW", "domestic"), "Austin": ("AUS", "domestic"),
+              "Mexico City": ("MEX", "international"), "Singapore": ("SIN", "international"), "Dubai": ("DXB", "international"),
+              "Abu Dhabi": ("AUH", "international"), "Doha": ("DOH", "international"), "Qatar": ("DOH", "international"),
+              "Hong Kong": ("HKG", "international")}
+    out, _ = run(engine_js("return %s.map(c => { const f = crFlightInfo({ summary: 'Flight to ' + c + ' (DL 100)', location: 'JFK' }); "
+                           "return f ? [f.arr, f.scope] : null; });" % json.dumps(list(cities))))
+    for (city, want), got in zip(cities.items(), out):
+        check(got == list(want), "airports: flight to " + city, str(got))
+    out, _ = run(engine_js("return [crFlightInfo({ summary: '✈️ Flight | JFK to NCE | AF 11' }).scope, "
+                           "crFlightInfo({ summary: '✈️ Flight | BER to LHR | BA 983' }).scope, crFlightInfo({ summary: 'Nice to meet you' })];"))
+    check(out == ["international", "international", None], "airports: NCE and BER codes; 'Nice to meet you' is not a flight", str(out))
+    out, _ = run(engine_js("const a = crFlightInfo({ summary: 'Flight to Reykjavik (DL 614)' }), "
+                           "b = crFlightInfo({ summary: 'Flight to Reykjavik' }); return [a && [a.scope, a.toAirport, a.atAirport, a.flags.length], b];"))
+    check(out == [["international", 75, 150, 1], None],
+          "airports: unknown airport + flight number = flight on the longest buffers, flagged; no number and no airport = not a flight", str(out))
     out, _ = run(engine_js("return crFlightInfo({ summary: '✈️ Flight | SCL to JFK | LA0532' }).scope;"))
     check(out == "international", "7 international when the departure is outside the US", str(out))
     past = ev("FP", "✈️ Flight DL 607 | JFK to LAS", iso(d, "11:00"), iso(d, "14:00"))
