@@ -32,6 +32,8 @@ CAL_CRED = {"googleCalendarOAuth2Api": {"id": "NWVOUqg1ysw03vVr", "name": "AHB A
 SLACK_CRED = {"slackApi": {"id": "DvovCyTPlCPUoL2k", "name": "Abel N8N Token"}}
 CALENDAR_ID = "alex@ahbadvisors.com"
 KENDRA_SLACK = "U09M2QMJACF"
+# #calendar (2026-12-26): where every calendar workflow posts when the variable is unset.
+CALENDAR_SLACK = "C0CVBCZTPJT"
 RULES_TABLE = "={{ $vars.Calendar_Rules_Table_Id }}"
 CONFERENCES_TABLE = "={{ $vars.Conferences_Table_Id }}"
 UNTYPED_CRON = "0 8 * * 1-5"   # Kendra's morning list, 8:00 ET weekdays (workflow timezone)
@@ -111,10 +113,10 @@ def cal_get_all(name, pos, time_min, time_max):
 def slack_dm(name, pos, text_expr):
     return node(name, "n8n-nodes-base.slack", 2.3, pos, {
         # Target is the n8n variable Calendar_Rules_Slack_Target: a channel id (C...)
-        # or a person's user id (U..., posts as a DM from the bot). Unset: Kendra.
+        # or a person's user id (U..., posts as a DM from the bot). Unset: #calendar.
         "select": "channel",
         "channelId": {"__rl": True, "mode": "id",
-                      "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % KENDRA_SLACK},
+                      "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % CALENDAR_SLACK},
         "text": text_expr,
         "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
     }, credentials=SLACK_CRED, webhookId=nid(name + "|webhook"))
@@ -687,6 +689,11 @@ def patch_r2d(wf):
     conns = wf["connections"]
     conns["Merge Write Branches"] = {"main": [[]]}
     conns["Create Conflict Task"] = {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}]]}
+    # 2026-12-26: conflicts post where the other calendar workflows post
+    # (Calendar_Rules_Slack_Target, else #calendar), not #scheduling.
+    by["Notify Slack"]["parameters"]["channelId"] = {
+        "__rl": True, "mode": "id",
+        "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % CALENDAR_SLACK}
     return wf
 
 

@@ -374,7 +374,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ $json.dmText }}",
         "otherOptions": {
@@ -918,7 +918,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ $json.line }}",
         "otherOptions": {
@@ -1025,7 +1025,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ $json.tableDm }}",
         "otherOptions": {
@@ -1055,7 +1055,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Tag Meeting):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1085,7 +1085,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Create Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1115,7 +1115,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Mark Buffer Made):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1145,7 +1145,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Move Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1175,7 +1175,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Stamp After Move):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1205,7 +1205,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Delete Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1235,7 +1235,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Stamp After Delete):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1265,7 +1265,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Unmark Buffer Made):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1295,7 +1295,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Delete Retired Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1325,7 +1325,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Delete Orphan Buffer):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {
@@ -1355,7 +1355,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ ':warning: *[C2] Calendar Buffers* could not finish this change (Nudge Neighbour):\\n' + ($('Split Actions').item.json.line || '• update the meeting\\'s buffer tags') + '\\nC2 tries again the next time the meeting changes. If the meeting was deleted and a Buffer event is still there, delete it by hand.' }}",
         "otherOptions": {

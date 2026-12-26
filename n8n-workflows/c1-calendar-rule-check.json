@@ -213,7 +213,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ $json.text }}",
         "otherOptions": {

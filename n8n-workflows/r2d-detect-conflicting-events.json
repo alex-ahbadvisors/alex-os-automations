@@ -372,9 +372,8 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "mode": "list",
-          "value": "C08HH2DTVK6",
-          "cachedResultName": "scheduling"
+          "mode": "id",
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
         },
         "text": "={{ $('Compute Conflicts').item.json.slackSummary }}\n\n<@U09M2QMJACF> — <https://app.clickup.com/t/{{ $json.id }}|Open conflict task in ClickUp>",
         "otherOptions": {}
