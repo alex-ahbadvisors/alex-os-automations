@@ -196,7 +196,7 @@
 - **Unverified until the first apply**: whether the `updatedAt` equality filter matches on this instance. If it does not, every candidate reports changed/gone and nothing is written.
 - **Rollback**: deactivate [7]; nothing else depends on it.
 
-## [8] Daily Brief: ClickUp paging + Source Health names the failed relay — 2026-12-25 (prepared, not imported)
+## [8] Daily Brief: ClickUp paging + Source Health names the failed relay — 2026-12-25 (imported and published by Alex 2026-12-25, version "paging + source health 2026-12-27")
 
 - **Why**: studio-orch brief inventory, 12/24. (1) `CU: My Tasks (Alex)` fetched one 100-task page with no paging, so the brief always read "100 overdue". (2) When the News Brief or Notification summary relay missed a day, the brief said only "Not available", and Source Health showed it green ("no doc found for today").
 - **Change** (base: auto-export 5eec83e, the live version as of 12/16):
