@@ -584,6 +584,7 @@ def patch_brief(wf):
 # ---------------------------------------------------------------------- R2d
 R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
 R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
+R2D_HOLD_MARK = "R2d hold skip 2026-12-25"
 
 
 def patch_r2d(wf):
@@ -628,6 +629,32 @@ def patch_r2d(wf):
         comp["jsCode"] = comp["jsCode"].replace(old, old +
             "  // " + R2D_NOISE_MARK + ": a mirror copy (same title, start and end) is the same meeting.\n"
             "  if (title.trim().toLowerCase() === String(trigTitle).trim().toLowerCase() && evStart === trigStart && evEnd === trigEnd) continue;\n")
+    # 2026-12-25: Alex's own holds (agent-made blocks such as "Content: ..." and
+    # work blocks) are not meetings: they never raise or count as a conflict.
+    # Matched by the private property aosAgent (any value) or a title prefix from
+    # the n8n variable R2d_Hold_Title_Prefixes (comma-separated; default below).
+    hold_fn = (
+        "function isHold(e) {\n"
+        "  try { if ((((e || {}).extendedProperties || {}).private || {}).aosAgent) return true; } catch (x) {}\n"
+        "  let pre = 'Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';\n"
+        "  try { if ($vars.R2d_Hold_Title_Prefixes) pre = String($vars.R2d_Hold_Title_Prefixes); } catch (x) {}\n"
+        "  const t = String((e || {}).summary || '').trim().toLowerCase();\n"
+        "  return pre.split(',').map(p => p.trim().toLowerCase()).filter(Boolean).some(p => t.startsWith(p));\n"
+        "}\n")
+    if R2D_HOLD_MARK not in norm["jsCode"]:
+        old = "const processTrigger = !trigPast"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger hold anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old,
+            "// " + R2D_HOLD_MARK + "\n" + hold_fn + "const trigHold = isHold(trig);\n"
+            "const processTrigger = !trigHold && !trigPast")
+    if R2D_HOLD_MARK not in comp["jsCode"]:
+        old = "const conflicts = [];\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts hold anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, "// " + R2D_HOLD_MARK + "\n" + hold_fn + old)
+        old2 = "  if (id && trigId && id === trigId) continue;\n"
+        comp["jsCode"] = comp["jsCode"].replace(old2, old2 + "  if (isHold(ev)) continue;\n", 1)
     conns = wf["connections"]
     conns["Merge Write Branches"] = {"main": [[]]}
     conns["Create Conflict Task"] = {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}]]}
