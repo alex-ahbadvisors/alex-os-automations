@@ -302,3 +302,8 @@ When a new failure is discovered during import testing:
 - **Description**: n8n replaces a Webhook node's `path` with a random UUID when you Import from File into an existing workflow that already listens on that path. This happens even though the file carries the correct path. The caller (for example a Missive rule) then posts to a path nothing listens on, and the workflow stops running without any error.
 - **Detection**: after any import into a workflow that has a Webhook trigger, compare the node's Path with the caller's URL. For Missive, use `search_rules` with the query "webhook n8n".
 - **Fix**: import, set the Path back to the caller's value, and only then Publish. Every import step for a webhook workflow lists the path to check before Publish.
+
+## Import from File does not carry workflow Settings (2026-12-25)
+
+- **Seen:** R2b and [6] were imported 12/25 from files with `settings.errorWorkflow` set to the v2 trial handler. The API still read `errorWorkflow: None` afterwards.
+- **Rule:** after any Import from File into an existing workflow, open **Settings** and set by hand anything the change relies on (Error Workflow, Timezone), before Publish. Then verify through the API.
