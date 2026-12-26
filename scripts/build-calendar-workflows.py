@@ -578,7 +578,31 @@ def patch_brief(wf):
     # reads $('Format Calendar').all() directly, so the merge input only gates order.
     wf["connections"]["Format Calendar"] = {"main": [[{"node": "Calendar Rule Line", "type": "main", "index": 0}]]}
     wf["connections"]["Calendar Rule Line"] = {"main": [[{"node": "Wait for All Data", "type": "main", "index": 0}]]}
+    # 2026-12-26 (Alex): the wiki copy links to the day's ClickUp task and Drive file,
+    # so the commit runs after both exist: Build Metadata -> Upload -> Create a task
+    # -> Collect Artifact URLs -> [Flatten Metrics, Commit brief to alex-wiki].
+    for need in ("Build Metadata", "Upload COS brief markdown", "Collect Artifact URLs", "Commit brief to alex-wiki", "Flatten Metrics"):
+        if need not in by:
+            sys.exit("[8] is missing node %r; refusing to patch" % need)
+    wf["connections"]["Build Metadata"] = {"main": [[{"node": "Upload COS brief markdown", "type": "main", "index": 0}]]}
+    wf["connections"]["Collect Artifact URLs"] = {"main": [[{"node": "Flatten Metrics", "type": "main", "index": 0},
+                                                            {"node": "Commit brief to alex-wiki", "type": "main", "index": 0}]]}
+    commit = by["Commit brief to alex-wiki"]
+    commit["parameters"]["fileContent"] = BRIEF_COMMIT_CONTENT
+    cx, cy = by["Collect Artifact URLs"]["position"]
+    commit["position"] = [cx + 224, cy + 192]
     return wf
+
+
+# The committed wiki copy = the brief + one links line. The augmenter (brief-augment.py)
+# splices only the pending-notice region, so a trailing line is safe.
+BRIEF_COMMIT_CONTENT = (
+    "={{ $('Collect Artifact URLs').first().json.briefMarkdown }}\n\n---\n"
+    "Links: {{ $('Collect Artifact URLs').first().json.clickupUrl ? '[ClickUp task](' + "
+    "$('Collect Artifact URLs').first().json.clickupUrl + ')' : 'ClickUp task not created' }} · "
+    "{{ $('Collect Artifact URLs').first().json.gdriveUrl ? '[Google Drive](' + "
+    "$('Collect Artifact URLs').first().json.gdriveUrl + ')' : 'Drive file not created' }}\n"
+)
 
 
 # ---------------------------------------------------------------------- R2d

@@ -769,7 +769,7 @@
           "mode": "name"
         },
         "filePath": "=briefs/{{ $now.format('yyyy-MM-dd') }}/cos-brief.md",
-        "fileContent": "={{ $('Build Metadata').first().json.briefMarkdown }}",
+        "fileContent": "={{ $('Collect Artifact URLs').first().json.briefMarkdown }}\n\n---\nLinks: {{ $('Collect Artifact URLs').first().json.clickupUrl ? '[ClickUp task](' + $('Collect Artifact URLs').first().json.clickupUrl + ')' : 'ClickUp task not created' }} · {{ $('Collect Artifact URLs').first().json.gdriveUrl ? '[Google Drive](' + $('Collect Artifact URLs').first().json.gdriveUrl + ')' : 'Drive file not created' }}\n",
         "commitMessage": "=brief: {{ $now.format('yyyy-MM-dd') }} (n8n)"
       },
       "id": "73e40373-8898-49fe-bf86-64be0b53b792",
@@ -777,7 +777,7 @@
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        14416,
+        15088,
         9376
       ],
       "retryOnFail": true,
@@ -1406,11 +1406,6 @@
             "node": "Upload COS brief markdown",
             "type": "main",
             "index": 0
-          },
-          {
-            "node": "Commit brief to alex-wiki",
-            "type": "main",
-            "index": 0
           }
         ]
       ]
@@ -1453,6 +1448,11 @@
         [
           {
             "node": "Flatten Metrics",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Commit brief to alex-wiki",
             "type": "main",
             "index": 0
           }

@@ -176,6 +176,16 @@ def test_structure():
     check(r2c["connections"]["Aggregate Busy Events"]["main"][0][0]["node"] == "Get Calendar Rules", "R2c reads rules before slots")
     schema = json.loads([n for n in r2c["nodes"] if n["name"] == "Extract Parser"][0]["parameters"]["inputSchema"])
     check("Meeting type" in schema["properties"], "R2c extract returns a meeting type")
+    b8 = load("8-daily-brief.json")
+    c8 = b8["connections"]
+    check([x["node"] for x in c8["Build Metadata"]["main"][0]] == ["Upload COS brief markdown"]
+          and sorted(x["node"] for x in c8["Collect Artifact URLs"]["main"][0]) == ["Commit brief to alex-wiki", "Flatten Metrics"]
+          and [x["node"] for x in c8["Upload COS brief markdown"]["main"][0]] == ["Create a task"]
+          and [x["node"] for x in c8["Create a task"]["main"][0]] == ["Collect Artifact URLs"],
+          "[8] the wiki commit runs after the ClickUp task and Drive upload", str({k: c8[k] for k in ("Build Metadata", "Collect Artifact URLs")}))
+    fc8 = {n["name"]: n for n in b8["nodes"]}["Commit brief to alex-wiki"]["parameters"]["fileContent"]
+    check("clickupUrl" in fc8 and "gdriveUrl" in fc8 and fc8.startswith("={{ $('Collect Artifact URLs').first().json.briefMarkdown }}"),
+          "[8] the wiki copy is the brief plus ClickUp and Drive links", fc8)
     brief = load("8-daily-brief.json")
     check(brief["connections"]["Format Calendar"]["main"][0][0]["node"] == "Calendar Rule Line", "[8] calls C1 before the merge")
     asm = code_of(brief, "Deterministic Assembly")
