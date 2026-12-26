@@ -27,7 +27,7 @@ crWithConferences(rules, safeAll('Get Conferences'));
 const DEFAULT_START_MIN = 10 * 60;   // 10:00 ET
 const DEFAULT_LATEST_END_MIN = 18 * 60;
 const LEAD_MINUTES = 120;
-const DEFAULT_PAD = 15;              // around an unclassified busy event (old behaviour)
+const DEFAULT_PAD = 15;              // around an unclassified busy event (old behavior)
 const STEP = 30;
 
 let durationMinutes = parseInt(win.durationMinutes, 10);

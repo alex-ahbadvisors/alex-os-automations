@@ -26,7 +26,7 @@ const CR_AHB_DOMAIN = 'ahbadvisors.com';
 //   CONFERENCE  also given to a meeting inside an active Conferences window
 const CR_DEFAULT_ID = 'DEFAULT', CR_FLIGHT_ID = 'FLIGHT', CR_TRAVEL_ID = 'TRAVEL', CR_CONFERENCE_ID = 'CONFERENCE';
 const CR_SPECIAL_IDS = [CR_DEFAULT_ID, CR_FLIGHT_ID, CR_TRAVEL_ID, CR_CONFERENCE_ID];
-// Deliberate choice (review, 2026-12-25): buffers, title/colour types and travel
+// Deliberate choice (review, 2026-12-25): buffers, title/color types and travel
 // need a real meeting (someone besides Alex invited). A solo "Lunch" or "Dentist @
 // 123 Main St" gets none. FLIGHT is the exception. Set false if Alex later wants
 // travel for his own appointments.
@@ -147,7 +147,7 @@ function crDayList(s) {
 
 // Data Table rows -> active, normalized rules. Location-specific rows first, so
 // "Coffee at Gotham" beats plain "Coffee"; then priority (lower wins), then id.
-// v2: a row also counts when it has only colours (color_ids) or is one of the
+// v2: a row also counts when it has only colors (color_ids) or is one of the
 // special rows (DEFAULT, FLIGHT, TRAVEL), which match by rule_id, not by title.
 // Table check (v2): rules.tableProblems lists what Kendra should fix; missing
 // required rows are filled from CR_SEED_DEFAULTS. An empty or unreadable table
@@ -177,7 +177,7 @@ function crNormalizeRules(rows) {
     const badColors = colorTokens.filter(c => colorIds.indexOf(c) < 0);
     const rid = String(r.rule_id || '').trim();
     if (badColors.length) problems.push('Calendar Rules row ' + (rid || '?') + ': color_ids "' + badColors.join(', ') +
-      '" is not a Google colour number (1 to 11, no leading zero); it is ignored.');
+      '" is not a Google color number (1 to 11, no leading zero); it is ignored.');
     const special = CR_SPECIAL_IDS.includes(rid.toUpperCase());
     if (!keywords.length && !colorIds.length && !special) continue;
     rules.push({
@@ -293,7 +293,7 @@ function crIsInPerson(location) {
 }
 
 // ---- Flights (v2) ----------------------------------------------------------
-// Recognises Vimcal titles ("✈️ Flight DL 607 | JFK to LAS", "✈️ Flight | JFK to
+// Recognizes Vimcal titles ("✈️ Flight DL 607 | JFK to LAS", "✈️ Flight | JFK to
 // SCL | LA0533") and Gmail-style titles ("Flight to San Antonio (DL 1166)", with
 // the departure airport in the location, e.g. "Kennedy Intl JFK"). A flight needs
 // a flight number, a ✈ or a "Flight to / Flight: / Flight |" lead, AND a known
@@ -359,7 +359,7 @@ function crFlightInfo(ev) {
   const strong = /✈/.test(title) || CR_FLIGHT_NUM_RE.test(title);
   if (!known && !strong) return null;
   if (!known) return { dep: '', arr: '', scope: 'international', toAirport: CR_AIRPORT_TRAVEL_UNKNOWN,
-    atAirport: CR_AT_AIRPORT.international, flags: ['airport not recognised, so the longest buffers are used ' +
+    atAirport: CR_AT_AIRPORT.international, flags: ['airport not recognized, so the longest buffers are used ' +
     '(' + CR_AIRPORT_TRAVEL_UNKNOWN + ' min to the airport, ' + CR_AT_AIRPORT.international + ' min there); add it to the airport list'] };
   let dep = route ? route[1].toUpperCase() : crAirportCode(loc);
   let arr = route ? route[2].toUpperCase() : (toPlace ? crAirportCode(toPlace[1]) : '');
@@ -439,7 +439,7 @@ function crConferenceFor(ev, rules) {
 }
 
 // Title words that mean "not the meeting itself": a prep, a dry run, an internal
-// pre-meeting. They veto title-keyword types only; a saved type or colour wins.
+// pre-meeting. They veto title-keyword types only; a saved type or color wins.
 const CR_KEYWORD_VETO_RE = /\b(?:prep|dry[\s-]run|internal|pre-read|rehearsal)\b/i;
 const CR_IN_PERSON_TYPES = ['LUNCH', 'COFFEE', 'COFFEE-GOTHAM'];   // "virtual" vetoes these too
 // Types that apply to Alex's own (solo) events. Every other type needs a guest.
@@ -447,7 +447,7 @@ const CR_SOLO_TYPES = ['BRADFORD', CR_FLIGHT_ID];
 
 // Meeting type, most specific first (v2, Alex 2026-12-25):
 //   1. the private property aosMeetingType (an exact rule_id)
-//   2. the event's Google colour (color_ids)
+//   2. the event's Google color (color_ids)
 //   3. a flight (crFlightInfo), when the FLIGHT row is active
 //   4. title keywords (location-specific rows first, then priority), unless a
 //      qualifier (prep, dry run, internal, pre-read, rehearsal) vetoes them

@@ -332,7 +332,7 @@ def build_c2(src):
     N.append(gcal_http("Nudge Neighbour", [2240, 1160], "PATCH", parent_url, "={{ JSON.stringify($json.stampBody) }}"))
     # Records the moved meeting's span only once its nudges succeeded (retry otherwise).
     N.append(code_node("Remember Span", [2460, 1160], code(src, "c2-remember-span.js")))
-    # v2 table check (missing rows or columns, bad colour numbers), once a day.
+    # v2 table check (missing rows or columns, bad color numbers), once a day.
     N.append(if_true("Table Problems?", [1340, 400], "={{ $json.anyTableDm }}"))
     N.append(slack_dm("DM Kendra (Table Check)", [1560, 500], "={{ $json.tableDm }}"))
     # One DM node per writer (no convergence point; each fires once per failed item).

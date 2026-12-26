@@ -33,7 +33,7 @@ const map = {};
 for (const k of Object.keys(DEFAULT_MAP)) map[k] = DEFAULT_MAP[k];
 for (const k of Object.keys(custom || {})) map[String(k).trim().toLowerCase()] = String(custom[k] || '').trim().toUpperCase();
 
-// Active rule ids from the Calendar Rules table: a value C2 would not recognise is never written.
+// Active rule ids from the Calendar Rules table: a value C2 would not recognize is never written.
 let ruleRows = [];
 try { ruleRows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}
 const isTrue = v => ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());

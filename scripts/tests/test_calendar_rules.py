@@ -286,6 +286,12 @@ def test_c1_brief_line():
     check(out[0]["json"]["line"] == "Calendar: no rule breaks in the next 7 days.", "brief line when clean")
     out, _ = run(code_of(wf, "Brief Line"), nodes={"Get Calendar Rules (Brief)": [{}]}, inp=evs)
     check("unavailable" in out[0]["json"]["line"], "brief line says unavailable when the table is empty")
+    fl = [ev("f", "Flight to Reykjavik (DL 614)", iso(d, "09:00"), iso(d, "12:00")),
+          ev("g", "Flight to Paris (AF 11)", iso(d, "18:00"), iso(d, "23:00"), location="JFK")]
+    out, _ = run(code_of(wf, "Brief Line"), nodes={"Get Calendar Rules (Brief)": RULES}, inp=fl)
+    line = out[0]["json"]["line"]
+    check(out[0]["json"]["unknownAirports"] == 1 and "Unknown airport on 1 flight (Flight to Reykjavik (DL 614))" in line
+          and "Paris" not in line.split("Unknown airport")[1], "brief line names a flight whose airport is unknown, not a known one", line)
 
 
 # ------------------------------------------------------------------ C2
@@ -1385,7 +1391,7 @@ def test_c2_state_table():
 
 
 # ------------------------------------------------------------------ v2 (2026-12-25)
-# Meeting type from aosMeetingType / colour / flight / title / conference window /
+# Meeting type from aosMeetingType / color / flight / title / conference window /
 # DEFAULT; travel for in-person events; flights; Conferences table; [C3].
 def engine_js(tail, rules=None, conferences=None):
     js = code_of(load("c1-calendar-rule-check.json"), "Brief Line").split("// [C1] Brief Line")[0]
@@ -1430,7 +1436,7 @@ def test_v2_seed():
           "review fix 11: MC-DAILY matches the real title")
     check({r["rule_id"] for r in RULES if crbool(r["travel_included"])} == {"LUNCH", "COFFEE", "COFFEE-GOTHAM", "CONFERENCE", "FLIGHT", "BRADFORD"},
           "travel already included for lunch, coffee, conference, flights and Bradford")
-    check(all(not r["color_ids"] for r in RULES), "seed colours start blank (Kendra fills them on 1/4)")
+    check(all(not r["color_ids"] for r in RULES), "seed colors start blank (Kendra fills them on 1/4)")
     c = conf_rows()
     check(len(c) == 5 and c[0]["name"] == "CES 2027" and c[0]["city"] == "Las Vegas" and
           (c[0]["start_date"], c[0]["end_date"], c[0]["active"]) == ("2027-01-05", "2027-01-08", "true") and
@@ -1503,16 +1509,16 @@ def test_v2_classify():
     E = lambda title, **kw: ev("x", title, kw.pop("start", iso(d, "10:00")), kw.pop("end", iso(d, "11:00")), **kw)
     rules = rules_with(STEERCO={"color_ids": "3"}, CONFERENCE={"color_ids": "10"}, READOUT={"color_ids": "3"})
     cases = [
-        ("colour alone sets the type (no type word)", E("Weekly sync", colorId="3", attendees=GUEST), "READOUT"),
-        ("saved property beats colour", E("Weekly sync", colorId="10",
+        ("color alone sets the type (no type word)", E("Weekly sync", colorId="3", attendees=GUEST), "READOUT"),
+        ("saved property beats color", E("Weekly sync", colorId="10",
             extendedProperties={"private": {"aosMeetingType": "STEERCO"}}, attendees=GUEST), "STEERCO"),
-        ("unknown saved property falls through to colour", E("Weekly sync", colorId="10",
+        ("unknown saved property falls through to color", E("Weekly sync", colorId="10",
             extendedProperties={"private": {"aosMeetingType": "NOPE"}}, attendees=GUEST), "CONFERENCE"),
         ("title keyword still works", E("Acme steerco", attendees=GUEST), "STEERCO"),
         ("steering committee keyword", E("Q1 Steering Committee", attendees=GUEST), "STEERCO"),
-        ("colour beats title", E("Acme readout", colorId="10", attendees=GUEST), "CONFERENCE"),
+        ("color beats title", E("Acme readout", colorId="10", attendees=GUEST), "CONFERENCE"),
         ("flight beats a title keyword", E("Flight to Las Vegas conference (DL 1)"), "FLIGHT"),
-        ("colour beats flight detection", E("✈️ Flight DL 607 | JFK to LAS", colorId="10"), "CONFERENCE"),
+        ("color beats flight detection", E("✈️ Flight DL 607 | JFK to LAS", colorId="10"), "CONFERENCE"),
         ("untyped meeting with a guest is DEFAULT", E("Acme catch-up", attendees=GUEST), "DEFAULT"),
         ("internal meeting with Kendra is DEFAULT", E("AHB | weekly", attendees=INTERNAL), "DEFAULT"),
         ("no guests: no DEFAULT", E("Think time", solo=True), None),
@@ -1710,7 +1716,7 @@ def test_v2_c2_state_rows():
           sides["before"][0]["summary"] == "Buffer: Acme catch-up (travel)",
           "S49 address added: the after buffer grows in place, a before buffer is added", str(c2_state(cal, "D1")))
     check(not any(k.startswith("aosBufferSuppressed") and v == "1" for k, v in cal.priv("D1").items()), "S49 nothing suppressed")
-    # S50 a colour turns a DEFAULT meeting into a steerco (rules with a colour for STEERCO).
+    # S50 a color turns a DEFAULT meeting into a steerco (rules with a color for STEERCO).
     global RULES
     saved = RULES
     try:
@@ -1719,12 +1725,12 @@ def test_v2_c2_state_rows():
         c2_converge(cal, "D1")
         cal.ev["D1"]["colorId"] = "3"
         runs = c2_converge(cal, "D1")
-        check(runs is not None and sorted(runs[0]) == ["create", "move"], "S50 colour set: steerco buffers replace the default", str(runs))
-        c2_ok(cal, "D1", {"before": ("14:30", "15:00"), "after": ("16:00", "17:00")}, "S50 colour set")
-        # S51 C3 writes aosMeetingType: it wins over the colour.
+        check(runs is not None and sorted(runs[0]) == ["create", "move"], "S50 color set: steerco buffers replace the default", str(runs))
+        c2_ok(cal, "D1", {"before": ("14:30", "15:00"), "after": ("16:00", "17:00")}, "S50 color set")
+        # S51 C3 writes aosMeetingType: it wins over the color.
         cal.patch_private("D1", {"aosMeetingType": "DEFAULT"})
         runs = c2_converge(cal, "D1")
-        check(runs is not None and sorted(runs[0]) == ["move", "retire"], "S51 saved type DEFAULT beats the steerco colour", str(runs))
+        check(runs is not None and sorted(runs[0]) == ["move", "retire"], "S51 saved type DEFAULT beats the steerco color", str(runs))
         c2_ok(cal, "D1", {"after": ("16:00", "16:10")}, "S51 saved type")
     finally:
         RULES = saved
@@ -1892,7 +1898,7 @@ def test_v2_review_fixes():
     # 1 "conference" is not a title keyword.
     check(classify_ids([E("Conference call with Bob")]) == ["DEFAULT"], "1 'Conference call with Bob' is DEFAULT")
     check(classify_ids([E("Acme sync", colorId="10")], rules_with(CONFERENCE={"color_ids": "10"})) == ["CONFERENCE"],
-          "1 CONFERENCE still comes from a colour")
+          "1 CONFERENCE still comes from a color")
     # 2 + Alex (a): type buffers need a guest; Alex's own in-person events get travel only.
     got = needs([E("Lunch", solo=True), E("Dentist", location="123 Main St", solo=True),
                  E("Hold", location="Smith Bar", solo=True), E("Lunch", location="Avra, 14 E 60th St", solo=True),
@@ -2059,7 +2065,7 @@ def test_v2_review_fixes():
                         E("Readout dry run", extendedProperties={"private": {"aosMeetingType": "READOUT"}}),
                         E("Readout dry run", colorId="3")], rules_with(READOUT={"color_ids": "3"}))
     check(ids == ["DEFAULT"] * 7 + ["READOUT", "READOUT"],
-          "8 prep / dry run / internal / pre-read / rehearsal / virtual veto keywords; a saved type or colour still wins", str(ids))
+          "8 prep / dry run / internal / pre-read / rehearsal / virtual veto keywords; a saved type or color still wins", str(ids))
     # 9 conferences: venues, whole words, the event's own time zone, virtual, bad rows.
     C = conf_rows()
     j = lambda loc, start="2027-01-06T10:00:00-08:00", end="2027-01-06T10:30:00-08:00", tz="America/Los_Angeles": \
@@ -2083,7 +2089,7 @@ def test_v2_review_fixes():
     ids = classify_ids([early, nyc("2027-01-06T13:00:00-05:00", "2027-01-06T13:30:00-05:00")], None, ces)
     check(ids == ["DEFAULT", "CONFERENCE"], "9b the window is judged in the conference's time zone", str(ids))
     ids = classify_ids([early], None, [dict(C[0], timezone="")])
-    check(ids == ["CONFERENCE"], "9b with no timezone the event's own zone is used (old behaviour)", str(ids))
+    check(ids == ["CONFERENCE"], "9b with no timezone the event's own zone is used (old behavior)", str(ids))
     out, _ = run(engine_js("const r = crWithConferences(crNormalizeRules(%s), %s); return [r.conferences.length, r.conferences[0].timezone, r.conferenceProblems];"
                            % (json.dumps(RULES), json.dumps([dict(C[0], timezone="Vegas")]))))
     check(out[0] == 1 and out[1] == "" and len(out[2]) == 1 and "Vegas" in out[2][0],
@@ -2118,7 +2124,7 @@ def test_v2_review_fixes():
     check("travel_included" in probs and "no DEFAULT row" in probs and "no TRAVEL row" in probs,
           "15 a missing column or required row is reported", probs)
     check(out[1] == 10 and out[2] == 30, "15 missing rows fall back to the seed values", str(out))
-    check('"05, 12"' in probs and out[3] == ["3"], "16 invalid colour tokens are reported and ignored", probs)
+    check('"05, 12"' in probs and out[3] == ["3"], "16 invalid color tokens are reported and ignored", probs)
     c1 = load("c1-calendar-rule-check.json")
     st = {}
     trig = ev("r1", "Test Readout", iso("2026-12-21", "13:00"), iso("2026-12-21", "14:00"))

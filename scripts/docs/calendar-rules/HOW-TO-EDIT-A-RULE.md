@@ -165,3 +165,13 @@ Add the street address to in-person meetings, so travel time is added.
 - A flag on a meeting that is fine: check the title. A stray type word ("intro" in "Intro to Q1 plan") triggers that row. Rename the event or ignore the flag.
 - No flags at all for a day you know breaks a rule: check the row is `active` = `true` and the title has the type word.
 - Anything else: post in Alex's orchestrator pane with the event name and the time.
+
+## Unknown airport
+
+The airport list lives in `n8n/code-nodes/calendar-rules-engine.js` (`CR_US_AIRPORTS`, `CR_NON_US_AIRPORTS`, `CR_AIRPORT_NAMES`, `CR_INTL_CITIES`), not in a table.
+
+1. **Caught.** A flight with a ✈ or a flight number but no airport on the list is still treated as a flight. It gets the longest buffers: 75 min to the airport and 150 min there.
+2. **Seen.** The C2 message says "airport not recognized … add it to the airport list". The [8] Daily Brief's Calendar line also names the flight ("Unknown airport on 1 flight (…)").
+3. **Fixed.** Alex or Kendra tells the n8n-ops pane the city. The pane adds the code and city, adds the city to the airport test in `scripts/tests/test_calendar_rules.py`, and rebuilds. Alex then re-imports C1 and C2, which takes about 5 minutes.
+
+If the list starts changing more than once a month, move it to a Data Table so Kendra can add a row without a re-import.

@@ -47,7 +47,7 @@ const LOOP_WINDOW_MS = 10 * 60000, LOOP_MAX = 4;
 for (const k of Object.keys(loopStore)) if ((loopStore[k].t || 0) + LOOP_WINDOW_MS < now) delete loopStore[k];
 const stamp = new Date(now).toISOString();
 const tagStamp = { extendedProperties: { private: { aosBufferSync: stamp } } };
-// v2 table check: missing columns or rows, bad colour numbers, unreadable
+// v2 table check: missing columns or rows, bad color numbers, unreadable
 // Conferences rows. Kendra is told at most once a day; seed values fill the gaps.
 const tableDm = crTableDm(rules, store, now, '[C2] Calendar Buffers');
 // v2 neighbours: what each meeting looked like when C2 last planned it (span,

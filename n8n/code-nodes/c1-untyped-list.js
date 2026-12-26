@@ -1,7 +1,7 @@
 // [C1] Untyped List: Kendra's morning list (v2, 2026-12-25). Read-only.
 // Upcoming meetings created or changed since the last weekday run that have no
 // type (they resolved to DEFAULT, the 10-minute decompress), so Kendra can set
-// the Google colour for their type in Vimcal. Every untyped meeting is listed
+// the Google color for their type in Vimcal. Every untyped meeting is listed
 // (Alex, 2026-12-25). ONLY_LIKELY_IMPORTANT = true would list only meetings with
 // someone from outside ahbadvisors.com, 45 minutes or longer and not recurring,
 // and count the rest on the last line. This whole list is off in C1: [C3] and the
@@ -70,12 +70,12 @@ const lines = listed.slice(0, MAX_LINES).map(({ ev, t }) => {
 if (listed.length > MAX_LINES) lines.push('• +' + (listed.length - MAX_LINES) + ' more');
 for (const { ev, t } of listed) store.c1Untyped[ev.id] = t.e + 2 * 86400000;
 
-// The colour key, built from the Calendar Rules table (color_ids column).
+// The color key, built from the Calendar Rules table (color_ids column).
 const key = rules.filter(r => r.colorIds.length && ![CR_DEFAULT_ID, CR_TRAVEL_ID].includes(r.id.toUpperCase()))
   .map(r => r.type + ' = ' + r.colorIds.map(c => COLOR_NAMES[c] || c).join('/'));
 const how = key.length
-  ? 'Set the Google colour for its type in Vimcal (' + key.join(', ') + ').'
-  : 'Set the Google colour for its type in Vimcal (no colours are set yet: fill the color_ids column of the Calendar Rules table).';
+  ? 'Set the Google color for its type in Vimcal (' + key.join(', ') + ').'
+  : 'Set the Google color for its type in Vimcal (no colors are set yet: fill the color_ids column of the Calendar Rules table).';
 const dflt = crSpecial(rules, CR_DEFAULT_ID);
 const dfltAfter = dflt ? dflt.after : 10;
 

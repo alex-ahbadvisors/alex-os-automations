@@ -33,7 +33,7 @@ const out = Object.values(bySubject).map(vs => ({ json: {
   text: crSlackMessage(vs), subjectTitle: vs[0].subjectTitle, count: vs.length,
   codes: vs.map(v => v.code), rulesLoaded: rules.length
 } }));
-// v2 table check: a missing column or row, or a bad colour number, once a day.
+// v2 table check: a missing column or row, or a bad color number, once a day.
 const tableDm = crTableDm(rules, store, now, '[C1] Calendar Rule Check');
 if (tableDm) out.push({ json: { text: tableDm, subjectTitle: '(rules table)', count: 0, codes: ['TABLE'], rulesLoaded: rules.length } });
 return out;
