@@ -297,3 +297,9 @@ When a new failure is discovered during import testing:
 - **Discovered**: 2026-12-18, [7] Data table retention. The first manual dry run stopped on both tables with `schema: HTTP 404`. Rebuilt on native Data Table nodes the same day.
 - **Times caught**: 0
 - **Times missed**: 1
+
+## Execute Workflow node saved in the old format does not run in v2 (2026-12-25)
+
+- **Seen:** Abel Error Handler (Ka01) failed 115 of 115 runs in 30 days at `Call Abel Slack Flow Handler`: "No information about the workflow to execute found". The node (v1.3) stored `workflowId` as a plain string with no input mapping.
+- **Fix:** in the node, re-pick the workflow **From list**, map each Workflow Input (`{{ $json.<field> }}`), and set Mode to **Run once with all items**. The v2 trial was fixed this way 2026-12-25.
+- **Check:** a `workflowId` that is not a `{"__rl": true, ...}` object, on Execute Workflow v1.2 or later.
