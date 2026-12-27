@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-11T03:51:20.254Z",
-  "createdAt": "2026-03-10T09:00:13.945Z",
   "id": "0eMMQbbUNsr24w8W",
   "name": "Index ClickUp SOPs & Prompts",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-03-10T09:00:13.945Z",
+  "updatedAt": "2026-12-26T01:34:57.000Z",
+  "isArchived": true,
+  "versionId": "83829e23-0c59-4a31-9cbf-d051f6c85ad1",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -574,6 +577,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "timezone": "America/New_York",
@@ -584,15 +588,12 @@
   },
   "staticData": null,
   "meta": null,
-  "versionId": "63c21fe7-4599-42a3-9246-8ef11a0822e3",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
