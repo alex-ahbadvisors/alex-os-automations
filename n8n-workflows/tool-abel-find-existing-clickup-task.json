@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-11-26T17:50:38.149Z",
-  "createdAt": "2026-11-25T17:47:11.829Z",
   "id": "SrZizs7ze60LVULy",
   "name": "[tool] Abel Find Existing ClickUp Task",
-  "active": false,
+  "active": true,
+  "activeVersionId": "75cedd81-4cda-4823-abb3-efce29d59251",
+  "createdAt": "2026-11-25T17:47:11.829Z",
+  "updatedAt": "2026-12-24T23:55:21.447Z",
   "isArchived": false,
+  "versionId": "75cedd81-4cda-4823-abb3-efce29d59251",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -698,26 +701,25 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "availableInMCP": true
   },
   "staticData": null,
   "meta": null,
-  "versionId": "75cedd81-4cda-4823-abb3-efce29d59251",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "p1gDI9QAauVslxUO",
+      "name": "abel",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "updatedAt": "2026-03-04T23:28:06.468Z"
     },
     {
-      "updatedAt": "2026-03-04T23:28:06.468Z",
-      "createdAt": "2026-03-04T23:28:06.468Z",
-      "id": "p1gDI9QAauVslxUO",
-      "name": "abel"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

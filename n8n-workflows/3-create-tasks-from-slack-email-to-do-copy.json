@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-01T23:33:58.526Z",
-  "createdAt": "2026-12-01T23:12:20.043Z",
   "id": "Cfrvlr1zYBpNMQzR",
   "name": "[3] Create Tasks from Slack (EMAIL TO DO) copy",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-12-01T23:12:20.043Z",
+  "updatedAt": "2026-12-26T01:32:36.000Z",
+  "isArchived": true,
+  "versionId": "30c0e5cd-9db4-4e92-8253-60d3f782819f",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -2419,6 +2422,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
@@ -2429,21 +2433,18 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "fbc658fa-0c65-46dc-9d7f-cc73e36daf0d",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-04-11T01:46:38.000Z",
-  "createdAt": "2026-04-11T01:46:38.118Z",
   "id": "6HwZ9OpvO1wEnR8z",
   "name": "Index Dex Contacts OLD pre supabase",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-04-11T01:46:38.118Z",
+  "updatedAt": "2026-12-26T01:33:28.000Z",
+  "isArchived": true,
+  "versionId": "8626076a-57e9-450a-9527-176eaf1bbd31",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -476,6 +479,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
@@ -489,21 +493,18 @@
     }
   },
   "meta": null,
-  "versionId": "03caf4bf-ad6b-4b62-995a-fe48f74ed18a",
-  "activeVersionId": null,
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

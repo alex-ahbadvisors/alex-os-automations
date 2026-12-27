@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-11T04:46:28.969Z",
-  "createdAt": "2026-03-04T02:35:07.480Z",
   "id": "49WHtcLZUIAghZ1U",
   "name": "Classify 3CV Emails",
-  "active": true,
-  "isArchived": false,
+  "active": false,
+  "activeVersionId": null,
+  "createdAt": "2026-03-04T02:35:07.480Z",
+  "updatedAt": "2026-12-26T02:34:50.000Z",
+  "isArchived": true,
+  "versionId": "6ad0428a-2812-4356-ace1-ae4f69556d52",
+  "triggerCount": 1,
   "nodes": [
     {
       "id": "ed0d3c46-9875-44c1-bafd-6385925be7ae",
@@ -426,6 +429,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "availableInMCP": true,
@@ -434,21 +438,18 @@
   },
   "staticData": null,
   "meta": null,
-  "versionId": "2f0e9089-d5ce-48bc-b534-be03bf756348",
-  "activeVersionId": "2f0e9089-d5ce-48bc-b534-be03bf756348",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "W2Wf7gvhRrIYpYGx",
+      "name": "chief-of-staff",
+      "createdAt": "2026-03-02T03:16:47.446Z",
+      "updatedAt": "2026-03-02T03:16:47.446Z"
     },
     {
-      "updatedAt": "2026-03-02T03:16:47.446Z",
-      "createdAt": "2026-03-02T03:16:47.446Z",
-      "id": "W2Wf7gvhRrIYpYGx",
-      "name": "chief-of-staff"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

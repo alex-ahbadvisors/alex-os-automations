@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-04-11T02:26:57.000Z",
-  "createdAt": "2026-04-11T02:26:57.920Z",
   "id": "cK5KSDZSSumOoq3W",
   "name": "[3] Create CRM Insights OLD PRE SUPABASE",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-04-11T02:26:57.920Z",
+  "updatedAt": "2026-12-26T01:33:12.000Z",
+  "isArchived": true,
+  "versionId": "8b66912d-fd87-426f-b217-1283739f6a67",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -1164,6 +1167,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
@@ -1175,21 +1179,18 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "781935a0-9ace-4007-ad0d-9845afbc3ed6",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

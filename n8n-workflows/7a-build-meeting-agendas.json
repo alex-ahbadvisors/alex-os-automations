@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-10-28T10:53:26.000Z",
-  "createdAt": "2026-03-03T21:59:06.760Z",
   "id": "FXErGwcUKWqJ0Wda",
   "name": "[7a] Build Meeting Agendas",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-03-03T21:59:06.760Z",
+  "updatedAt": "2026-12-26T01:31:05.000Z",
+  "isArchived": true,
+  "versionId": "2abfa395-9375-4fa6-99c4-93672c59c688",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -608,6 +611,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "availableInMCP": false,
@@ -620,27 +624,24 @@
     }
   },
   "meta": null,
-  "versionId": "9256de29-efc2-4941-95f0-fef493a82860",
-  "activeVersionId": null,
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
-    },
-    {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
       "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-03-04T23:28:06.468Z",
-      "createdAt": "2026-03-04T23:28:06.468Z",
       "id": "p1gDI9QAauVslxUO",
-      "name": "abel"
+      "name": "abel",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "updatedAt": "2026-03-04T23:28:06.468Z"
+    },
+    {
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

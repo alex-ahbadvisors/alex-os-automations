@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:17:39.015Z",
-  "createdAt": "2025-11-18T18:46:38.183Z",
   "id": "nJjSCB6OcIYSHMel",
   "name": "[6] Export Meeting Notes to Google Sheets",
   "active": true,
+  "activeVersionId": "0b7bd114-71bf-4785-8eaa-7086a9661943",
+  "createdAt": "2025-11-18T18:46:38.183Z",
+  "updatedAt": "2026-12-26T02:36:23.812Z",
   "isArchived": false,
+  "versionId": "0b7bd114-71bf-4785-8eaa-7086a9661943",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -20,10 +23,10 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -128,
-        -48
+        0,
+        96
       ],
-      "id": "eba137f9-229c-44b1-b0e2-f718c0900de0",
+      "id": "94838b20-cc9a-4e92-aa8d-aba6f17011da",
       "name": "Schedule Trigger"
     },
     {
@@ -53,10 +56,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        320,
-        -144
+        448,
+        0
       ],
-      "id": "3c3509f6-7ca5-4a88-8da8-8d104a111f96",
+      "id": "20751be5-6bb6-4326-8080-4aa00d0547b1",
       "name": "Get row(s)"
     },
     {
@@ -86,10 +89,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        96,
-        48
+        224,
+        192
       ],
-      "id": "bae38916-17bf-49f6-9108-1be40d44eabc",
+      "id": "408e8ef8-3cc3-462b-9bac-237338e2457d",
       "name": "Get row(s)1"
     },
     {
@@ -222,20 +225,20 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        768,
-        48
+        896,
+        192
       ],
-      "id": "83f5fee1-2069-4d9b-b6e5-0eb4b6c4e1c7",
+      "id": "d1a741a9-cb83-41fb-a153-9f758044d86b",
       "name": "Append or update row in sheet",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "80VJb4L9NWLlKxVM",
           "name": "Google Sheets account"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000
+      }
     },
     {
       "parameters": {
@@ -462,10 +465,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        992,
-        48
+        1120,
+        192
       ],
-      "id": "a500b1aa-cc89-4ecb-b947-c2598a628bb2",
+      "id": "c4d75918-6ab1-41bd-bdd3-c6b67a0e49fd",
       "name": "Update row(s)"
     },
     {
@@ -495,10 +498,10 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        320,
-        48
+        448,
+        192
       ],
-      "id": "8979006c-fe17-4c8a-b74a-27c6a4dc5f5c",
+      "id": "2f4ee4b0-eddd-4738-9fbb-3b283aab4e05",
       "name": "Filter"
     },
     {
@@ -506,10 +509,10 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        544,
-        -48
+        672,
+        96
       ],
-      "id": "485e2fb9-a446-47ce-a078-d842a2df974d",
+      "id": "26b5f5dc-6847-45d0-894c-09df4e8e0985",
       "name": "Merge"
     },
     {
@@ -526,10 +529,10 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        320,
-        240
+        448,
+        384
       ],
-      "id": "28a74933-68fc-4ef3-a815-e5a22b5bace8",
+      "id": "7ff56095-5660-4171-83f5-583697f71be3",
       "name": "INPUT"
     },
     {
@@ -554,10 +557,10 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        544,
-        240
+        672,
+        384
       ],
-      "id": "3d638e3e-0e55-4a57-ae2b-fe62e449e28c",
+      "id": "357d16c6-1e81-47ae-81cf-d8ec9077673b",
       "name": "Find Meeting by Id"
     }
   ],
@@ -656,35 +659,40 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "errorWorkflow": "R13PnWNc00iTwmk7"
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
   },
   "staticData": {
     "node:Schedule Trigger": {
       "recurrenceRules": [
         18
+      ],
+      "recurrenceRuleSignatures": [
+        "hours:6"
       ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "725a506a-fb0f-415c-af09-b913497d7957",
-  "activeVersionId": "725a506a-fb0f-415c-af09-b913497d7957",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }

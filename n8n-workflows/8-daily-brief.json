@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-16T01:21:08.109Z",
-  "createdAt": "2026-03-06T15:50:39.580Z",
   "id": "wxxNioSdxeaUMCGe",
   "name": "[8] Daily Brief",
   "active": true,
+  "activeVersionId": "1dc1a3fa-d4bd-45f6-a107-d07be11e25ef",
+  "createdAt": "2026-03-06T15:50:39.580Z",
+  "updatedAt": "2026-12-26T16:10:58.613Z",
   "isArchived": false,
+  "versionId": "1dc1a3fa-d4bd-45f6-a107-d07be11e25ef",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -17,13 +20,13 @@
           ]
         }
       },
-      "id": "f0896af9-b82f-43dc-9185-3b3147d4674f",
+      "id": "a05b546d-fb10-4b8d-b2dc-4866eb139e0d",
       "name": "7:45 AM Weekday Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [
-        12624,
-        9184
+        15104,
+        9696
       ]
     },
     {
@@ -46,13 +49,13 @@
           }
         }
       },
-      "id": "93ed32d9-e83c-4356-899c-0719a454984e",
+      "id": "9fef5afc-ea18-444b-a0a7-0eb2e8fd956a",
       "name": "GCal: Today's Events",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1.3,
       "position": [
-        13296,
-        8416
+        15552,
+        8928
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -66,13 +69,13 @@
       "parameters": {
         "jsCode": "// 'Reclaim Block Titles' is a PARALLEL branch off the trigger, not an ancestor\n// of this node. In a full run every trigger branch executes and this resolves;\n// but 'Execute step' on any downstream node only runs the ancestor chain, so\n// the reference throws \"Node 'Reclaim Block Titles' hasn't been executed\" and\n// the whole node dies — making the flow impossible to test a step at a time.\n// Same cross-branch $() pattern as P015 in n8n-failure-patterns.md.\n// Fall back to the identical list the Set node holds, so a single-step run\n// behaves exactly like a production run.\nvar blockTitlesRaw = '';\ntry {\n  blockTitlesRaw = $('Reclaim Block Titles').first().json.reclaimBlockTitles || '';\n} catch (e) {\n  blockTitlesRaw = 'focus time, decompress, lunch, travel time, exercise, reading, answer emails';\n}\nconst blockPatterns = blockTitlesRaw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\n\nconst events = $input.all().map(item => {\n  const e = item.json;\n  const start = e.start?.dateTime || e.start?.date;\n  const isAllDay = !e.start?.dateTime;\n  const title = e.summary || '(No title)';\n  const titleLower = title.toLowerCase().trim();\n\n  // Strip leading emojis and special chars for pattern matching\n  const titleClean = titleLower.replace(/[^\\w\\s]/g, '').replace(/\\s+/g, ' ').trim();\n\n  // Work block = clean title matches one of the configured Reclaim block patterns\n  const isWorkBlock = blockPatterns.some(p => \n    titleClean.startsWith(p) || titleClean === p || titleClean.includes(p)\n  );\n\n  // Metadata flag - did Reclaim touch this event?\n  const desc = (e.description || '').toLowerCase();\n  const id = (e.id || '').toLowerCase();\n  const isReclaim = id.startsWith('reclaim0') ||\n    desc.includes('reclaim.ai') || desc.includes('reclaim</a>');\n\n  const attendees = (e.attendees || [])\n    .filter(a => a.email !== 'alex@ahbadvisors.com')\n    .map(a => ({\n      email: a.email,\n      name: a.displayName || a.email.split('@')[0],\n      responseStatus: a.responseStatus\n    }));\n\n  return {\n    json: {\n      eventId: e.id,\n      title,\n      startTime: start,\n      endTime: e.end?.dateTime || e.end?.date,\n      isAllDay,\n      isReclaim,\n      isWorkBlock,\n      location: e.location || null,\n      attendees,\n      attendeeCount: attendees.length,\n      calendarLink: e.htmlLink,\n      description: e.description || ''\n    }\n  };\n});\n\nreturn events.length > 0 ? events : [{ json: { events: [], message: 'No events today' } }];"
       },
-      "id": "7060a1df-b506-4d93-ac8b-affb84c0288a",
+      "id": "d0f0b44f-7c15-4bed-aaa6-40b1014ffacc",
       "name": "Format Calendar",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        8416
+        15776,
+        8928
       ],
       "alwaysOutputData": true
     },
@@ -94,13 +97,13 @@
           ]
         }
       },
-      "id": "dd0309eb-399b-4f7d-8067-84b86bd55b05",
+      "id": "56e9a181-5d77-4a2e-ad2f-c23687a617ad",
       "name": "CU: Meeting Agendas",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        13296,
-        8608
+        15776,
+        9120
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -114,13 +117,13 @@
       "parameters": {
         "jsCode": "// Native ClickUp node returns each task as a separate item\nconst items = $input.all();\nconst agendas = items.map(item => {\n  const t = item.json;\n  return {\n    taskId: t.id,\n    name: t.name,\n    description: (t.description || '').substring(0, 500),\n    dueDate: t.due_date,\n    url: t.url,\n    tags: (t.tags || []).map(tag => tag.name)\n  };\n}).filter(a => a.taskId);\n\nreturn [{ json: { agendas } }];"
       },
-      "id": "acc1f294-fb9b-4e79-ac41-2960e7ad205e",
+      "id": "1ac73390-4d0c-40f9-9c70-0bebd792c5f9",
       "name": "Format Agendas",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        8608
+        16000,
+        9120
       ],
       "alwaysOutputData": true
     },
@@ -160,7 +163,6 @@
               "parameters": {
                 "parameters": [
                   {
-                    "type": "qs",
                     "name": "page",
                     "value": "={{ $pageCount }}"
                   }
@@ -175,13 +177,13 @@
           }
         }
       },
-      "id": "4be4fa8c-839e-4ce2-9af8-de8863594590",
+      "id": "07823eda-3aba-4801-ae9d-d414a817260f",
       "name": "CU: My Tasks (Alex)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        13296,
-        8800
+        15776,
+        9312
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -195,13 +197,13 @@
       "parameters": {
         "jsCode": "// PAGING (2026-12-25): 'CU: My Tasks (Alex)' now pages through every result\n// page (ClickUp caps a page at 100). Before this, the brief only ever saw the\n// first 100 tasks, so the overdue count sat at 100. Each page arrives as its own\n// item; merge them and drop duplicates (a task can shift pages mid-fetch).\nconst MAX_PAGES = 20;\nconst pages = $input.all();\nconst seenIds = {};\nconst allTasks = [];\nfor (const p of pages) {\n  for (const t of ((p.json || {}).tasks || [])) {\n    if (t && t.id && !seenIds[t.id]) { seenIds[t.id] = true; allTasks.push(t); }\n  }\n}\nconst lastPage = pages.length ? (pages[pages.length - 1].json || {}) : {};\nconst truncated = pages.length >= MAX_PAGES && lastPage.last_page !== true && ((lastPage.tasks || []).length >= 100);\n// Exclude meeting agenda tasks — already shown in calendar section\nconst AGENDA_LIST_ID = '901107582941';\nconst tasks = allTasks.filter(t => t.list?.id !== AGENDA_LIST_ID);\n\n// === TIMEZONE (fixed 2026-08-09 — same class as the capacity bug) ===\n// This used `new Date(); setHours(0,0,0,0)`, which is midnight in the n8n\n// SERVER's zone. n8n Cloud runs UTC, so \"today\" was really 8 PM ET yesterday\n// to 7:59 PM ET today: a task due 9 PM ET tonight was bucketed `upcoming`, and\n// one due 9 PM ET last night showed as `dueToday` rather than `overdue`. These\n// buckets are the overdue counts the brief leads with, so the boundary has to\n// be Alex's midnight, not the server's. All arithmetic below is ET via Luxon.\nconst ZONE = 'America/New_York';\nconst nowET = DateTime.now().setZone(ZONE);\nconst todayStartMs = nowET.startOf('day').toMillis();\nconst todayEndMs = nowET.endOf('day').toMillis();\nconst threeDaysMs = nowET.plus({ days: 3 }).endOf('day').toMillis();\n\nconst categorized = {\n  overdue: [],\n  dueToday: [],\n  upcoming: [],\n  noDueDate: []\n};\n\nfor (const t of tasks) {\n  const due = t.due_date ? parseInt(t.due_date) : null;\n\n  // Calendar days late in ET, not elapsed-hours/24. A task due 11 PM last\n  // night is 1 day overdue this morning, not 0.\n  let daysOverdue = 0;\n  if (due) {\n    const dueDayET = DateTime.fromMillis(due).setZone(ZONE).startOf('day');\n    daysOverdue = Math.max(0, Math.round(nowET.startOf('day').diff(dueDayET, 'days').days));\n  }\n\n  const task = {\n    taskId: t.id,\n    name: t.name,\n    status: t.status?.status || 'unknown',\n    dueDate: t.due_date,\n    // Rendered in ET — without the zone this printed the NEXT day for any\n    // evening-ET due date.\n    dueDateFormatted: due ? DateTime.fromMillis(due).setZone(ZONE).toFormat('LLL d') : 'No date',\n    daysOverdue: daysOverdue,\n    priority: t.priority?.priority || 'normal',\n    list: t.list?.name || 'Unknown',\n    url: t.url,\n    tags: (t.tags || []).map(tag => tag.name)\n  };\n\n  if (!due) {\n    categorized.noDueDate.push(task);\n  } else if (due < todayStartMs) {\n    categorized.overdue.push(task);\n  } else if (due <= todayEndMs) {\n    categorized.dueToday.push(task);\n  } else if (due <= threeDaysMs) {\n    categorized.upcoming.push(task);\n  }\n  // Tasks due >3 days out are excluded from the brief\n}\n\nreturn [{ json: { myTasks: categorized, fetch: { pages: pages.length, tasks: allTasks.length, truncated: truncated } } }];"
       },
-      "id": "3e4beced-4f99-40bf-b29a-46a1e5267582",
+      "id": "95c2ff63-f7d2-4688-a671-0eed97199575",
       "name": "Categorize My Tasks",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        8800
+        16000,
+        9312
       ],
       "alwaysOutputData": true
     },
@@ -221,13 +223,13 @@
           ]
         }
       },
-      "id": "9764a40b-9414-4a27-ae56-967113b6e9d0",
+      "id": "d13be581-6e38-4799-b9a2-f984693cb88f",
       "name": "CU: Weekly Goals",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        13296,
-        8992
+        15776,
+        9504
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -241,13 +243,13 @@
       "parameters": {
         "jsCode": "// Native ClickUp node returns each task as a separate item\nconst items = $input.all();\nconst current = items[0]?.json;\nif (!current || !current.id) return [{ json: { weeklyGoals: null, message: 'No weekly goals task found' } }];\n\nconst checklists = current.checklists || [];\nlet totalItems = 0;\nlet completedItems = 0;\nconst goals = [];\n\nfor (const cl of checklists) {\n  for (const item of (cl.items || [])) {\n    totalItems++;\n    if (item.resolved) completedItems++;\n    goals.push({\n      name: item.name,\n      resolved: item.resolved,\n      section: cl.name\n    });\n  }\n}\n\nreturn [{\n  json: {\n    weeklyGoals: {\n      taskId: current.id,\n      taskName: current.name,\n      url: current.url,\n      totalItems,\n      completedItems,\n      completionPct: totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0,\n      goals\n    }\n  }\n}];"
       },
-      "id": "fe3d5ae8-2970-426e-96f0-30ba1ec8ccd0",
+      "id": "6fc5884d-542a-4519-a3a1-bfdc9e49b618",
       "name": "Parse Weekly Goals",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        8992
+        16000,
+        9504
       ],
       "alwaysOutputData": true
     },
@@ -279,13 +281,13 @@
         },
         "options": {}
       },
-      "id": "cce36616-7156-4532-9c04-3ac01f90c808",
+      "id": "8a0d85cd-09b2-4c2f-916d-fb5d54081ccc",
       "name": "CU: Kendra Tasks",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        13296,
-        9184
+        15776,
+        9696
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -299,13 +301,13 @@
       "parameters": {
         "jsCode": "const tasks = $input.first().json.tasks || [];\nreturn [{\n  json: {\n    kendraTasks: tasks.map(t => ({\n      taskId: t.id,\n      name: t.name,\n      status: t.status?.status || 'unknown',\n      dueDate: t.due_date,\n      list: t.list?.name || 'Unknown',\n      url: t.url\n    }))\n  }\n}];"
       },
-      "id": "c8708bf7-c612-4172-b48b-1ee4aa121f88",
+      "id": "c2bb105d-3db4-4596-86b4-ed3493bda6bc",
       "name": "Format Kendra",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        9184
+        16000,
+        9696
       ],
       "alwaysOutputData": true
     },
@@ -345,13 +347,13 @@
         },
         "options": {}
       },
-      "id": "fb61a761-1199-4c01-b82b-3d9e76ac20d9",
+      "id": "77394370-7468-4b30-b2c5-3d67baf5dcc9",
       "name": "CU: Others' Tasks",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        13296,
-        9568
+        15776,
+        10080
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -365,13 +367,13 @@
       "parameters": {
         "jsCode": "const tasks = $input.first().json.tasks || [];\nconst excludeIds = ['120026283', '248566802', '87474712'];\n\nconst othersTasks = tasks.filter(t => {\n  const assignees = (t.assignees || []).map(a => String(a.id));\n  return !assignees.some(id => excludeIds.includes(id));\n});\n\nreturn [{\n  json: {\n    othersTasks: othersTasks.map(t => ({\n      taskId: t.id,\n      name: t.name,\n      assignees: (t.assignees || []).map(a => a.username || a.email || 'User ' + a.id),\n      dueDate: t.due_date,\n      dueDateFormatted: t.due_date ? DateTime.fromMillis(parseInt(t.due_date)).setZone('America/New_York').toFormat('LLL d') : 'No date',\n      list: t.list?.name || 'Unknown',\n      url: t.url\n    }))\n  }\n}];"
       },
-      "id": "bddb62a6-778f-466b-b1d9-52175f8381c4",
+      "id": "276dc2ed-0425-4274-8a3c-0a634939d301",
       "name": "Filter to Others",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        9568
+        16000,
+        10080
       ],
       "alwaysOutputData": true
     },
@@ -379,13 +381,13 @@
       "parameters": {
         "jsCode": "// Source: the Drive search looks back 30 days (2026-12-25), so a missing doc\n// can be named with the date its relay last worked instead of 'Not available'.\nconst ZONE = 'America/New_York';\nconst expected = DateTime.now().setZone(ZONE).minus({ days: 1 }).toFormat('yyyy-MM-dd');\nconst docs = [];\nfor (const it of $input.all()) {\n  const j = it.json || {};\n  const m = j.name ? /\\[(\\d{4}-\\d{2}-\\d{2})\\]/.exec(j.name) : null;\n  if (j.id && m) docs.push({ date: m[1], doc: { name: j.name, id: j.id,\n    url: j.webViewLink || 'https://drive.google.com/file/d/' + j.id + '/view',\n    modifiedTime: j.modifiedTime || j.modifiedDate } });\n}\ndocs.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });\nconst hit = docs.find(function (d) { return d.date === expected; });\nconst last = docs.length ? docs[0] : null;\nconst daysSince = last ? Math.round(DateTime.fromISO(expected, { zone: ZONE }).diff(DateTime.fromISO(last.date, { zone: ZONE }), 'days').days) : null;\nreturn [{ json: {\n  notificationDoc: hit ? hit.doc : null,\n  feed: { label: 'Notification summary relay', expected: expected, expectWord: \"yesterday's\", found: !!hit,\n          lastWorked: last ? last.date : null, lastDoc: last ? last.doc : null,\n          daysSince: daysSince, windowDays: 30 }\n} }];"
       },
-      "id": "ce66fe6c-6694-45ad-82b1-9b231257c41c",
+      "id": "ea76eb33-4c98-414b-9193-03cfe2e97e8e",
       "name": "Format Notif Doc",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        9760
+        16000,
+        10272
       ],
       "alwaysOutputData": true
     },
@@ -393,13 +395,13 @@
       "parameters": {
         "jsCode": "// Source: the Drive search looks back 30 days (2026-12-25), so a missing doc\n// can be named with the date its relay last worked instead of 'Not available'.\nconst ZONE = 'America/New_York';\nconst expected = DateTime.now().setZone(ZONE).minus({ days: 0 }).toFormat('yyyy-MM-dd');\nconst docs = [];\nfor (const it of $input.all()) {\n  const j = it.json || {};\n  const m = j.name ? /\\[(\\d{4}-\\d{2}-\\d{2})\\]/.exec(j.name) : null;\n  if (j.id && m) docs.push({ date: m[1], doc: { name: j.name, id: j.id,\n    url: j.webViewLink || 'https://drive.google.com/file/d/' + j.id + '/view',\n    modifiedTime: j.modifiedTime || j.modifiedDate } });\n}\ndocs.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });\nconst hit = docs.find(function (d) { return d.date === expected; });\nconst last = docs.length ? docs[0] : null;\nconst daysSince = last ? Math.round(DateTime.fromISO(expected, { zone: ZONE }).diff(DateTime.fromISO(last.date, { zone: ZONE }), 'days').days) : null;\nreturn [{ json: {\n  newsBriefDoc: hit ? hit.doc : null,\n  feed: { label: 'News Brief relay', expected: expected, expectWord: \"today's\", found: !!hit,\n          lastWorked: last ? last.date : null, lastDoc: last ? last.doc : null,\n          daysSince: daysSince, windowDays: 30 }\n} }];"
       },
-      "id": "5646db8e-339f-4aef-9e6b-7e64a12d04b9",
+      "id": "c588b9d6-4078-43da-bb1d-27930dc1058e",
       "name": "Format News Doc",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        9952
+        16000,
+        10464
       ],
       "alwaysOutputData": true
     },
@@ -427,13 +429,13 @@
         },
         "options": {}
       },
-      "id": "748e8a0b-d054-4f13-90c6-960403c07dd5",
+      "id": "0878691d-05ac-429f-a37a-6694bdb5f8d7",
       "name": "Missive: Needs Reply",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        12848,
-        10144
+        15328,
+        10656
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -467,13 +469,13 @@
         },
         "options": {}
       },
-      "id": "797da820-496a-4be8-95e0-0193a42c8de4",
+      "id": "778905b3-97b4-496b-bff4-c0302a97c791",
       "name": "Missive: To-Do",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        13072,
-        10144
+        15552,
+        10656
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -507,13 +509,13 @@
         },
         "options": {}
       },
-      "id": "29c66454-486f-4fd9-bced-0c5eee4b6c6a",
+      "id": "97c06e39-3d12-4742-90ff-09bdafeed4f0",
       "name": "Missive: Recent Open",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        13296,
-        10144
+        15776,
+        10656
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -527,13 +529,13 @@
       "parameters": {
         "jsCode": "const needsReply = $('Missive: Needs Reply').all().flatMap(i => i.json.conversations || []);\nconst todo = $('Missive: To-Do').all().flatMap(i => i.json.conversations || []);\nconst recent = $('Missive: Recent Open').all().flatMap(i => i.json.conversations || []);\n\nconst knownConvoIds = new Set([\n  ...needsReply.map(c => c.id),\n  ...todo.map(c => c.id)\n]);\n\nconst possiblyMissed = recent.filter(c => !knownConvoIds.has(c.id));\n\nconst formatConvo = (c) => {\n  // Missive API: subject is always null, use latest_message_subject\n  const subject = c.latest_message_subject || c.subject || '(no subject)';\n  // From: use external_authors (people outside your org)\n  const extAuthors = c.external_authors || c.authors || [];\n  const from = extAuthors.length > 0 ? extAuthors[0].name || extAuthors[0].address : 'Unknown';\n  const fromEmail = extAuthors.length > 0 ? extAuthors[0].address || '' : '';\n  // Age: use last_activity_at (unix seconds)\n  const lastActivity = c.last_activity_at;\n  const ageHours = lastActivity ? Math.floor((Date.now() / 1000 - lastActivity) / 3600) : 0;\n  const age = ageHours < 24 ? ageHours + 'h' : Math.floor(ageHours / 24) + 'd';\n  // URL: use web_url from API\n  const missiveUrl = c.web_url || ('https://mail.missiveapp.com/#inbox/conversations/' + c.id);\n  // Labels for context\n  const labels = c.shared_label_names || '';\n  return { id: c.id, subject, from, fromEmail, age, missiveUrl, labels, receivedAt: lastActivity };\n};\n\nreturn [{\n  json: {\n    emails: {\n      needsReply: needsReply.map(formatConvo),\n      todo: todo.map(formatConvo),\n      possiblyMissed: possiblyMissed.slice(0, 10).map(formatConvo)\n    }\n  }\n}];"
       },
-      "id": "c84b4894-8eff-4b3a-b032-ed1dcd1db4ea",
+      "id": "fc77802f-4eae-4642-a746-37a3af2f9626",
       "name": "Filter & Format Emails",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        10144
+        16000,
+        10656
       ],
       "alwaysOutputData": true
     },
@@ -541,26 +543,26 @@
       "parameters": {
         "jsCode": "// === DETERMINISTIC ASSEMBLY v3.1 ===\n// All $() calls must be at top level — n8n Code v2 sandbox restriction.\n// No helper functions that reference $().\n\n// --- Safe data gathering (all top-level) ---\nvar calendar, agendas, myTasks, weeklyGoals, kendraTasks, tylerTasks, othersTasks, notifDoc, newsDoc, emails;\n\n// ok* flags feed the Source Health footer. TRUE means the upstream node\n// resolved — including when it legitimately returned nothing (a clear calendar\n// is not a broken feed). FALSE means the reference threw: the branch never ran,\n// so that section of the brief is untrustworthy, not merely empty.\nvar okCalendar = false, okAgendas = false, okMyTasks = false, okGoals = false;\nvar okKendra = false, okTyler = false, okOthers = false;\nvar okNotif = false, okNews = false, okEmails = false;\nvar notifFeed = null, newsFeed = null, myTasksFetch = null;\n\ntry { calendar = $('Format Calendar').all().map(i => i.json); okCalendar = true; } catch(e) { calendar = []; }\ntry { agendas = ($('Format Agendas').first().json || {}).agendas || []; okAgendas = true; } catch(e) { agendas = []; }\ntry { var cmt = $('Categorize My Tasks').first().json || {}; myTasks = cmt.myTasks || {}; myTasksFetch = cmt.fetch || null; okMyTasks = true; } catch(e) { myTasks = {}; }\ntry { weeklyGoals = ($('Parse Weekly Goals').first().json || {}).weeklyGoals || null; okGoals = true; } catch(e) { weeklyGoals = null; }\ntry { kendraTasks = ($('Format Kendra').first().json || {}).kendraTasks || []; okKendra = true; } catch(e) { kendraTasks = []; }\ntry { tylerTasks = ($('Format Jay').first().json || {}).tylerTasks || []; okTyler = true; } catch(e) { tylerTasks = []; }\ntry { othersTasks = ($('Filter to Others').first().json || {}).othersTasks || []; okOthers = true; } catch(e) { othersTasks = []; }\ntry { var fnd = $('Format Notif Doc').first().json || {}; notifDoc = fnd.notificationDoc || null; notifFeed = fnd.feed || null; okNotif = true; } catch(e) { notifDoc = null; }\ntry { var fnw = $('Format News Doc').first().json || {}; newsDoc = fnw.newsBriefDoc || null; newsFeed = fnw.feed || null; okNews = true; } catch(e) { newsDoc = null; }\ntry { emails = ($('Filter & Format Emails').first().json || {}).emails || {}; okEmails = true; } catch(e) { emails = {}; }\n\nconst today = DateTime.now().setZone('America/New_York');\nconst dateStr = today.toFormat('yyyy-MM-dd');\nconst dateFmt = today.toFormat('MMMM d, yyyy');\nconst dayOfWeek = today.toFormat('EEEE');\nconst isMonday = dayOfWeek === 'Monday';\nconst dayOfMonth = today.day;\nconst isFirstMonday = isMonday && dayOfMonth <= 7;\nconst isoWeek = 'W' + String(today.weekNumber).padStart(2, '0');\nconst isoYear = today.toFormat('kkkk');\n\nvar md = '# Daily Brief \\u2014 ' + dayOfWeek + ', ' + dateFmt + '\\n\\n';\n// One scannable line under the title, filled in at the bottom once the\n// counts exist. It is also what shows as the email preview text, so it\n// earns its place twice.\nmd += '[AT_A_GLANCE]\\n\\n';\n\n// --- Brief mode ---\nif (isFirstMonday) {\n  md += '> **Mode: Month-Start Monday** \\u2014 extended brief with monthly review trigger\\n\\n';\n} else if (isMonday) {\n  md += '> **Mode: Monday** \\u2014 week ahead preview included\\n\\n';\n}\n\n// --- Judgment-layer placeholder ---\n// Filled by 'Build Metadata' with the pending-judgment notice. The actual\n// judgment (five sections) is written locally by Athena's executive-brief\n// job at ~7:55 ET, NOT here. No LLM runs in this flow.\nmd += '[COS_ASSESSMENT]\\n\\n';\n\n// --- Missing-doc wording (2026-12-25) ---\n// A relay that failed used to read 'Not available'. Name the relay, the doc it\n// owed, and the last date it worked, with a link to that last doc.\nvar feedGap = function(feed, link) {\n  if (!feed) return 'Not available (feed status unknown)';\n  var s = feed.label + ' did not write ' + feed.expectWord + ' doc (' + feed.expected + ')';\n  if (feed.lastWorked) {\n    s += '; last worked ' + feed.lastWorked + ' (' + feed.daysSince + (feed.daysSince === 1 ? ' day' : ' days') + ' ago)';\n    if (link && feed.lastDoc) s += ' \\u2014 [last doc](' + feed.lastDoc.url + ')';\n  } else {\n    s += '; no doc in the last ' + feed.windowDays + ' days';\n  }\n  return s;\n};\n\n// --- News & Notifications ---\nmd += '## News & Notifications\\n';\nmd += '- **Notification Brief** (yesterday): ' + (notifDoc ? '[' + notifDoc.name + '](' + notifDoc.url + ')' : feedGap(notifFeed, true)) + '\\n';\nmd += '- **News Brief** (today): ' + (newsDoc ? '[' + newsDoc.name + '](' + newsDoc.url + ')' : feedGap(newsFeed, true)) + '\\n\\n';\n\n// --- Calendar (sorted by start time) ---\nmd += \"## Today's Calendar\\n\\n\";\nvar allEvents = calendar.filter(i => !i.isAllDay && i.title);\nvar meetings = allEvents.filter(i => !i.isWorkBlock);\nvar workBlocks = allEvents.filter(i => i.isWorkBlock);\nvar seen = {};\nvar dedupedMeetings = [];\nfor (var mi = 0; mi < meetings.length; mi++) {\n  var m = meetings[mi];\n  var key = m.title + '|' + m.startTime;\n  if (!seen[key]) {\n    seen[key] = true;\n    dedupedMeetings.push(m);\n  }\n}\ndedupedMeetings.sort(function(a, b) { return new Date(a.startTime) - new Date(b.startTime); });\n\nif (dedupedMeetings.length === 0) {\n  md += 'Clear calendar \\u2014 protect for deep work.\\n\\n';\n} else {\n  for (var ci = 0; ci < dedupedMeetings.length; ci++) {\n    var e = dedupedMeetings[ci];\n    var time = e.startTime ? new Date(e.startTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) : 'TBD';\n    var endTime = e.endTime ? new Date(e.endTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }) : '';\n    var names = (e.attendees || []).map(function(a) { return a.name; }).join(', ') || '';\n    var agenda = null;\n    for (var ai = 0; ai < agendas.length; ai++) {\n      if (e.title.toLowerCase().indexOf(agendas[ai].name.toLowerCase()) >= 0 || agendas[ai].name.toLowerCase().indexOf(e.title.toLowerCase()) >= 0) {\n        agenda = agendas[ai];\n        break;\n      }\n    }\n    var agendaLink = agenda ? ' \\u2014 [Agenda](https://app.clickup.com/t/' + agenda.taskId + ')' : '';\n    // '10:00 \\u2013 11:00 AM' rather than '10:00 AM \\u2013 11:00 AM': one\n    // meridiem is enough when both ends share it, and the row scans faster.\n    var sameMeridiem = time.slice(-2) === endTime.slice(-2);\n    var timeLabel = (sameMeridiem ? time.replace(/ ?[AP]M$/, '') : time) +\n                    (endTime ? '\\u2013' + endTime : '');\n    // A multi-day event's start/end times belong to OTHER days; printing them\n    // bare reads as a normal meeting today. Say so instead.\n    var evS = new Date(e.startTime).getTime();\n    var evE = new Date(e.endTime).getTime();\n    var evDayStart = today.startOf('day').toMillis();\n    var evDayEnd = today.endOf('day').toMillis();\n    if (isFinite(evS) && isFinite(evE) && (evS < evDayStart || evE > evDayEnd)) {\n      timeLabel = 'Multi-day';\n    }\n    md += '- **' + timeLabel + '** \\u00b7 ' + e.title;\n    if (names) md += '  \\n  *' + names + '*';\n    md += (agendaLink ? '  \\n  ' + agendaLink.replace(' \\u2014 ', '') : '') + '\\n';\n  }\n  md += '\\n';\n}\n\n// --- Capacity (rebuilt 2026-08-06 — three bugs, all of them silent) ---\n// 1. The window was built with `new Date().setHours(8)` = the n8n SERVER's\n//    local time. n8n Cloud runs UTC and this workflow pins no timezone, so the\n//    real window was 4 AM - 2 PM ET while every printed time is ET. The brief\n//    offered \"free blocks\" at 4 AM and stopped the day at 2 PM.\n// 2. Free hours were `10 - TOTAL meeting hours`, so a 9:45 PM call was\n//    subtracted from an 8-6 budget it was never inside.\n// 3. Nothing clamped an event to today. GCal returns events that merely\n//    OVERLAP the requested day, so a multi-day timed event (a trip) arrives\n//    with a startTime days earlier — which is how a free block of 98 hours\n//    gets printed.\n// All three are fixed by doing the arithmetic in ET and intersecting every\n// event with today before it can influence any number.\nvar WORK_START_HOUR = 8, WORK_END_HOUR = 18;\nvar winStart = today.set({ hour: WORK_START_HOUR, minute: 0, second: 0, millisecond: 0 }).toMillis();\nvar winEnd = today.set({ hour: WORK_END_HOUR, minute: 0, second: 0, millisecond: 0 }).toMillis();\nvar dayStart = today.startOf('day').toMillis();\nvar dayEnd = today.endOf('day').toMillis();\nvar workWindowHours = Math.round((winEnd - winStart) / 3600000 * 10) / 10;\n\nvar fmtT = function(ms) {\n  return DateTime.fromMillis(ms).setZone('America/New_York').toFormat('h:mm a');\n};\nvar overlapMs = function(aStart, aEnd, bStart, bEnd) {\n  return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));\n};\nvar hrs = function(ms) { return Math.round(ms / 3600000 * 10) / 10; };\n\n// Normalise every meeting to millis, dropping anything unparseable rather than\n// letting a bad timestamp poison the arithmetic.\n// Merge overlapping spans before measuring: a double-booked 11:00 slot is one\n// hour of Alex's day, not two. Without this, two overlapping meetings inflate\n// every total.\nvar mergedMs = function(list) {\n  var sorted = list.slice().sort(function(a, b) { return a.start - b.start; });\n  var total = 0, at = -1;\n  for (var mi = 0; mi < sorted.length; mi++) {\n    var st = Math.max(sorted[mi].start, at);\n    if (sorted[mi].end > st) { total += sorted[mi].end - st; at = sorted[mi].end; }\n  }\n  return total;\n};\n\nvar spans = [];              // clamped to the work window\nvar daySpans = [];           // clamped to today (midnight-midnight ET)\nvar outsideWindow = [];      // real meetings, just not between 8 and 6\nvar spillsPastToday = 0;     // multi-day events, counted only for today\nfor (var cmi = 0; cmi < dedupedMeetings.length; cmi++) {\n  var ev = dedupedMeetings[cmi];\n  if (!ev.startTime || !ev.endTime) continue;\n  var s = new Date(ev.startTime).getTime();\n  var e2 = new Date(ev.endTime).getTime();\n  if (!isFinite(s) || !isFinite(e2) || e2 <= s) continue;\n  if (s < dayStart || e2 > dayEnd) spillsPastToday++;\n  if (overlapMs(s, e2, dayStart, dayEnd) > 0) {\n    daySpans.push({ start: Math.max(s, dayStart), end: Math.min(e2, dayEnd) });\n  }\n  var inWin = overlapMs(s, e2, winStart, winEnd);\n  if (inWin > 0) {\n    spans.push({ start: Math.max(s, winStart), end: Math.min(e2, winEnd) });\n  } else {\n    outsideWindow.push({ title: ev.title, start: s, end: e2 });\n  }\n}\nspans.sort(function(a, b) { return a.start - b.start; });\nvar bookedTodayMs = mergedMs(daySpans);\n\n// Walk the window once: merged busy time (double-booked slots must not be\n// counted twice) and the largest uninterrupted gap.\nvar bookedInWindowMs = 0, cursor = winStart;\nvar maxGapMs = 0, maxGapStart = winStart, maxGapEnd = winStart;\nfor (var gi = 0; gi < spans.length; gi++) {\n  if (spans[gi].start > cursor) {\n    var gap = spans[gi].start - cursor;\n    if (gap > maxGapMs) { maxGapMs = gap; maxGapStart = cursor; maxGapEnd = spans[gi].start; }\n  }\n  if (spans[gi].end > cursor) {\n    bookedInWindowMs += spans[gi].end - Math.max(cursor, spans[gi].start);\n    cursor = spans[gi].end;\n  }\n}\nif (winEnd - cursor > maxGapMs) { maxGapMs = winEnd - cursor; maxGapStart = cursor; maxGapEnd = winEnd; }\n\nvar meetingHours = hrs(bookedTodayMs);\nvar bookedInWindowHours = hrs(bookedInWindowMs);\nvar freeHours = Math.max(0, Math.round((workWindowHours - bookedInWindowHours) * 10) / 10);\nvar maxGapMin = Math.round(maxGapMs / 60000);\n\nmd += \"## Today's Capacity\\n\";\nmd += '- **' + dedupedMeetings.length + '** ' +\n      (dedupedMeetings.length === 1 ? 'meeting' : 'meetings') + ' — ' + meetingHours + 'h today' +\n      (bookedInWindowHours !== meetingHours ? ' (' + bookedInWindowHours + 'h inside 8 AM–6 PM)' : '') + '\\n';\nmd += '- **' + freeHours + 'h free** between 8 AM and 6 PM\\n';\nif (maxGapMin >= 30) {\n  md += '- Largest free block: **' + fmtT(maxGapStart) + ' – ' + fmtT(maxGapEnd) + '** (' +\n        hrs(maxGapMs) + ' hours)\\n';\n} else if (spans.length > 0) {\n  md += '- No free block of 30 minutes or more — today is execution-only.\\n';\n}\nfor (var owi = 0; owi < outsideWindow.length; owi++) {\n  md += '- *Outside the window:* ' + outsideWindow[owi].title + ' (' +\n        fmtT(outsideWindow[owi].start) + ' – ' + fmtT(outsideWindow[owi].end) +\n        ') — not counted against free hours\\n';\n}\nif (spillsPastToday > 0) {\n  md += '- *' + spillsPastToday + ' multi-day event' + (spillsPastToday === 1 ? '' : 's') +\n        ' on the calendar — counted for today only*\\n';\n}\nif (workBlocks.length > 0) {\n  md += '- **Work blocks** (Reclaim): ';\n  var wbParts = [];\n  for (var wi = 0; wi < workBlocks.length; wi++) {\n    var wb = workBlocks[wi];\n    var wbMs = wb.startTime ? new Date(wb.startTime).getTime() : NaN;\n    wbParts.push(wb.title + (isFinite(wbMs) ? ' (' + fmtT(wbMs) + ')' : ''));\n  }\n  md += wbParts.join(', ');\n  md += '\\n';\n}\n// --- Calendar rule line (from [C1]) ---\n// [C1] Calendar Rule Check returns one line. 'Calendar Rule Line' runs in\n// series before the merge, so it has always executed by now; a failed call\n// prints an honest 'unavailable' rather than breaking the brief.\nvar calendarRuleLine = '';\ntry { calendarRuleLine = ($('Calendar Rule Line').first().json || {}).line || ''; } catch (e) { calendarRuleLine = ''; }\nmd += '- ' + (calendarRuleLine || 'Calendar: rule check unavailable ([C1] did not answer).') + '\\n';\nmd += '\\n';\n\n// --- My Action Items ---\nvar overdue = myTasks.overdue || [];\nvar dueToday = myTasks.dueToday || [];\nvar upcoming = myTasks.upcoming || [];\n\nmd += '## My Action Items\\n\\n';\n\nmd += '### Due Today\\n\\n';\nif (dueToday.length === 0) { md += '*Nothing due today.*\\n\\n'; }\nelse {\n  for (var di = 0; di < dueToday.length; di++) { var t = dueToday[di]; md += '- ' + t.name + ' \\u2014 ' + t.list + ' \\u2014 [ClickUp](https://app.clickup.com/t/' + t.taskId + ')\\n'; }\n  md += '\\n';\n}\n\nmd += '### Overdue\\n\\n';\nif (overdue.length === 0) { md += '*Nothing overdue.*\\n\\n'; }\nelse {\n  for (var oi = 0; oi < overdue.length; oi++) { var t = overdue[oi]; md += '- ' + t.name + ' \\u2014 ' + t.daysOverdue + ' days overdue \\u2014 [ClickUp](https://app.clickup.com/t/' + t.taskId + ')\\n'; }\n  md += '\\n';\n}\n\nmd += '### Possible Today (next 1\\u20133 days)\\n\\n';\nif (upcoming.length === 0) { md += '*Nothing in the next three days.*\\n\\n'; }\nelse {\n  for (var ui = 0; ui < upcoming.length; ui++) { var t = upcoming[ui]; md += '- ' + t.name + ' \\u2014 due ' + t.dueDateFormatted + ' \\u2014 [ClickUp](https://app.clickup.com/t/' + t.taskId + ')\\n'; }\n  md += '\\n';\n}\n\n// --- Weekly Goals ---\nmd += '## Weekly Goals\\n';\nif (!weeklyGoals) {\n  md += 'No weekly goals set this week.\\n\\n';\n} else {\n  md += '**' + weeklyGoals.taskName + '** \\u2014 ' + weeklyGoals.completedItems + ' of ' + weeklyGoals.totalItems + ' complete (' + weeklyGoals.completionPct + '%) \\u2014 [ClickUp](https://app.clickup.com/t/' + weeklyGoals.taskId + ')\\n';\n  for (var wgi = 0; wgi < weeklyGoals.goals.length; wgi++) { var g = weeklyGoals.goals[wgi]; md += '- ' + (g.resolved ? '\\u2705' : '\\u2b1c') + ' ' + g.name + ' \\u2014 ' + g.section + '\\n'; }\n  md += '\\n';\n}\n\n// --- Email ---\nvar nr = emails.needsReply || [];\nvar td = emails.todo || [];\nvar pm = emails.possiblyMissed || [];\n\nmd += '## Email Attention Needed\\n\\n';\n\nmd += '### Needs Reply\\n\\n';\nif (nr.length === 0) { md += '*Nothing waiting on a reply.*\\n\\n'; }\nelse {\n  for (var ni = 0; ni < nr.length; ni++) { var e = nr[ni]; md += '- ' + e.subject + ' \\u2014 from ' + e.from + ' \\u2014 ' + e.age + ' \\u2014 [Missive](' + e.missiveUrl + ')\\n'; }\n  md += '\\n';\n}\n\nmd += '### To-Do\\n\\n';\nif (td.length === 0) { md += '*Empty.*\\n\\n'; }\nelse {\n  for (var ti = 0; ti < td.length; ti++) { var e = td[ti]; md += '- ' + e.subject + ' \\u2014 [Missive](' + e.missiveUrl + ')\\n'; }\n  md += '\\n';\n}\n\nmd += '### Possibly Missed\\n\\n';\nif (pm.length === 0) { md += '*Nothing flagged.*\\n\\n'; }\nelse {\n  for (var pi = 0; pi < pm.length; pi++) { var e = pm[pi]; md += '- ' + e.subject + ' \\u2014 from ' + e.from + ' \\u2014 [Missive](' + e.missiveUrl + ')\\n'; }\n  md += '\\n';\n}\n\n// --- Team ---\nmd += '## Team Accountability\\n\\n';\n\nmd += '### Kendra (EA)\\n\\n';\nif (kendraTasks.length === 0) { md += '*No tasks due today.*\\n\\n'; }\nelse {\n  for (var ki = 0; ki < kendraTasks.length; ki++) { var t = kendraTasks[ki]; md += '- [ ] ' + t.name + ' \\u2014 ' + t.list + ' \\u2014 [ClickUp](https://app.clickup.com/t/' + t.taskId + ')\\n'; }\n  md += '\\n';\n}\n\nmd += '### Jay (Home Manager)\\n\\n';\nif (tylerTasks.length === 0) { md += '*No tasks due today.*\\n\\n'; }\nelse {\n  for (var tyi = 0; tyi < tylerTasks.length; tyi++) { var t = tylerTasks[tyi]; md += '- [ ] ' + t.name + ' \\u2014 [ClickUp](https://app.clickup.com/t/' + t.taskId + ')\\n'; }\n  md += '\\n';\n}\n\nmd += '### Others \\u2014 due within 3 days\\n\\n';\nif (othersTasks.length === 0) { md += '*Nothing due.*\\n\\n'; }\nelse {\n  for (var oti = 0; oti < othersTasks.length; oti++) { var t = othersTasks[oti]; md += '- [ ] ' + t.name + ' \\u2014 assigned to ' + (t.assignees || []).join(', ') + ' \\u2014 due ' + t.dueDateFormatted + ' \\u2014 [ClickUp](https://app.clickup.com/t/' + t.taskId + ')\\n'; }\n  md += '\\n';\n}\n\n// --- Monday: Week Ahead Preview placeholder ---\nif (isMonday) {\n  md += '## Week Ahead Preview\\n\\n';\n  md += '*Week-ahead synthesis (calendar, sprint goals, quarterly bets) is added by Athena at ~7:55 ET.*\\n\\n';\n}\n\n// --- First Monday: Month-Start Review trigger ---\nif (isFirstMonday) {\n  md += '## Month-Start Review\\n\\n';\n  md += '\\u2192 **Trigger month-start review skill** in morning Claude Code session.\\n';\n  md += '\\u2192 Review quarterly bets, monthly targets, pattern trends, and AHB pipeline progress.\\n\\n';\n}\n\n// --- Source Health (deterministic freshness stamp) ---\n// A silently-broken feed is the failure mode that cost two briefs on 6/29 — and\n// with no LLM in this flow, nothing else narrates it. Green = the fetch\n// resolved (zero rows is a legitimate answer). Red = the branch never produced\n// output, so that section of the brief is untrustworthy, not merely quiet.\n// Computed from data already in scope: zero extra API calls.\nvar plural = function(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); };\nvar healthRows = [\n  ['Calendar (GCal)', okCalendar, plural(calendar.length, 'event')],\n  ['Meeting agendas (ClickUp)', okAgendas, plural(agendas.length, 'agenda')],\n  ['My tasks (ClickUp)', okMyTasks, plural(overdue.length + dueToday.length + upcoming.length, 'task') + ' in the brief' + (myTasksFetch ? ' (' + myTasksFetch.tasks + ' open, ' + plural(myTasksFetch.pages, 'page') + ')' : ''), myTasksFetch && myTasksFetch.truncated ? 'stopped at ' + myTasksFetch.pages + ' pages; counts are a floor' : null],\n  ['Weekly goals (ClickUp)', okGoals, weeklyGoals ? weeklyGoals.completionPct + '% complete' : 'none set this week'],\n  ['Kendra tasks (ClickUp)', okKendra, plural(kendraTasks.length, 'task')],\n  ['Jay tasks (ClickUp)', okTyler, plural(tylerTasks.length, 'task')],\n  [\"Others' tasks (ClickUp)\", okOthers, plural(othersTasks.length, 'task')],\n  ['Email buckets (Missive)', okEmails, plural(nr.length + td.length + pm.length, 'thread')],\n  ['News brief (Drive)', okNews, newsDoc ? newsDoc.name : '', newsDoc ? null : feedGap(newsFeed, false)],\n  ['Notification brief (Drive)', okNotif, notifDoc ? notifDoc.name : '', notifDoc ? null : feedGap(notifFeed, false)]\n];\nmd += '## Source Health\\n';\nmd += '_Deterministic base generated ' + today.toFormat('yyyy-MM-dd HH:mm') + ' ET by n8n `[8]`. No LLM ran in this flow._\\n\\n';\nfor (var hi = 0; hi < healthRows.length; hi++) {\n  var hr = healthRows[hi];\n  // hr[3] = warning: the fetch ran but the data has a known gap (amber, not green).\n  var icon = !hr[1] ? '\\uD83D\\uDD34' : (hr[3] ? '\\u26A0\\uFE0F' : '\\u2705');\n  var text = !hr[1] ? 'FEED DID NOT RUN' : (hr[3] ? (hr[2] ? hr[2] + ' \\u2014 ' : '') + hr[3] : hr[2]);\n  md += '- ' + icon + ' **' + hr[0] + '** \\u2014 ' + text + '\\n';\n}\nmd += '\\n';\n\n// --- Metrics ---\nvar now = Date.now() / 1000;\nvar oldThreshold = 48 * 3600;\nvar oldEmails = [];\nfor (var oei = 0; oei < nr.length; oei++) {\n  if (nr[oei].receivedAt && (now - nr[oei].receivedAt) > oldThreshold) oldEmails.push(nr[oei]);\n}\n\n// --- At a glance (the one line that has to survive a phone lock screen) ---\nvar glance = [];\nglance.push(dedupedMeetings.length === 0\n  ? 'No meetings'\n  : dedupedMeetings.length + (dedupedMeetings.length === 1 ? ' meeting' : ' meetings') +\n    ' (' + meetingHours + 'h)');\nglance.push(freeHours + 'h free (8\\u20136)');\nif (overdue.length) glance.push('**' + overdue.length + ' overdue**');\nif (dueToday.length) glance.push(dueToday.length + ' due today');\nif (nr.length) glance.push(nr.length + ' needs reply');\nif (weeklyGoals) glance.push('goals ' + weeklyGoals.completionPct + '%');\nmd = md.replace('[AT_A_GLANCE]', glance.join('  \\u00b7  '));\n\nreturn [{\n  json: {\n    date: dateStr,\n    atAGlance: glance.join(' \\u00b7 ').replace(/\\*\\*/g, ''),\n    dateFormatted: dateFmt,\n    dayOfWeek: dayOfWeek,\n    isMonday: isMonday,\n    isFirstMonday: isFirstMonday,\n    isoWeek: isoWeek,\n    isoYear: isoYear,\n    sprintFilePath: 'sprints/' + isoYear + '-' + isoWeek + '.md',\n    briefMarkdown: md,\n    metrics: {\n      meetingCount: dedupedMeetings.length,\n      meetingHours: meetingHours,\n      freeHours: freeHours,\n      largestFreeBlockMin: maxGapMin,\n      totalTaskCount: overdue.length + dueToday.length + upcoming.length,\n      totalEmailCount: nr.length + td.length + pm.length,\n      overdueTaskCount: overdue.length,\n      needsReplyCount: nr.length,\n      oldEmailCount: oldEmails.length,\n      weeklyGoalPct: weeklyGoals ? weeklyGoals.completionPct : 0,\n      newsBriefLink: (newsDoc && newsDoc.url) ? newsDoc.url : '',\n      notificationBriefLink: (notifDoc && notifDoc.url) ? notifDoc.url : ''\n    }\n  }\n}];"
       },
-      "id": "7fe1bfe2-163d-4275-906f-0464cd959b43",
+      "id": "b401ed94-c88e-484d-9198-18be2b4ad4e3",
       "name": "Deterministic Assembly",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13968,
-        9280
+        16448,
+        9792
       ]
     },
     {
       "parameters": {
         "jsCode": "// === BUILD METADATA (hybrid, 2026-08-06) ===\n// The in-flow AI synthesis was removed (PRD 2026-08-05: deterministic base in\n// n8n, judgment layer added locally by Athena's executive-brief job ~7:55 ET).\n// This node is KEPT as the splice point: it swaps the [COS_ASSESSMENT]\n// placeholder for a marker that says, in the brief itself, that the judgment\n// layer has not been added yet. Athena's augmenter keys on the HTML comment.\n// Rollback to in-flow synthesis = restore the AI Agent + Anthropic Chat Model\n// nodes and put the old two-line replace() back (git history has it).\nconst assembly = $('Deterministic Assembly').first().json;\n\nconst PENDING = [\n  '> **Deterministic base.** Gathered by n8n `[8]` at ~7:45 ET. The judgment layer',\n  '> (Athena\\'s five sections) is written into the committed wiki copy',\n  '> `briefs/' + assembly.date + '/cos-brief.md` at ~7:55 ET. If this notice is still',\n  '> present there after 8:15 ET, the judgment layer did not run — the data below is',\n  '> complete and unenriched, not partial.',\n  '',\n  '<!-- ATHENA_JUDGMENT_LAYER_PENDING -->',\n  '',\n  '---'\n].join('\\n');\n\nconst finalBrief = assembly.briefMarkdown.replace('[COS_ASSESSMENT]', PENDING);\n\nreturn [{\n  json: {\n    date: assembly.date,\n    dateFormatted: assembly.dateFormatted,\n    dayOfWeek: assembly.dayOfWeek,\n    atAGlance: assembly.atAGlance,\n    briefMarkdown: finalBrief,\n    metrics: assembly.metrics\n  }\n}];"
       },
-      "id": "e5fe7fd0-529e-4e37-926b-15eb83f1b775",
+      "id": "e7aa9c87-b92d-4813-a7f4-41bbb68d1f5a",
       "name": "Build Metadata",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        14192,
-        9280
+        16672,
+        9792
       ],
       "executeOnce": true
     },
@@ -589,13 +591,13 @@
         "body": "=--cos_brief_{{ $execution.id }}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{\"name\":\"{{ $json.date }} — COS Brief.md\",\"mimeType\":\"text/markdown\",\"parents\":[\"1jJHZSfUUBfXnHQyAFqAxP4n76MOwZf20\"]}\r\n--cos_brief_{{ $execution.id }}\r\nContent-Type: text/markdown; charset=UTF-8\r\n\r\n{{ $json.briefMarkdown }}\r\n--cos_brief_{{ $execution.id }}--\r\n",
         "options": {}
       },
-      "id": "dcb338fe-d4ac-4568-853b-13deee07d130",
+      "id": "5d6551aa-c26e-4400-bb96-e13d5b3b445d",
       "name": "Upload COS brief markdown",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        14416,
-        9184
+        16896,
+        9792
       ],
       "credentials": {
         "googleDriveOAuth2Api": {
@@ -607,7 +609,9 @@
     {
       "parameters": {
         "resource": "fileFolder",
+        "searchMethod": "query",
         "queryString": "={{ \"name contains 'Daily News Brief' and modifiedTime > '\" + DateTime.now().setZone('America/New_York').minus({days: 30}).toUTC().toISO() + \"'\" }}",
+        "returnAll": true,
         "filter": {
           "driveId": {
             "__rl": true,
@@ -622,30 +626,30 @@
             "cachedResultName": "/ (Root folder)"
           }
         },
-        "options": {},
-        "searchMethod": "query",
-        "returnAll": true
+        "options": {}
       },
-      "id": "6cb4c8a9-bcd6-43ca-97ba-c67295397f84",
+      "id": "f23bc0c6-8cac-4862-be37-9264c75007a1",
       "name": "GDrive: Get Today's News Brief",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        13296,
-        9952
+        15776,
+        10464
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "zCC4OdEB1yyc3uZv",
           "name": "AHB Advisors Google Drive"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "parameters": {
         "resource": "fileFolder",
+        "searchMethod": "query",
         "queryString": "={{ \"name contains 'Daily Notification summary' and modifiedTime > '\" + DateTime.now().setZone('America/New_York').minus({days: 30}).toUTC().toISO() + \"'\" }}",
+        "returnAll": true,
         "filter": {
           "driveId": {
             "__rl": true,
@@ -660,37 +664,35 @@
             "cachedResultName": "/ (Root folder)"
           }
         },
-        "options": {},
-        "searchMethod": "query",
-        "returnAll": true
+        "options": {}
       },
-      "id": "4f08edd1-3bf5-436c-9bee-3a29929afb5d",
+      "id": "7b40773f-3bfd-4cf4-9690-1d61ff947420",
       "name": "GDrive: Get Yesterday Notifications",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        13296,
-        9760
+        15776,
+        10272
       ],
+      "alwaysOutputData": true,
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "zCC4OdEB1yyc3uZv",
           "name": "AHB Advisors Google Drive"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
       "parameters": {
         "jsCode": "// Collect URLs from created artifacts for downstream notifications\nconst metadata = $('Build Metadata').first().json;\nconst cuTask = $('Create a task').first().json;\nconst gdriveDoc = $('Upload COS brief markdown').first().json;\n\nconst clickupUrl = cuTask.url || ('https://app.clickup.com/t/' + (cuTask.id || ''));\nconst gdriveUrl = gdriveDoc.webViewLink || (gdriveDoc.id ? 'https://drive.google.com/file/d/' + gdriveDoc.id + '/view' : '');\n\nreturn [{\n  json: {\n    ...metadata,\n    clickupUrl,\n    gdriveUrl\n  }\n}];"
       },
-      "id": "43e361e2-b21b-41c2-b297-0e4d44a96a9a",
+      "id": "665f5001-0dff-43fd-a8ef-32bc6adb13ac",
       "name": "Collect Artifact URLs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        14864,
-        9184
+        17344,
+        9792
       ],
       "executeOnce": true
     },
@@ -711,13 +713,13 @@
           ]
         }
       },
-      "id": "0de00a6c-59d9-4fc5-8556-02aa31acfee5",
+      "id": "eb6c7c24-e5d1-4d15-815c-75cbb901aa6d",
       "name": "Create a task",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        14640,
-        9184
+        17120,
+        9792
       ],
       "credentials": {
         "clickUpOAuth2Api": {
@@ -730,13 +732,13 @@
       "parameters": {
         "numberInputs": 10
       },
-      "id": "2c90bbc2-40ff-4940-b264-81edb1cfc708",
+      "id": "73a4698e-126b-4c61-a5f8-c0fbab4dfebb",
       "name": "Wait for All Data",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.1,
       "position": [
-        13744,
-        9152
+        16224,
+        9664
       ]
     },
     {
@@ -745,13 +747,13 @@
         "jsonOutput": "={\n  \"reclaimBlockTitles\": \"focus time, decompress, lunch, travel time, exercise, reading, answer emails\"\n}",
         "options": {}
       },
-      "id": "c0030b6d-9926-4059-b3ab-69c2f40033f7",
+      "id": "6009854e-b908-4b37-ab75-210737d4cd73",
       "name": "Reclaim Block Titles",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        12848,
-        8272
+        15328,
+        8784
       ]
     },
     {
@@ -772,16 +774,16 @@
         "fileContent": "={{ $('Collect Artifact URLs').first().json.briefMarkdown }}\n\n---\nLinks: {{ $('Collect Artifact URLs').first().json.clickupUrl ? '[ClickUp task](' + $('Collect Artifact URLs').first().json.clickupUrl + ')' : 'ClickUp task not created' }} · {{ $('Collect Artifact URLs').first().json.gdriveUrl ? '[Google Drive](' + $('Collect Artifact URLs').first().json.gdriveUrl + ')' : 'Drive file not created' }}\n",
         "commitMessage": "=brief: {{ $now.format('yyyy-MM-dd') }} (n8n)"
       },
-      "id": "73e40373-8898-49fe-bf86-64be0b53b792",
+      "id": "deb34ff0-0e8f-401a-aa98-efcd982fd730",
       "name": "Commit brief to alex-wiki",
       "type": "n8n-nodes-base.github",
       "typeVersion": 1.1,
       "position": [
-        15088,
-        9376
+        17568,
+        9984
       ],
       "retryOnFail": true,
-      "webhookId": "3e3c7d68-0a96-4f15-ac5e-972d64a9d15c",
+      "webhookId": "b5259dc7-c2c4-4614-9c8a-dbbb5301baee",
       "credentials": {
         "githubOAuth2Api": {
           "id": "VsAQA7Ut5keA6h7X",
@@ -796,10 +798,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        15088,
-        9184
+        17568,
+        9696
       ],
-      "id": "49c04e4b-0a59-4b0f-9165-418a0ceb3be1",
+      "id": "541b1206-3cc9-411b-9def-1c8640fd33a9",
       "name": "Flatten Metrics"
     },
     {
@@ -877,10 +879,10 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        15312,
-        9088
+        17792,
+        9600
       ],
-      "id": "31c4d702-be1f-4d9b-ad7c-e2cc23f0a58a",
+      "id": "a85d1739-0cf7-41e7-ac3d-bde930570bed",
       "name": "Supabase: Brief Metrics",
       "retryOnFail": true,
       "maxTries": 3,
@@ -1033,10 +1035,10 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        15312,
-        9280
+        17792,
+        9792
       ],
-      "id": "92eeb5ae-e457-460a-b8d6-defc6f8858d0",
+      "id": "97acab29-d439-4227-9848-602ca0a18b65",
       "name": "GSheet: Brief Metrics",
       "retryOnFail": true,
       "maxTries": 3,
@@ -1077,13 +1079,13 @@
         },
         "options": {}
       },
-      "id": "35049119-3ee0-40b1-b1a0-c164f77a5562",
+      "id": "9b054433-c2de-4d4f-9c57-0396038a27a9",
       "name": "CU: Jay Tasks",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        13296,
-        9376
+        15776,
+        9888
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -1097,13 +1099,13 @@
       "parameters": {
         "jsCode": "const tasks = $input.first().json.tasks || [];\nreturn [{\n  json: {\n    tylerTasks: tasks.map(t => ({\n      taskId: t.id,\n      name: t.name,\n      status: t.status?.status || 'unknown',\n      dueDate: t.due_date,\n      list: t.list?.name || 'Unknown',\n      url: t.url\n    }))\n  }\n}];"
       },
-      "id": "a0cbb996-c052-4ec2-bff0-e525476d1068",
+      "id": "cff6bb54-9299-4663-8c2d-c1aaa67e7ea5",
       "name": "Format Jay",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        13520,
-        9376
+        16000,
+        9888
       ],
       "alwaysOutputData": true
     },
@@ -1126,13 +1128,13 @@
           "waitForSubWorkflow": true
         }
       },
-      "id": "42e6eb3f-ebfd-5114-94c8-671e1e728c86",
+      "id": "ab362c0d-2896-4e12-ad58-24f9f6902e82",
       "name": "Calendar Rule Line",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        13632,
-        8240
+        16000,
+        8928
       ],
       "executeOnce": true,
       "alwaysOutputData": true,
@@ -1542,42 +1544,45 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "errorWorkflow": "Ka01FqAuhDXin0Kn",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": false,
-    "timezone": "America/New_York"
+    "binaryMode": "separate"
   },
   "staticData": {
     "node:7:45 AM Weekday Trigger": {
-      "recurrenceRules": []
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "693396f8-3795-4f44-b82b-9b17e121edd5",
-  "activeVersionId": "693396f8-3795-4f44-b82b-9b17e121edd5",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
-    },
-    {
-      "updatedAt": "2026-03-04T23:28:06.506Z",
-      "createdAt": "2026-03-04T23:28:06.506Z",
-      "id": "N1VDie9PrCm45oEf",
-      "name": "daily-brief"
-    },
-    {
-      "updatedAt": "2026-03-04T23:28:06.468Z",
-      "createdAt": "2026-03-04T23:28:06.468Z",
       "id": "p1gDI9QAauVslxUO",
-      "name": "abel"
+      "name": "abel",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "updatedAt": "2026-03-04T23:28:06.468Z"
+    },
+    {
+      "id": "N1VDie9PrCm45oEf",
+      "name": "daily-brief",
+      "createdAt": "2026-03-04T23:28:06.506Z",
+      "updatedAt": "2026-03-04T23:28:06.506Z"
+    },
+    {
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
