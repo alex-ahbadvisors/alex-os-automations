@@ -302,3 +302,17 @@ When a new failure is discovered during import testing:
 - **Description**: n8n replaces a Webhook node's `path` with a random UUID when you Import from File into an existing workflow that already listens on that path. This happens even though the file carries the correct path. The caller (for example a Missive rule) then posts to a path nothing listens on, and the workflow stops running without any error.
 - **Detection**: after any import into a workflow that has a Webhook trigger, compare the node's Path with the caller's URL. For Missive, use `search_rules` with the query "webhook n8n".
 - **Fix**: import, set the Path back to the caller's value, and only then Publish. Every import step for a webhook workflow lists the path to check before Publish.
+
+---
+
+## P021: `$now.format()` in a Code node
+
+- **Status**: active
+- **Severity**: high
+- **Category**: runtime
+- **Description**: `format()` is an n8n expression helper. In a Code node, `$now` and `$today` are plain Luxon DateTimes with no `format` method, so the node throws `$now.format is not a function` on every run.
+- **Detection**: Automated as check P021 in `validate-n8n.py` (Code and Function nodes; comments ignored).
+- **Fix**: `.toFormat(fmt)`, Luxon's own method. It works in Code nodes and in expressions.
+- **Discovered**: 2026-12-26, [R6] AP Invoices, node Split Attachments (last failed 2026-12-15). Fixed on branch fix/r6-ap-format-and-package-limit.
+- **Times caught**: 0
+- **Times missed**: 1
