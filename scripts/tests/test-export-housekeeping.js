@@ -3,7 +3,12 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-const wf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'n8n-workflows', 'export-n8n-workflows.json'), 'utf8'));
+// Find S1 by workflow id, so the test survives file renames.
+const dir = path.join(__dirname, '..', '..', 'n8n-workflows');
+const wf = fs.readdirSync(dir).filter(f => f.endsWith('.json'))
+  .map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
+  .find(w => w.id === 'DKrAVjDY2QDLr72W');
+if (!wf) throw new Error('S1 (DKrAVjDY2QDLr72W) not found in n8n-workflows/');
 const js = wf.nodes.find(n => n.name === 'Build Summary').parameters.jsCode;
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log('ok  ' + name); };

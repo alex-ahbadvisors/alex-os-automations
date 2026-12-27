@@ -2,7 +2,7 @@
 
 Every ClickUp task that an n8n workflow reads as a prompt, SOP or email template. All live in AHB Operations › Toolbox › Equipment Database (list 901109653624). Editing one of these tasks changes what the workflow does on its next run.
 
-The Sunday backup ([S1], `n8n-workflows/export-n8n-workflows.json`, node Build Summary) checks this list every week. It flags any ClickUp task a workflow reads that is not here, and every entry marked stale. When you add, retire or replace a prompt, update this file and the `PROMPT_CATALOG` block in that node together.
+The Sunday backup ([S1], workflow id `DKrAVjDY2QDLr72W`, node Build Summary) checks this list every week. It flags any ClickUp task a workflow reads that is not here, and every entry marked stale. When you add, retire or replace a prompt, update this file and the `PROMPT_CATALOG` block in that node together.
 
 Workflow codes are the post-rename names (2026-12-27 checklist). Last checked against ClickUp: 2026-12-27.
 
