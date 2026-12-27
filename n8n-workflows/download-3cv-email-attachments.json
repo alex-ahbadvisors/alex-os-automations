@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-15T15:37:54.393Z",
-  "createdAt": "2026-03-13T04:22:24.219Z",
   "id": "bQ6fDgQ7ZUOZfLAP",
   "name": "Download 3CV Email Attachments",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-03-13T04:22:24.219Z",
+  "updatedAt": "2026-12-26T01:36:04.000Z",
+  "isArchived": true,
+  "versionId": "be9940ae-f116-452c-aa66-6761858d39a2",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {},
@@ -333,20 +336,18 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1"
   },
   "staticData": null,
   "meta": null,
-  "versionId": "f4bb777a-b409-4068-9aab-7edbbc93b1a7",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
