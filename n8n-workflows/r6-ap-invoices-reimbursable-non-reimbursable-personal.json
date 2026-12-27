@@ -142,23 +142,25 @@
       "parameters": {
         "model": {
           "__rl": true,
-          "value": "={{ $vars.Model_Classify_Claude }}",
+          "value": "={{ $vars.Model_Classify }}",
           "mode": "id"
         },
-        "options": {}
+        "options": {
+          "timeout": 120000
+        }
       },
       "id": "500ec24a-daa2-4033-a194-735b00a4888b",
       "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.3,
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
       "position": [
         4600,
         224
       ],
       "credentials": {
-        "anthropicApi": {
-          "id": "PdQDpy0E1BohbFDv",
-          "name": "Anthropic account"
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
         }
       }
     },
@@ -783,7 +785,9 @@
     "executionOrder": "v1",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "timezone": "America/New_York"
   },
   "staticData": null,
   "meta": null,
