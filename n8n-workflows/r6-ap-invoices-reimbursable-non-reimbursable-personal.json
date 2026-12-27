@@ -368,7 +368,9 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Set Trigger Context').item.json.conversationId }}\",\n    \"organization\": \"c7be17b4-c416-4d3a-b20d-62a89a261016\",\n    \"add_shared_labels\": [\"{{ $('Merge Routes').item.json.apLabelId }}\"],\n    \"notification\": { \"title\": \"AP Invoice\", \"body\": \"Classified + ClickUp task created\" },\n    \"markdown\": \"AP invoice \\u2014 classified as **{{ $('Merge Routes').item.json.clickupType }}**; ClickUp task created.\"\n  }\n}",
-        "options": {}
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "06ad62ab-9e0d-4bbc-afcc-21f00daf869c",
       "name": "Apply AP Label",
@@ -378,7 +380,13 @@
         6512,
         0
       ],
-      "executeOnce": true
+      "executeOnce": true,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "naMGpImlvunQE8Zi",
+          "name": "Missive"
+        }
+      }
     },
     {
       "parameters": {

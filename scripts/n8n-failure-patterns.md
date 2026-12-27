@@ -330,3 +330,17 @@ When a new failure is discovered during import testing:
 - **Discovered**: 2026-12-27, [F2] AR (caught by the n8n AI Assistant before the backfill) and [R6] AP Invoices.
 - **Times caught**: 1
 - **Times missed**: 1
+
+---
+
+## P023: Missive or ClickUp API call with no credential
+
+- **Status**: active
+- **Severity**: high
+- **Category**: runtime
+- **Description**: An HTTP Request node calls `public.missiveapp.com` or `api.clickup.com` with Authentication set to None. The API answers 401, usually on the last step, after the earlier steps have already written.
+- **Detection**: Automated as check P023 in `validate-n8n.py`. Pre-signed file downloads (URL is an expression) are exempt.
+- **Fix**: Missive: Generic credential › Bearer › "Missive". ClickUp: Predefined › ClickUp OAuth.
+- **Discovered**: 2026-12-27, [R6] AP Invoices, node Apply AP Label (caught by the n8n AI Assistant).
+- **Times caught**: 1
+- **Times missed**: 1

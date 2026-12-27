@@ -847,6 +847,37 @@ def check_p022_clickup_task_attachment(workflow, nodes, forward, reverse):
     return issues
 
 
+def check_p023_api_call_without_credential(workflow, nodes, forward, reverse):
+    """P023: HTTP Request to Missive or ClickUp with no credential.
+
+    Missive and ClickUp reject unauthenticated calls (401). Found in [R6] AP
+    Invoices, node Apply AP Label, 2026-12-27 (caught by the n8n AI Assistant):
+    the label post had no credential while the other Missive calls used the
+    Missive bearer credential. Downloads of pre-signed file URLs are exempt
+    because their URL is a {{ }} expression, not a fixed API host.
+    """
+    issues = []
+    hosts = ("public.missiveapp.com", "api.clickup.com")
+    for node in nodes:
+        if node.get("type", "") != "n8n-nodes-base.httpRequest":
+            continue
+        params = node.get("parameters", {}) or {}
+        url = str(params.get("url", ""))
+        if not any(h in url for h in hosts):
+            continue
+        auth = params.get("authentication", "none")
+        if auth in (None, "", "none") and not node.get("credentials"):
+            name = node.get("name", "")
+            issues.append({
+                "pattern": "P023",
+                "severity": "HIGH",
+                "node": name,
+                "message": ("Node '%s' calls %s with no credential; the API will answer 401." % (name, url[:60])),
+                "fix": "Set Authentication to the service's credential (Missive: Generic › Bearer 'Missive'; ClickUp: Predefined › ClickUp OAuth).",
+            })
+    return issues
+
+
 def check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse):
     """P017: a Google Sheets node that looks like a write but is wired as a read.
 
@@ -1084,6 +1115,7 @@ def run_all_checks(workflow, path=None):
     all_issues += check_p016_server_local_date_math(workflow, nodes, forward, reverse)
     all_issues += check_p021_luxon_format_in_code(workflow, nodes, forward, reverse)
     all_issues += check_p022_clickup_task_attachment(workflow, nodes, forward, reverse)
+    all_issues += check_p023_api_call_without_credential(workflow, nodes, forward, reverse)
     all_issues += check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse)
     all_issues += check_p018_code_node_syntax(workflow, nodes, forward, reverse)
     all_issues += check_code_nodes_for_dollar_refs(workflow, nodes, forward, reverse)
