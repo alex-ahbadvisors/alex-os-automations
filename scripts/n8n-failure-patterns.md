@@ -297,3 +297,17 @@ When a new failure is discovered during import testing:
 - **Discovered**: 2026-12-18, [7] Data table retention. The first manual dry run stopped on both tables with `schema: HTTP 404`. Rebuilt on native Data Table nodes the same day.
 - **Times caught**: 0
 - **Times missed**: 1
+
+---
+
+## P021: `$now.format()` in a Code node
+
+- **Status**: active
+- **Severity**: high
+- **Category**: runtime
+- **Description**: `format()` is an n8n expression helper. In a Code node, `$now` and `$today` are plain Luxon DateTimes with no `format` method, so the node throws `$now.format is not a function` on every run.
+- **Detection**: Automated as check P021 in `validate-n8n.py` (Code and Function nodes; comments ignored).
+- **Fix**: `.toFormat(fmt)`, Luxon's own method. It works in Code nodes and in expressions.
+- **Discovered**: 2026-12-26, [R6] AP Invoices, node Split Attachments (last failed 2026-12-15). Fixed on branch fix/r6-ap-format-and-package-limit.
+- **Times caught**: 0
+- **Times missed**: 1

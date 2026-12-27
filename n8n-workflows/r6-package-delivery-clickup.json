@@ -59,7 +59,7 @@
     },
     {
       "parameters": {
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/messages?limit=1",
+        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/messages?limit=2",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "options": {}
