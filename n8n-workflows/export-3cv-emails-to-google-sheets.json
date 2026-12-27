@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-05-06T15:50:40.702Z",
-  "createdAt": "2026-03-13T00:38:53.212Z",
   "id": "Ycd62s37nkRiGWp2",
   "name": "Export 3CV Emails to Google Sheets",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-03-13T00:38:53.212Z",
+  "updatedAt": "2026-12-26T01:36:21.000Z",
+  "isArchived": true,
+  "versionId": "c95d6288-96c1-43d0-91df-94ed35a281f4",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {},
@@ -493,20 +496,18 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1"
   },
   "staticData": null,
   "meta": null,
-  "versionId": "003fd9d3-dc22-43ca-ba69-f1e84d44bf8b",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
