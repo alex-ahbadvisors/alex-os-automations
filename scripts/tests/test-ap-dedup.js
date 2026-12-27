@@ -40,10 +40,10 @@ t('wiring: the check sits between the trigger context and the Missive fetch', ()
 t('the task description still carries the Missive link the check depends on', () => {
   assert.ok(/Missive link.*Set Trigger Context.*conversationUrl/s.test(byName['Create AP Task'].parameters.additionalFields.content));
 });
-t('the extraction model comes from $vars.Model_Classify, not a fixed id', () => {
+t('the extraction model comes from $vars.Model_Classify_Claude, not a fixed id', () => {
   const m = byName['OpenAI Chat Model'];
-  assert.strictEqual(m.type, '@n8n/n8n-nodes-langchain.lmChatOpenAi');
-  assert.strictEqual(m.parameters.model.value, '={{ $vars.Model_Classify }}');
+  assert.strictEqual(m.type, '@n8n/n8n-nodes-langchain.lmChatAnthropic');
+  assert.strictEqual(m.parameters.model.value, '={{ $vars.Model_Classify_Claude }}');
   assert.ok(!JSON.stringify(wf).includes('claude-haiku-4-5'));
 });
 console.log(pass + ' checks passed, 0 failed');
