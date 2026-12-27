@@ -785,6 +785,39 @@ def check_p016_server_local_date_math(workflow, nodes, forward, reverse):
     return issues
 
 
+def check_p021_luxon_format_in_code(workflow, nodes, forward, reverse):
+    """P021: `$now.format(...)` / `$today.format(...)` in a Code node.
+
+    `format()` is an n8n *expression* helper. In a Code node `$now` is a plain
+    Luxon DateTime, which has no `format` method, so the node throws
+    "$now.format is not a function". Found live in [R6] AP Invoices
+    (Split Attachments, 2026-12-15). Fix: `.toFormat(fmt)`, which is Luxon's own
+    method and works in Code nodes and expressions alike.
+    """
+    issues = []
+    for node in nodes:
+        if node.get("type", "") not in ("n8n-nodes-base.code", "n8n-nodes-base.function"):
+            continue
+        params = node.get("parameters", {}) or {}
+        code = params.get("jsCode", "") or params.get("functionCode", "")
+        if not code:
+            continue
+        stripped = re.sub(r"//[^\n]*", "", code)
+        stripped = re.sub(r"/\*[\s\S]*?\*/", "", stripped)
+        if re.search(r"\$(now|today)\.format\s*\(", stripped):
+            name = node.get("name", "")
+            issues.append({
+                "pattern": "P021",
+                "severity": "HIGH",
+                "node": name,
+                "message": ("Node '%s' calls $now.format() or $today.format() in a Code node. "
+                            "That helper exists only in expressions; here it throws "
+                            "'format is not a function'." % name),
+                "fix": "Use Luxon's own method: $now.toFormat('yyyy-MM-dd')",
+            })
+    return issues
+
+
 def check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse):
     """P017: a Google Sheets node that looks like a write but is wired as a read.
 
@@ -1020,6 +1053,7 @@ def run_all_checks(workflow, path=None):
     all_issues += check_p012_gmail_field_type_safety(workflow, nodes, forward, reverse)
     all_issues += check_p013_drive_bulk_upload_rate_limit(workflow, nodes, forward, reverse)
     all_issues += check_p016_server_local_date_math(workflow, nodes, forward, reverse)
+    all_issues += check_p021_luxon_format_in_code(workflow, nodes, forward, reverse)
     all_issues += check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse)
     all_issues += check_p018_code_node_syntax(workflow, nodes, forward, reverse)
     all_issues += check_code_nodes_for_dollar_refs(workflow, nodes, forward, reverse)

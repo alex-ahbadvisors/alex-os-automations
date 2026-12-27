@@ -205,7 +205,7 @@
         "list": "901107582230",
         "name": "=[{{ $json.output['Due Date'] }}] {{ $json.output['Vendor Name'] }} – {{ $json.output['Invoice Amount'] }}  {{ $json.output.Currency }}",
         "additionalFields": {
-          "content": "=**Vendor Name**: {{ $json.output['Vendor Name'] }} \n**Invoice Amount**: {{ $json.output['Invoice Amount'] }} \n**Invoice Currency**: {{ $json.output.Currency }}\n\n**Due Date**:  {{ $json.output['Due Date'] }}\n**Invoice Date**:  {{ $now.format('MMMM d, yyyy') }}\n\n**Invoice/Product/Service Detail**:\n{{ ($json.output['Product/Service Detail'] || []).map(x => '- ' + x).join('\\n') }}\n\n**Missive link**: {{ $('Set Trigger Context').item.json.conversationUrl }}\n\n**Payment Details**:\n{{ $json.output['Payment Details'] || '' }}",
+          "content": "=**Vendor Name**: {{ $json.output['Vendor Name'] }} \n**Invoice Amount**: {{ $json.output['Invoice Amount'] }} \n**Invoice Currency**: {{ $json.output.Currency }}\n\n**Due Date**:  {{ $json.output['Due Date'] }}\n**Invoice Date**:  {{ $now.toFormat('MMMM d, yyyy') }}\n\n**Invoice/Product/Service Detail**:\n{{ ($json.output['Product/Service Detail'] || []).map(x => '- ' + x).join('\\n') }}\n\n**Missive link**: {{ $('Set Trigger Context').item.json.conversationUrl }}\n\n**Payment Details**:\n{{ $json.output['Payment Details'] || '' }}",
           "dueDate": "={{ $json.output['Due Date'] }}",
           "markdownContent": true,
           "status": "update required"
@@ -250,7 +250,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Build one item per attachment across all fetched messages.\nlet msgs = [];\ntry { msgs = $('Missive Get Messages').first().json.messages || []; } catch (e) { msgs = []; }\nconst vendor = (() => { try { return $('Extract Invoice').first().json.output['Vendor Name'] || 'Vendor'; } catch (e) { return 'Vendor'; } })();\nconst today = $now.format('yyyy-MM-dd');\nconst out = [];\nfor (const m of msgs) {\n  const atts = m.attachments || [];\n  for (const a of atts) {\n    if (!a.url && !a.download_url) continue;\n    const fileName = a.filename || a.name || 'attachment';\n    out.push({ json: {\n      attachmentUrl: a.download_url || a.url,\n      driveFileName: '[' + today + '] ' + vendor + ' - ' + fileName + ' - Invoice.pdf'\n    }});\n  }\n}\nreturn out;"
+        "jsCode": "// Build one item per attachment across all fetched messages.\nlet msgs = [];\ntry { msgs = $('Missive Get Messages').first().json.messages || []; } catch (e) { msgs = []; }\nconst vendor = (() => { try { return $('Extract Invoice').first().json.output['Vendor Name'] || 'Vendor'; } catch (e) { return 'Vendor'; } })();\nconst today = $now.toFormat('yyyy-MM-dd');\nconst out = [];\nfor (const m of msgs) {\n  const atts = m.attachments || [];\n  for (const a of atts) {\n    if (!a.url && !a.download_url) continue;\n    const fileName = a.filename || a.name || 'attachment';\n    out.push({ json: {\n      attachmentUrl: a.download_url || a.url,\n      driveFileName: '[' + today + '] ' + vendor + ' - ' + fileName + ' - Invoice.pdf'\n    }});\n  }\n}\nreturn out;"
       },
       "id": "ccfc9d22-5c10-4c0a-9104-0084e480eddf",
       "name": "Split Attachments",
