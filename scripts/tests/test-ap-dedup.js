@@ -58,4 +58,10 @@ t('attachment upload goes through the ClickUp API from the downloaded file', () 
   assert.strictEqual(wf.connections['Attach File To Task'].main[0][0].node, 'Apply AP Label');
   assert.strictEqual(byName['Apply AP Label'].executeOnce, true);
 });
+t('Apply AP Label authenticates to Missive like the other Missive calls', () => {
+  const n = byName['Apply AP Label'];
+  assert.strictEqual(n.parameters.authentication, 'genericCredentialType');
+  assert.strictEqual(n.parameters.genericAuthType, 'httpBearerAuth');
+  assert.strictEqual(n.credentials.httpBearerAuth.name, 'Missive');
+});
 console.log(pass + ' checks passed, 0 failed');
