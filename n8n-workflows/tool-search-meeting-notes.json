@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:19:41.165Z",
-  "createdAt": "2025-10-25T19:08:45.139Z",
   "id": "dT1erow5dTdS3R0Z",
   "name": "Tool: Search Meeting Notes",
-  "active": false,
+  "active": true,
+  "activeVersionId": "a026577b-52ce-4c5e-bc12-cd995934e350",
+  "createdAt": "2025-10-25T19:08:45.139Z",
+  "updatedAt": "2026-12-24T23:55:54.959Z",
   "isArchived": false,
+  "versionId": "a026577b-52ce-4c5e-bc12-cd995934e350",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -166,28 +169,27 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "availableInMCP": true
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "a026577b-52ce-4c5e-bc12-cd995934e350",
-  "activeVersionId": null,
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
