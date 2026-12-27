@@ -109,7 +109,7 @@
         "space": "90113618058",
         "folderless": true,
         "list": "901112996098",
-        "name": "=[{{ $now.format('yyyy-MM-dd') }}] Package Delivered: {{ $('Set Trigger Context').item.json.subject }}",
+        "name": "=[{{ $now.toFormat('yyyy-MM-dd') }}] Package Delivered: {{ $('Set Trigger Context').item.json.subject }}",
         "additionalFields": {
           "content": "=**Delivery Details**\n\nSubject: {{ $('Set Trigger Context').item.json.subject }}\nFrom: {{ $json.fromField }}\n\n**Email Link**: {{ $('Set Trigger Context').item.json.conversationUrl }}",
           "markdownContent": true
@@ -181,7 +181,9 @@
     "executionOrder": "v1",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "timezone": "America/New_York"
   },
   "staticData": null,
   "meta": null,
