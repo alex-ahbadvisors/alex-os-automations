@@ -11,9 +11,9 @@ Built 2026-12-16 from the rulebook agreed in "AHB | Calendar Management" (Circle
 | `[C3] Meeting Type Sync` (v2) | `n8n-workflows/c3-meeting-type-sync.json` | only when `Meeting_Type_Sync_Apply` = `true`, and only the private property `aosMeetingType` |
 | `[C1] Calendar Rule Check` | `n8n-workflows/c1-calendar-rule-check.json` | no, read-only |
 | `[C2] Calendar Buffers` | `n8n-workflows/c2-calendar-buffers.json` | only when `Calendar_Buffers_Dry_Run` = `false`, and only its own tagged events |
-| `[R2c]` slot selection | `n8n-workflows/r2c-scheduling-draft-assistant.json` | no |
-| `[8]` brief line | `n8n-workflows/8-daily-brief.json` | no |
-| `[R2d]` ignores C2 buffers | `n8n-workflows/r2d-detect-conflicting-events.json` (two inserts) | no |
+| `[R2c]` slot selection | `n8n-workflows/c6-scheduling-draft-assistant.json` | no |
+| `[8]` brief line | `n8n-workflows/d1-daily-brief.json` | no |
+| `[R2d]` ignores C2 buffers | `n8n-workflows/c7-detect-conflicting-events.json` (two inserts) | no |
 | C2 state table (every transition, with its test) | `scripts/docs/calendar-rules/C2-STATE-TABLE.md` | — |
 | Shared logic (one copy) | `n8n/code-nodes/calendar-rules-engine.js` + one wrapper per Code node | — |
 | Generator | `scripts/build-calendar-workflows.py` | — |
@@ -81,7 +81,7 @@ Finding, 2026-12-16: **probably yes, but not proven, so the step is left out.**
 ## Follow-up PR (Reclaim references, not edited here)
 
 After Reclaim is cancelled, these still name it. None breaks anything:
-1. `n8n-workflows/8-daily-brief.json`: node **Reclaim Block Titles** (list should become `W: Work Block, P: ALEX TIME, Buffer:`), the `Format Calendar` fallback list and `isReclaim` flag, and the "Work blocks (Reclaim)" label in **Deterministic Assembly**.
+1. `n8n-workflows/d1-daily-brief.json`: node **Reclaim Block Titles** (list should become `W: Work Block, P: ALEX TIME, Buffer:`), the `Format Calendar` fallback list and `isReclaim` flag, and the "Work blocks (Reclaim)" label in **Deterministic Assembly**.
 2. alex-os `agents/chief-of-staff/jobs/executive-brief.md`: the "Capacity realism" paragraph says "Reclaim work blocks".
 3. alex-os `docs/tech-stack-profiles.md`: the "Reclaim ↔ ClickUp Sync" section (says "Active"), the Google Calendar profile ("Reclaim is the scheduler"; "managed through Vimcal (UI) and Reclaim"), the Reclaim.ai profile ("actively managing"), and the Kendra triage and Alex view lines that mention Reclaim.
 4. R2b, R2c, R2d filter Reclaim event text. Harmless after the cancellation; the new R2c engine already ignores C2 buffers by marker.

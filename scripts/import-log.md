@@ -304,3 +304,11 @@
   4. BRADFORD keyword is "Bradford Training" only.
   5. C3: an empty-field task C3 has no record of (re-import: static data empty) is probed once per task version; if its event still carries `aosMeetingType`, it is removed (apply) or listed (plan only), and logged in Kendra's DM.
   - `test_calendar_rules.py` 1625 passed, 0 failed. Validator 0 high on all six; C2 4 medium (3 as before + Remember Span). Generator idempotent; [8] and R2c unchanged in this round.
+
+## Repo file renames to match the new n8n names — 2026-12-27
+
+- **What**: 37 files under `n8n-workflows/` moved with `git mv` (content unchanged) so each file name matches the Sunday export's name for the renamed workflow, e.g. `8-daily-brief.json` → `d1-daily-brief.json`, `r6-ap-invoices-reimbursable-non-reimbursable-personal.json` → `f1-ap-invoices-clickup.json`. Full map (workflow id, old file, new file, new name): `scripts/docs/2026-12-27-n8n-rename-map.tsv`.
+- **Why**: Alex renamed every live workflow to the `[E1]` / `[Tool | S]` scheme on 12/27. Without the move, the Sunday 1/3 export would write a second copy under the new name and leave the old file behind.
+- **References**: scripts, tests and docs now point at the new names. History entries above keep the names as they were. `test-crm-capture-identity.py` keeps the old paths where it reads an older commit.
+- **No import.** Nothing changes in n8n.
+- **Checks**: same results as main before the move. Pass: calendar rules, CRM identity, AP dedup, AR parse, AR nodes, R2/6 export, node versions. These fail on main too, unchanged: abel meeting pipeline (1 failure, 2 errors), abel task titles, daily brief contract (`timezone`), two `.cjs` tests that need `luxon`. Validator: the same 10 files with high findings as main.

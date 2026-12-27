@@ -8,7 +8,7 @@ issues that would otherwise require multiple debug cycles.
 
 Usage:
     python3 validate-n8n.py <workflow.json>
-    python3 validate-n8n.py ../n8n-workflows/8-daily-brief.json
+    python3 validate-n8n.py ../n8n-workflows/d1-daily-brief.json
 
 Output: Pass/fail checklist with specific node names and fix suggestions.
 """
@@ -1168,7 +1168,7 @@ def print_report(filepath, issues, nodes):
 def main():
     if len(sys.argv) < 2:
         print("Usage: python3 validate-n8n.py <workflow.json>")
-        print("       python3 validate-n8n.py ../n8n-workflows/8-daily-brief.json")
+        print("       python3 validate-n8n.py ../n8n-workflows/d1-daily-brief.json")
         sys.exit(1)
 
     filepath = sys.argv[1]

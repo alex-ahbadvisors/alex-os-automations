@@ -20,8 +20,8 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'scripts/tests/fixtures/crm-capture-identity.json'
-CAPTURE = ROOT / 'n8n-workflows/capture-email-contacts.json'
-REVERSE = ROOT / 'n8n-workflows/clickup-contact-review-supabase-reverse.json'
+CAPTURE = ROOT / 'n8n-workflows/p1-capture-email-contacts-crm.json'
+REVERSE = ROOT / 'n8n-workflows/p2-clickup-contact-review-crm.json'
 BASE = '2862c9c15bd4e9acc2a4df8ce173c162476820d6'
 IMAGE = 'sha256:78df81b1442dcc764c1104154da7162635e40cfffe67579c42a1c1b96dfc209c'
 GUARD_SHA256 = 'c2b5ed60d7acb1eaec07a604dbeb3d6dd61b2c7bc7474c724577fdc4f5cb9330'
@@ -285,7 +285,7 @@ def source_checks():
     # Preserve all unrelated original behavior, credentials bindings, and every
     # attachment connection; this comparison fails if the seven-file scope drifts.
     baseline = lambda path: json.loads(subprocess.check_output(['git','show',f'{BASE}:{path}'],cwd=ROOT,text=True))
-    old = baseline('n8n-workflows/capture-email-contacts.json')
+    old = baseline('n8n-workflows/capture-email-contacts.json')  # path at BASE, before the 12/27 rename
     # Reviewer export abstractions must never be mistaken for committed values.
     prior_participants = next(n for n in old['nodes'] if n['name']=='Participants')
     allowlist = lambda code: ast.literal_eval(re.search(r"const mine\s*=\s*(?:new Set\()?([\[][\s\S]*?[\]])", code).group(1))
@@ -296,7 +296,7 @@ def source_checks():
     changed_edges = {'Create Interaction','If','Create Contacts','Merge Participants','Build Junction Rows'}
     for name, value in old['connections'].items():
         if name not in changed_edges: assert w['connections'][name] == value
-    old_reverse = baseline('n8n-workflows/clickup-contact-review-supabase-reverse.json')
+    old_reverse = baseline('n8n-workflows/clickup-contact-review-supabase-reverse.json')  # path at BASE, before the 12/27 rename
     for key in ['nodes','connections','settings']: assert reverse[key] == old_reverse[key]
     print('PASS: exact graph order, retry policy, inactive reverse, scope and private-export checks')
 

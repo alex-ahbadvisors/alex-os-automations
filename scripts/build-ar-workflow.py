@@ -12,7 +12,7 @@ Usage: python3 scripts/build-ar-workflow.py [--out ROOT]
 import argparse, json, os, re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_REL = "n8n-workflows/r6-ar-quickbooks-invoice-clickup.json"
+OUT_REL = "n8n-workflows/f2-ar-quickbooks-invoice-clickup.json"
 
 WORKFLOW_ID = "YKpd3w8Q7usT90mH"
 NAME = "[F2] AR — QuickBooks Invoice → ClickUp"

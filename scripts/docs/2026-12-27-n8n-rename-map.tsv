@@ -1,0 +1,45 @@
+workflow_id	current_file	new_file	new_name
+BZpys9OcMz0suz0Y	1-capture-missive-emails.json	e1-capture-missive-emails.json	[E1] Capture Missive Emails
+keaJKDb9Gjd6nMzg	2-notify-of-email-to-dos.json	e2-post-email-to-dos-to-slack.json	[E2] Post Email To-Dos to Slack
+k0bPebBmTgoKcPno	3-create-tasks-from-slack-email-to-do.json	e3-create-clickup-tasks-from-approved-email-to-dos.json	[E3] Create ClickUp Tasks from Approved Email To-Dos
+1X3klrjtD144pc3E	4-draft-ack-email-email-to-do.json	e4-draft-acknowledgment-email.json	[E4] Draft Acknowledgment Email
+vumANB0XiaAxbjyu	5-handle-not-to-do-email.json	e5-handle-not-a-to-do-reply.json	[E5] Handle "Not a To-Do" Reply
+DvSBQSUtfhIdjCVR	(none)	tool-s-fetch-prompt-from-clickup-used-by-e1.json	[Tool | S] Fetch Prompt from ClickUp (used by E1)
+CSUlliGpgb4JDqBE	1-capture-transcript.json	m1-capture-meeting-transcript.json	[M1] Capture Meeting Transcript
+cz9cNXAGAdJqGlS3	2-notify-of-meeting-tasks.json	m2-post-meeting-tasks-to-slack.json	[M2] Post Meeting Tasks to Slack
+4vgkEkRpSIjG6BEi	4-create-tasks-from-slack.json	m3-create-clickup-tasks-from-approved-meeting-tasks.json	[M3] Create ClickUp Tasks from Approved Meeting Tasks
+b0qRdZcWL16KpRkW	5-draft-follow-up-email.json	m4-draft-meeting-follow-up-email.json	[M4] Draft Meeting Follow-Up Email
+BtXrccLHc4cZA0vR	3-create-crm-insights.json	m5-save-meeting-insights-to-crm.json	[M5] Save Meeting Insights to CRM
+nJjSCB6OcIYSHMel	6-export-meeting-notes-to-google-sheets.json	m6-export-meeting-notes-to-google-sheets.json	[M6] Export Meeting Notes to Google Sheets
+usp3aKeVDmMui5zY	(none)	tool-m-find-calendar-events-across-calendars-used-by-m4.json	[Tool | M] Find Calendar Events Across Calendars (used by M4)
+QuJ3IVJH1xASTRPH	tool-assemble-agenda.json	tool-c-assemble-agenda-unused-kept-for-agenda-revival.json	[Tool | C] Assemble Agenda (unused; kept for agenda revival)
+57Fw1i9v0cDVFKs4	(none)	c1-calendar-rule-check.json	[C1] Calendar Rule Check
+XFZGOrDmja2mYy5c	(none)	c2-calendar-buffers.json	[C2] Calendar Buffers
+vKKJRrxt2dVlpeRY	(none)	c3-meeting-type-sync.json	[C3] Meeting Type Sync
+DgKB6EV9bLTFZ1qH	r2a-calendar-clickup-agenda.json	c4-calendar-event-clickup-agenda-task.json	[C4] Calendar Event → ClickUp Agenda Task
+6sP0AayB134hiqtC	r2b-check-avails-for-invitations.json	c5-check-availability-for-invitations.json	[C5] Check Availability for Invitations
+ZsYVxY8HOgBgKD7I	r2c-scheduling-draft-assistant.json	c6-scheduling-draft-assistant.json	[C6] Scheduling Draft Assistant
+uNIjdqx6h0673jzU	r2d-detect-conflicting-events.json	c7-detect-conflicting-events.json	[C7] Detect Conflicting Events
+nQ0MI4Z3sKt6tAtr	r6-ap-invoices-reimbursable-non-reimbursable-personal.json	f1-ap-invoices-clickup.json	[F1] AP Invoices → ClickUp
+YKpd3w8Q7usT90mH	r6-ar-quickbooks-invoice-clickup.json	f2-ar-quickbooks-invoice-clickup.json	[F2] AR — QuickBooks Invoice → ClickUp
+z2f2FWBM8GVCMSzW	r6-package-delivery-clickup.json	h1-package-delivery-clickup.json	[H1] Package Delivery → ClickUp
+aIHT5Qqg1gWY75Ml	abel-slack-chat-handler.json	a1-abel-answer-slack-messages.json	[A1] Abel: Answer Slack Messages
+v3WtMhbmRSFL1Kq6	abel-slack-event-handler.json	a2-abel-handle-slack-button-clicks-starts-e3-e5-m3-m4.json	[A2] Abel: Handle Slack Button Clicks (starts E3, E5, M3, M4)
+JSM1IAZ8Bj4miEck	(none)	a3-abel-post-to-slack-used-by-d2-s7.json	[A3] Abel: Post to Slack (used by D2, S7)
+OhnbjC2wOcN4EwTg	abel-dedupe-weekly-count.json	a4-abel-weekly-duplicate-task-count.json	[A4] Abel: Weekly Duplicate-Task Count
+bzeX2YQXskitG584	tool-get-slack-thread-history.json	tool-a-get-slack-thread-history-used-by-a1.json	[Tool | A] Get Slack Thread History (used by A1)
+dT1erow5dTdS3R0Z	tool-search-meeting-notes.json	tool-a-search-meeting-notes-used-by-a1.json	[Tool | A] Search Meeting Notes (used by A1)
+iFQP0ZSU10eb5vLx	tool-draft-an-email-in-missive.json	tool-a-draft-an-email-in-missive-used-by-a1.json	[Tool | A] Draft an Email in Missive (used by A1)
+SrZizs7ze60LVULy	tool-abel-find-existing-clickup-task.json	tool-s-find-existing-clickup-task-used-by-e2-e3-m2-m3.json	[Tool | S] Find Existing ClickUp Task (used by E2, E3, M2, M3)
+wxxNioSdxeaUMCGe	8-daily-brief.json	d1-daily-brief.json	[D1] Daily Brief
+566ks5Nlg2F5rvzO	weekly-goals-reminder.json	d2-weekly-goals-reminder.json	[D2] Weekly Goals Reminder
+Yu2LOoEaI8ozTrgo	capture-email-contacts.json	p1-capture-email-contacts-crm.json	[P1] Capture Email Contacts → CRM
+5O85So5XAkqyInnJ	clickup-contact-review-supabase-reverse.json	p2-clickup-contact-review-crm.json	[P2] ClickUp Contact Review → CRM
+DKrAVjDY2QDLr72W	export-n8n-workflows.json	s1-weekly-backup-of-workflows-to-github.json	[S1] Weekly Backup of Workflows to GitHub
+aIJC0aF5AtTCOPAp	index-clickup-clients.json	s2-refresh-clickup-client-list.json	[S2] Refresh ClickUp Client List
+iaQCM0N8xRFtZ8Hi	index-clickup-lists.json	s3-refresh-clickup-list-index.json	[S3] Refresh ClickUp List Index
+9OBn1bQ51pCNdSg6	index-internal-team.json	s4-refresh-internal-team-list.json	[S4] Refresh Internal Team List
+px4KEp6PfQUBHzQ5	index-missive-labels.json	s5-refresh-missive-label-list.json	[S5] Refresh Missive Label List
+nHPVQi8FJIq1f1W1	7-data-table-retention.json	s6-data-table-cleanup.json	[S6] Data Table Cleanup
+Ka01FqAuhDXin0Kn	abel-error-handler.json	s7-error-alerts-old-being-replaced-by-s8.json	[S7] Error Alerts (old; being replaced by S8)
+R13PnWNc00iTwmk7	(none)	s8-error-alerts-v2-trial.json	[S8] Error Alerts v2 (trial)
