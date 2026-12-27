@@ -89,7 +89,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2800,
+        3472,
         0
       ]
     },
@@ -105,7 +105,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        2576,
+        3248,
         0
       ],
       "credentials": {
@@ -134,7 +134,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3696,
+        4368,
         0
       ]
     },
@@ -153,7 +153,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        3928,
+        4600,
         224
       ],
       "credentials": {
@@ -173,7 +173,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        4056,
+        4728,
         224
       ]
     },
@@ -189,7 +189,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        3920,
+        4592,
         0
       ],
       "retryOnFail": true,
@@ -216,7 +216,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        4272,
+        4944,
         0
       ],
       "credentials": {
@@ -238,7 +238,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        4720,
+        5392,
         0
       ],
       "credentials": {
@@ -257,7 +257,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4944,
+        5616,
         0
       ],
       "alwaysOutputData": true
@@ -280,7 +280,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        5168,
+        5840,
         0
       ],
       "retryOnFail": true,
@@ -313,7 +313,7 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        5392,
+        6064,
         0
       ],
       "retryOnFail": true,
@@ -336,7 +336,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        5616,
+        6288,
         0
       ],
       "retryOnFail": true,
@@ -363,7 +363,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        5840,
+        6512,
         0
       ]
     },
@@ -376,7 +376,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3024,
+        3696,
         0
       ],
       "alwaysOutputData": true
@@ -399,7 +399,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3248,
+        3920,
         0
       ],
       "retryOnFail": true,
@@ -424,7 +424,7 @@
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
       "position": [
-        3472,
+        4144,
         0
       ],
       "alwaysOutputData": true,
@@ -447,7 +447,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        4496,
+        5168,
         0
       ],
       "webhookId": "fc355ba6-74e2-4261-9a1d-fb6b1864d57b",
@@ -458,6 +458,86 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.clickup.com/api/v2/list/901107582230/task?include_closed=true&subtasks=true&date_created_gt={{ Date.now() - 180 * 86400000 }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpOAuth2Api",
+        "options": {}
+      },
+      "name": "Lookup AP Tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2576,
+        0
+      ],
+      "id": "ap-dedup-lookup",
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "WiEsUqUCPM9Xds21",
+          "name": "ClickUp Alex Oauth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Dedup: Missive rule 899 fires once per new message in a conversation.\n// Skip if an AP task already links this conversation (open or closed, last 180 days).\nconst conv = String($('Set Trigger Context').item.json.conversationId || '');\nconst tasks = ($json.tasks || []);\nconst hit = conv ? tasks.find(t => [t.description, t.text_content, t.markdown_description]\n  .some(s => String(s || '').includes(conv))) : null;\nreturn { json: { conversationId: conv, alreadyTracked: Boolean(hit), existingTaskId: hit ? hit.id : '' } };"
+      },
+      "name": "Already Tracked?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        0
+      ],
+      "id": "ap-dedup-check"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "new",
+              "leftValue": "={{ $json.alreadyTracked }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "New Conversation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3024,
+        0
+      ],
+      "id": "ap-dedup-if"
+    },
+    {
+      "parameters": {},
+      "name": "Skip: Already Tracked",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3248,
+        200
+      ],
+      "id": "ap-dedup-skip"
     }
   ],
   "connections": {
@@ -476,7 +556,7 @@
       "main": [
         [
           {
-            "node": "Missive Get Messages",
+            "node": "Lookup AP Tasks",
             "type": "main",
             "index": 0
           }
@@ -653,6 +733,46 @@
         [
           {
             "node": "Update AP Custom Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup AP Tasks": {
+      "main": [
+        [
+          {
+            "node": "Already Tracked?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Tracked?": {
+      "main": [
+        [
+          {
+            "node": "New Conversation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Conversation?": {
+      "main": [
+        [
+          {
+            "node": "Missive Get Messages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip: Already Tracked",
             "type": "main",
             "index": 0
           }
