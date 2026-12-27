@@ -74,4 +74,17 @@ t('no node outputs the email body field downstream of Parse', () => {
   assert.ok(!/bodyHtml/.test(s));
 });
 
+t('PDF upload uses the ClickUp attachment API with the created task id', () => {
+  const n = byName['Attach PDF to Task'];
+  assert.strictEqual(n.type, 'n8n-nodes-base.httpRequest');
+  assert.strictEqual(n.parameters.method, 'POST');
+  assert.ok(n.parameters.url.includes("$('Create AR Task').item.json.id") && n.parameters.url.endsWith('/attachment'));
+  assert.strictEqual(n.parameters.contentType, 'multipart-form-data');
+  const bp = n.parameters.bodyParameters.parameters[0];
+  assert.deepStrictEqual([bp.parameterType, bp.name, bp.inputDataFieldName], ['formBinaryData', 'attachment', 'data']);
+  assert.ok(n.credentials.clickUpOAuth2Api);
+});
+t('no ClickUp node uses the unsupported taskAttachment resource', () => {
+  assert.ok(!wf.nodes.some(n => n.type === 'n8n-nodes-base.clickUp' && n.parameters.resource === 'taskAttachment'));
+});
 console.log(pass + ' checks passed, 0 failed');

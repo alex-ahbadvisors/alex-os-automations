@@ -818,6 +818,35 @@ def check_p021_luxon_format_in_code(workflow, nodes, forward, reverse):
     return issues
 
 
+def check_p022_clickup_task_attachment(workflow, nodes, forward, reverse):
+    """P022: ClickUp node with resource 'taskAttachment'.
+
+    The n8n ClickUp node has no attachment resource. On import n8n drops the
+    unknown settings and keeps only authentication + resource, so the node
+    uploads nothing and fails. Found in [R6] AP Invoices and [F2] AR,
+    2026-12-27 (caught by the n8n AI Assistant). Fix: an HTTP Request node,
+    POST https://api.clickup.com/api/v2/task/<id>/attachment, ClickUp OAuth
+    credential, multipart-form-data with a formBinaryData field "attachment".
+    """
+    issues = []
+    for node in nodes:
+        if node.get("type", "") != "n8n-nodes-base.clickUp":
+            continue
+        if (node.get("parameters", {}) or {}).get("resource") == "taskAttachment":
+            name = node.get("name", "")
+            issues.append({
+                "pattern": "P022",
+                "severity": "HIGH",
+                "node": name,
+                "message": ("Node '%s' uses the ClickUp node's 'taskAttachment' resource, "
+                            "which does not exist; the upload silently does nothing." % name),
+                "fix": ("Replace with an HTTP Request node: POST "
+                        "https://api.clickup.com/api/v2/task/<id>/attachment, multipart-form-data, "
+                        "formBinaryData field 'attachment'."),
+            })
+    return issues
+
+
 def check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse):
     """P017: a Google Sheets node that looks like a write but is wired as a read.
 
@@ -1054,6 +1083,7 @@ def run_all_checks(workflow, path=None):
     all_issues += check_p013_drive_bulk_upload_rate_limit(workflow, nodes, forward, reverse)
     all_issues += check_p016_server_local_date_math(workflow, nodes, forward, reverse)
     all_issues += check_p021_luxon_format_in_code(workflow, nodes, forward, reverse)
+    all_issues += check_p022_clickup_task_attachment(workflow, nodes, forward, reverse)
     all_issues += check_p017_sheets_write_without_mapping(workflow, nodes, forward, reverse)
     all_issues += check_p018_code_node_syntax(workflow, nodes, forward, reverse)
     all_issues += check_code_nodes_for_dollar_refs(workflow, nodes, forward, reverse)

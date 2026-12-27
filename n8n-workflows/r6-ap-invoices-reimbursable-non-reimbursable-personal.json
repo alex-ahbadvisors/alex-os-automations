@@ -329,20 +329,31 @@
     },
     {
       "parameters": {
-        "authentication": "oAuth2",
-        "resource": "taskAttachment"
+        "method": "POST",
+        "url": "=https://api.clickup.com/api/v2/task/{{ $('Create AP Task').first().json.id }}/attachment",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpOAuth2Api",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "attachment",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "5740ef8f-2f32-4b47-8254-0b54a07c623e",
       "name": "Attach File To Task",
-      "type": "n8n-nodes-base.clickUp",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
       "position": [
-        6288,
-        0
+        6064,
+        200
       ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 5000,
+      "id": "ap-attach-http",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -366,7 +377,8 @@
       "position": [
         6512,
         0
-      ]
+      ],
+      "executeOnce": true
     },
     {
       "parameters": {
@@ -670,13 +682,7 @@
             "node": "Upload To Drive",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "Upload To Drive": {
-      "main": [
-        [
+          },
           {
             "node": "Attach File To Task",
             "type": "main",

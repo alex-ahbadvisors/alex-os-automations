@@ -195,10 +195,15 @@ def build():
         node("Re-download PDF", "n8n-nodes-base.httpRequest", 4.3, [3080, -20],
              {"url": "={{ $('Decide').item.json.pdfUrl }}",
               "options": {"response": {"response": {"responseFormat": "file"}}}}),
-        node("Attach PDF to Task", "n8n-nodes-base.clickUp", 1, [3300, -20],
-             {"authentication": "oAuth2", "resource": "taskAttachment", "operation": "upload",
-              "taskId": "={{ $('Create AR Task').item.json.id }}", "binaryData": True,
-              "binaryPropertyName": "data", "additionalFields": {}},
+        # The ClickUp node has no attachment resource; upload through the API.
+        node("Attach PDF to Task", "n8n-nodes-base.httpRequest", 4.3, [3300, -20],
+             {"method": "POST",
+              "url": "=https://api.clickup.com/api/v2/task/{{ $('Create AR Task').item.json.id }}/attachment",
+              "authentication": "predefinedCredentialType", "nodeCredentialType": "clickUpOAuth2Api",
+              "sendBody": True, "contentType": "multipart-form-data",
+              "bodyParameters": {"parameters": [{"parameterType": "formBinaryData", "name": "attachment",
+                                                  "inputDataFieldName": "data"}]},
+              "options": {}},
              CLICKUP_CRED),
     ]
 

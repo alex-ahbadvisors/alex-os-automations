@@ -359,17 +359,26 @@
     },
     {
       "parameters": {
-        "authentication": "oAuth2",
-        "resource": "taskAttachment",
-        "operation": "upload",
-        "taskId": "={{ $('Create AR Task').item.json.id }}",
-        "binaryData": true,
-        "binaryPropertyName": "data",
-        "additionalFields": {}
+        "method": "POST",
+        "url": "=https://api.clickup.com/api/v2/task/{{ $('Create AR Task').item.json.id }}/attachment",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpOAuth2Api",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "attachment",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
       },
       "name": "Attach PDF to Task",
-      "type": "n8n-nodes-base.clickUp",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
       "position": [
         3300,
         -20

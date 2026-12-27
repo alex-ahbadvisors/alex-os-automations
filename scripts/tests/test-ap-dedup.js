@@ -47,4 +47,15 @@ t('the extraction model comes from $vars.Model_Classify, like every other classi
   assert.ok(!JSON.stringify(wf).includes('claude-haiku-4-5'));
   assert.ok(!JSON.stringify(wf).includes('Model_Classify_Claude'));
 });
+t('attachment upload goes through the ClickUp API from the downloaded file', () => {
+  const n = byName['Attach File To Task'];
+  assert.strictEqual(n.type, 'n8n-nodes-base.httpRequest');
+  assert.ok(n.parameters.url.includes("$('Create AP Task').first().json.id") && n.parameters.url.endsWith('/attachment'));
+  assert.strictEqual(n.parameters.bodyParameters.parameters[0].inputDataFieldName, 'data');
+  const fromDownload = wf.connections['Download Attachment'].main[0].map(x => x.node);
+  assert.deepStrictEqual(fromDownload.sort(), ['Attach File To Task', 'Upload To Drive']);
+  assert.ok(!wf.connections['Upload To Drive']);
+  assert.strictEqual(wf.connections['Attach File To Task'].main[0][0].node, 'Apply AP Label');
+  assert.strictEqual(byName['Apply AP Label'].executeOnce, true);
+});
 console.log(pass + ' checks passed, 0 failed');
