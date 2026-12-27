@@ -28,7 +28,7 @@ FAILS = []
 PASSES = [0]
 # C2 can ship as its own PR: without its workflow, the C2 and R2d checks are skipped.
 HAS_C2 = os.path.exists(os.path.join(WF, "c2-calendar-buffers.json"))
-C2_FILES = ("c2-calendar-buffers.json", "r2d-detect-conflicting-events.json") if HAS_C2 else ()
+C2_FILES = ("c2-calendar-buffers.json", "c7-detect-conflicting-events.json") if HAS_C2 else ()
 HAS_C3 = os.path.exists(os.path.join(WF, "c3-meeting-type-sync.json"))
 C3_FILES = ("c3-meeting-type-sync.json",) if HAS_C3 else ()
 CONF_SEED = os.path.join(REPO, "n8n", "calendar-rules", "conferences-seed.csv")
@@ -124,7 +124,7 @@ def test_build_in_sync():
         r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build-calendar-workflows.py"),
                             "--src", REPO, "--base", REPO, "--out", tmp], capture_output=True, text=True)
         check(r.returncode == 0, "build script runs", r.stderr[-500:])
-        for f in ("c1-calendar-rule-check.json", "r2c-scheduling-draft-assistant.json", "8-daily-brief.json") + C2_FILES + C3_FILES:
+        for f in ("c1-calendar-rule-check.json", "c6-scheduling-draft-assistant.json", "d1-daily-brief.json") + C2_FILES + C3_FILES:
             same = filecmp.cmp(os.path.join(tmp, "n8n-workflows", f), os.path.join(WF, f), shallow=False)
             check(same, "committed %s matches a fresh rebuild (idempotent, code nodes in sync)" % f)
     finally:
@@ -132,7 +132,7 @@ def test_build_in_sync():
 
 
 def test_node_syntax():
-    for f in ("c1-calendar-rule-check.json", "r2c-scheduling-draft-assistant.json") + C2_FILES[:1] + C3_FILES:
+    for f in ("c1-calendar-rule-check.json", "c6-scheduling-draft-assistant.json") + C2_FILES[:1] + C3_FILES:
         for n in load(f)["nodes"]:
             if n["type"] == "n8n-nodes-base.code":
                 p = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(0,'utf8'))"],
@@ -172,11 +172,11 @@ def test_structure():
                   for n in c1["nodes"]), "C1 is read-only (no calendar writes)")
     dm = [n for n in c1["nodes"] if n["type"] == "n8n-nodes-base.slack"][0]
     check(dm["parameters"]["select"] == "channel" and dm["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}", "C1 posts to Calendar_Rules_Slack_Target (default #calendar)")
-    r2c = load("r2c-scheduling-draft-assistant.json")
+    r2c = load("c6-scheduling-draft-assistant.json")
     check(r2c["connections"]["Aggregate Busy Events"]["main"][0][0]["node"] == "Get Calendar Rules", "R2c reads rules before slots")
     schema = json.loads([n for n in r2c["nodes"] if n["name"] == "Extract Parser"][0]["parameters"]["inputSchema"])
     check("Meeting type" in schema["properties"], "R2c extract returns a meeting type")
-    b8 = load("8-daily-brief.json")
+    b8 = load("d1-daily-brief.json")
     c8 = b8["connections"]
     check([x["node"] for x in c8["Build Metadata"]["main"][0]] == ["Upload COS brief markdown"]
           and sorted(x["node"] for x in c8["Collect Artifact URLs"]["main"][0]) == ["Commit brief to alex-wiki", "Flatten Metrics"]
@@ -186,7 +186,7 @@ def test_structure():
     fc8 = {n["name"]: n for n in b8["nodes"]}["Commit brief to alex-wiki"]["parameters"]["fileContent"]
     check("clickupUrl" in fc8 and "gdriveUrl" in fc8 and fc8.startswith("={{ $('Collect Artifact URLs').first().json.briefMarkdown }}"),
           "[8] the wiki copy is the brief plus ClickUp and Drive links", fc8)
-    brief = load("8-daily-brief.json")
+    brief = load("d1-daily-brief.json")
     check(brief["connections"]["Format Calendar"]["main"][0][0]["node"] == "Calendar Rule Line", "[8] calls C1 before the merge")
     asm = code_of(brief, "Deterministic Assembly")
     check(asm.count("Calendar rule line (from [C1])") == 1, "[8] brief line inserted once")
@@ -409,7 +409,7 @@ NOW_MS = 1797436800000  # 2026-12-16T15:00:00Z = Wed 10:00 ET
 
 
 def r2c(meeting_type, busy, sender_known=True, europe=False, duration=30, all_slots=False):
-    wf = load("r2c-scheduling-draft-assistant.json")
+    wf = load("c6-scheduling-draft-assistant.json")
     msgs = [{"from_field": {"address": "someone@example.com"}}]
     if sender_known:
         msgs.append({"from_field": {"address": "kendra@ahbadvisors.com"}})
@@ -475,7 +475,7 @@ def test_review_fixes():
     check(not any(s["Date"].startswith("Friday, December 18") and s["Start"] in ("10:00 AM ET", "11:00 AM ET")
                   for s in o["slots"]), "non-strict events keep the 15-min pad", str(o["slots"]))
     # Missing thread must not default to Intro.
-    wf = load("r2c-scheduling-draft-assistant.json")
+    wf = load("c6-scheduling-draft-assistant.json")
     nodes = {"Search Window Fields": [{"durationMinutes": 30, "searchStartDate": "2026-12-16", "searchEndDate": "2026-12-30"}],
              "Extract with AI": [{"output": {"Meeting type": "other"}}],
              "Aggregate Busy Events": [{"data": []}], "Get Calendar Rules": RULES}
@@ -492,7 +492,7 @@ def test_review_fixes():
     if not HAS_C2:
         return
     # R2d ignores C2 buffers (patched only with C2).
-    r2d = load("r2d-detect-conflicting-events.json")
+    r2d = load("c7-detect-conflicting-events.json")
     ns = [n for n in r2d["nodes"] if n["name"] == "Notify Slack"]
     check(len(ns) == 1 and ns[0]["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
           and "C08HH2DTVK6" not in json.dumps(r2d), "R2d posts to Calendar_Rules_Slack_Target (default #calendar), never #scheduling")
@@ -1630,7 +1630,7 @@ def test_v2_r2c():
           "R2c keeps travel clear around an in-person meeting (30 before, 40 after)", str(fri))
     o = r2c("steerco", [], duration=60)
     check(o["ruleId"] == "STEERCO" and "30 min clear before, 60 after" in o["ruleNote"], "R2c knows the steerco type", o["ruleNote"])
-    wf = load("r2c-scheduling-draft-assistant.json")
+    wf = load("c6-scheduling-draft-assistant.json")
     check(wf["connections"]["Get Calendar Rules"]["main"][0][0]["node"] == "Get Conferences" and
           wf["connections"]["Get Conferences"]["main"][0][0]["node"] == "Slot Engine (Code)", "R2c reads Conferences before slots")
     gc = [n for n in wf["nodes"] if n["name"] == "Get Conferences"][0]
@@ -2235,7 +2235,7 @@ def test_c3_review_fixes():
           "13 C3 reads every agenda task in the window (cleared fields included)")
     check([c["node"] for c in wf["connections"]["Get Agenda Tasks"]["main"][0]] == ["Get Calendar Rules"],
           "13 C3 reads Calendar Rules before planning")
-    r2a = json.dumps(load("r2a-calendar-clickup-agenda.json"))
+    r2a = json.dumps(load("c4-calendar-event-clickup-agenda-task.json"))
     check('"dueDate": "={{ $json.dueMs }}"' in r2a and r2a.count('"dueDate": "={{ $json.dueMs }}"') == 2,
           "13 [R2a] sets the due date on create and on update (so due_date_gt finds every agenda task)")
 

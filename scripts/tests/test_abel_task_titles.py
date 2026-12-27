@@ -18,7 +18,7 @@ import subprocess
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-WORKFLOWS = ("3-create-tasks-from-slack-email-to-do.json", "4-create-tasks-from-slack.json")
+WORKFLOWS = ("e3-create-clickup-tasks-from-approved-email-to-dos.json", "m3-create-clickup-tasks-from-approved-meeting-tasks.json")
 
 
 def load(name):

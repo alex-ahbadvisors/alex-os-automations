@@ -2,7 +2,7 @@
 // Run: NODE_PATH=<dir with luxon 3> node scripts/tests/daily-brief-paging-health.test.cjs
 
 const { DateTime } = require('luxon');
-const w = require(process.argv[2] || require('path').join(__dirname, '..', '..', 'n8n-workflows', '8-daily-brief.json'));
+const w = require(process.argv[2] || require('path').join(__dirname, '..', '..', 'n8n-workflows', 'd1-daily-brief.json'));
 const by = Object.fromEntries(w.nodes.map(n => [n.name, n]));
 const run = (name, input, refs = {}) => {
   const $input = { all: () => input, first: () => input[0] };

@@ -49,7 +49,7 @@ class GetTemplateExtract(unittest.TestCase):
     LINK_REF = "$('Draft Context').item.json.output.email_template_clickup_link"
 
     def run_expression(self, link):
-        expr = node(load("5-draft-follow-up-email.json"), "Get Template")["parameters"]["id"]
+        expr = node(load("m4-draft-meeting-follow-up-email.json"), "Get Template")["parameters"]["id"]
         self.assertTrue(expr.startswith("={{") and expr.endswith("}}"), expr)
         body = expr[3:-2].strip()
         self.assertIn(self.LINK_REF, body)
@@ -100,7 +100,7 @@ class ClientListInjection(unittest.TestCase):
                          "status": {"status": "closed" if closed else "open", "type": "closed" if closed else "open"}}}
 
     def run_node(self, items):
-        code = node(load("1-capture-transcript.json"), "Client List")["parameters"]["jsCode"]
+        code = node(load("m1-capture-meeting-transcript.json"), "Client List")["parameters"]["jsCode"]
         js = (f"const ITEMS = {json.dumps(items)};\nconst $input = {{ all: () => ITEMS }};\n"
               "const $ = () => ({ first: () => ({ json: { markdown_description: 'TYPES' } }) });\n"
               f"const out = (function() {{\n{code}\n}})();\nprocess.stdout.write(JSON.stringify(out));")
@@ -128,7 +128,7 @@ class ClientListInjection(unittest.TestCase):
         self.assertIn("Client list unavailable", out[0]["json"]["client_list"])
 
     def test_wiring_and_prompt(self):
-        wf = load("1-capture-transcript.json")
+        wf = load("m1-capture-meeting-transcript.json")
         c = wf["connections"]
         self.assertEqual(c["Meeting Types"]["main"][0][0]["node"], "BD Pipeline")
         self.assertEqual(c["BD Pipeline"]["main"][0][0]["node"], "Client List")
@@ -147,7 +147,7 @@ class DraftReviewedByKendra(unittest.TestCase):
     KENDRA = "2bb2e9c3-4618-4a70-8d41-b7b5b50cd489"
 
     def test_draft_body_assigns_kendra(self):
-        body = node(load("5-draft-follow-up-email.json"), "Draft in Missive")["parameters"]["jsonBody"]
+        body = node(load("m4-draft-meeting-follow-up-email.json"), "Draft in Missive")["parameters"]["jsonBody"]
         rendered = body[1:]
         for expr, value in {
             "{{ $json.output.subject.toJsonString() }}": '"Subject"',
@@ -188,7 +188,7 @@ class DraftVoiceCheck(unittest.TestCase):
     )
 
     def run_check(self, content, node_name="Draft Check"):
-        code = node(load("5-draft-follow-up-email.json"), node_name)["parameters"]["jsCode"]
+        code = node(load("m4-draft-meeting-follow-up-email.json"), node_name)["parameters"]["jsCode"]
         js = (f"const $json = {{ output: {{ content: {json.dumps(content)} }} }};\n"
               f"const $ = () => ({{ item: {{ json: {{ markdown_description: {json.dumps(self.TEMPLATE)} }} }} }});\n"
               f"const out = (function() {{\n{code}\n}})();\nprocess.stdout.write(JSON.stringify(out.json.check));")
@@ -214,7 +214,7 @@ class DraftVoiceCheck(unittest.TestCase):
         self.assertTrue(check["needs_input"])
 
     def test_wiring_and_prompt(self):
-        wf = load("5-draft-follow-up-email.json")
+        wf = load("m4-draft-meeting-follow-up-email.json")
         c = wf["connections"]
         self.assertEqual(c["Follow Email Draft Agent"]["main"][0][0]["node"], "Draft Check")
         self.assertEqual(c["Redraft?"]["main"][0][0]["node"], "Redraft Agent")
@@ -232,7 +232,7 @@ class DraftVoiceCheck(unittest.TestCase):
 
 class DeciderBoolean(unittest.TestCase):
     def test_one_source_of_truth(self):
-        wf = load("5-draft-follow-up-email.json")
+        wf = load("m4-draft-meeting-follow-up-email.json")
         prompt = node(wf, "Decider")["parameters"]["options"]["systemMessage"]
         self.assertNotIn('"yes"', prompt)
         self.assertNotIn('"no"', prompt)
@@ -331,7 +331,7 @@ class BranchTopology(unittest.TestCase):
 
 class AbelWorkflowsClean(unittest.TestCase):
     def test_no_high_findings(self):
-        for name in ("1-capture-transcript.json", "2-notify-of-meeting-tasks.json", "5-draft-follow-up-email.json"):
+        for name in ("m1-capture-meeting-transcript.json", "m2-post-meeting-tasks-to-slack.json", "m4-draft-meeting-follow-up-email.json"):
             with self.subTest(workflow=name):
                 issues, _ = validate_n8n.run_all_checks(load(name))
                 self.assertEqual([i for i in issues if i["severity"] == "HIGH"], [])
