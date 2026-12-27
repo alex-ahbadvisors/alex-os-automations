@@ -4,6 +4,7 @@
 Writes, under --out (default: this repo):
   n8n-workflows/c1-calendar-rule-check.json   new  [C1] Calendar Rule Check
   n8n-workflows/c2-calendar-buffers.json      new  [C2] Calendar Buffers (dry run)
+  n8n-workflows/c3-meeting-type-sync.json     new  [C3] Meeting Type Sync (plan only), v2
   n8n-workflows/r2c-scheduling-draft-assistant.json  patched (slot selection only)
   n8n-workflows/8-daily-brief.json             patched (one brief line from C1)
   n8n-workflows/r2d-detect-conflicting-events.json  patched (ignores C2 buffers)
@@ -31,7 +32,17 @@ CAL_CRED = {"googleCalendarOAuth2Api": {"id": "NWVOUqg1ysw03vVr", "name": "AHB A
 SLACK_CRED = {"slackApi": {"id": "DvovCyTPlCPUoL2k", "name": "Abel N8N Token"}}
 CALENDAR_ID = "alex@ahbadvisors.com"
 KENDRA_SLACK = "U09M2QMJACF"
+# #calendar (2026-12-26): where every calendar workflow posts when the variable is unset.
+CALENDAR_SLACK = "C0CVBCZTPJT"
 RULES_TABLE = "={{ $vars.Calendar_Rules_Table_Id }}"
+CONFERENCES_TABLE = "={{ $vars.Conferences_Table_Id }}"
+UNTYPED_CRON = "0 8 * * 1-5"   # Kendra's morning list, 8:00 ET weekdays (workflow timezone)
+# The Slack morning list was replaced on 2026-12-25 by [C3] Meeting Type Sync and a
+# ClickUp saved view ("Needs a meeting type"). Its code stays in
+# n8n/code-nodes/c1-untyped-list.js; set True to put path 3 back into C1.
+INCLUDE_UNTYPED_DM = False
+CLICKUP_CRED = {"clickUpOAuth2Api": {"id": "WiEsUqUCPM9Xds21", "name": "ClickUp Alex Oauth"}}
+AGENDA_LIST = "901107582941"   # [R2a] Calendar -> ClickUp Agenda tasks
 C1_WORKFLOW_VAR = "={{ $vars.Calendar_Rules_C1_Workflow_Id }}"
 
 
@@ -75,6 +86,17 @@ def rules_table(name, pos):
     }, executeOnce=True, alwaysOutputData=True, retryOnFail=True, maxTries=3, waitBetweenTries=2000)
 
 
+def conferences_table(name, pos):
+    """v2: the Conferences Data Table. Optional: until Conferences_Table_Id is set
+    (or if the read fails) the node continues with no rows, and the engine treats
+    that as no conference windows."""
+    n = rules_table(name, pos)
+    n["parameters"]["dataTableId"]["value"] = CONFERENCES_TABLE
+    n["onError"] = "continueRegularOutput"
+    n["id"] = nid(name + "|conferences")
+    return n
+
+
 def cal_get_all(name, pos, time_min, time_max):
     return node(name, "n8n-nodes-base.googleCalendar", 1.3, pos, {
         "operation": "getAll",
@@ -90,8 +112,11 @@ def cal_get_all(name, pos, time_min, time_max):
 
 def slack_dm(name, pos, text_expr):
     return node(name, "n8n-nodes-base.slack", 2.3, pos, {
-        "select": "user",
-        "user": {"__rl": True, "mode": "id", "value": KENDRA_SLACK},
+        # Target is the n8n variable Calendar_Rules_Slack_Target: a channel id (C...)
+        # or a person's user id (U..., posts as a DM from the bot). Unset: #calendar.
+        "select": "channel",
+        "channelId": {"__rl": True, "mode": "id",
+                      "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % CALENDAR_SLACK},
         "text": text_expr,
         "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
     }, credentials=SLACK_CRED, webhookId=nid(name + "|webhook"))
@@ -133,7 +158,8 @@ def build_c1(src):
         "[R2d]'s job, so they are not repeated here.\n\n"
         "**Path 2** (bottom): [8] Daily Brief calls this workflow at 7:45 and gets one line back, "
         "e.g. \"Calendar: 2 rule breaks in the next 7 days (...)\".\n\n"
-        "Logic: `n8n/code-nodes/` in alex-os-automations (build script, do not edit here).", 560, 340))
+        "Meeting types are set by Kendra in ClickUp and copied onto the event by [C3] Meeting Type Sync.\n\n"
+        "Logic: `n8n/code-nodes/` in alex-os-automations (build script, do not edit here).", 560, 400))
     N.append(cal_trigger("Event Created", "eventCreated", [0, 0]))
     N.append(cal_trigger("Event Updated", "eventUpdated", [0, 200]))
     N.append(code_node("Normalize Trigger", [240, 100], code(src, "c1-normalize-trigger.js")))
@@ -163,10 +189,30 @@ def build_c1(src):
     link(C, "Brief Line Request", "Get Calendar Rules (Brief)")
     link(C, "Get Calendar Rules (Brief)", "Get Next 7 Days")
     link(C, "Get Next 7 Days", "Brief Line")
+
+    if INCLUDE_UNTYPED_DM:
+        build_c1_untyped(src, N, C)
     return {"name": "[C1] Calendar Rule Check", "nodes": N, "connections": C, "active": False,
             "settings": {"executionOrder": "v1", "timezone": "America/New_York",
                          "callerPolicy": "workflowsFromSameOwner", "saveDataSuccessExecution": "none"},
             "tags": [], "pinData": {}, "meta": {"templateCredsSetupCompleted": True}}
+
+
+def build_c1_untyped(src, N, C):
+    """Path 3 (off; see INCLUDE_UNTYPED_DM): Kendra's Slack morning list of untyped meetings."""
+    N.append(node("Morning Untyped List", "n8n-nodes-base.scheduleTrigger", 1.3, [0, 760],
+                  {"rule": {"interval": [{"field": "cronExpression", "expression": UNTYPED_CRON}]}}))
+    N.append(rules_table("Get Calendar Rules (Untyped)", [240, 760]))
+    N.append(conferences_table("Get Conferences (Untyped)", [460, 760]))
+    N.append(cal_get_all("Get Upcoming Events", [680, 760], "={{ $now.toISO() }}",
+                         "={{ $now.plus({ days: 60 }).toISO() }}"))
+    N.append(code_node("Untyped List", [900, 760], code(src, "c1-untyped-list.js")))
+    N.append(slack_dm("DM Kendra (Untyped)", [1120, 760], "={{ $json.text }}"))
+    link(C, "Morning Untyped List", "Get Calendar Rules (Untyped)")
+    link(C, "Get Calendar Rules (Untyped)", "Get Conferences (Untyped)")
+    link(C, "Get Conferences (Untyped)", "Get Upcoming Events")
+    link(C, "Get Upcoming Events", "Untyped List")
+    link(C, "Untyped List", "DM Kendra (Untyped)")
 
 
 # --------------------------------------------------------------------- C2
@@ -180,7 +226,8 @@ def gcal_http(name, pos, method, url, body_expr=None, **extra):
 
 
 WRITERS = ("Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",
-           "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer")
+           "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer",
+           "Nudge Neighbour")
 
 
 def fail_dm(writer):
@@ -215,6 +262,7 @@ def build_c2(src):
     N.append(cal_trigger("Event Cancelled", "eventCancelled", [0, 360]))
     N.append(code_node("Normalize Trigger", [240, 180], code(src, "c2-normalize-trigger.js")))
     N.append(rules_table("Get Calendar Rules", [680, 180]))
+    N.append(conferences_table("Get Conferences", [790, 340]))
     N.append(gcal_http("Find Existing Buffers", [460, 180], "GET",
         "=" + base + "?privateExtendedProperty=aosBufferOwner%3Dc2-calendar-buffers"
         "&privateExtendedProperty=aosBufferParent%3D{{ encodeURIComponent($('Normalize Trigger').item.json.parentId) }}"
@@ -242,7 +290,7 @@ def build_c2(src):
                                             "operator": {"type": "string", "operation": "equals"}}],
                             "combinator": "and"},
              "renameOutput": True, "outputKey": op}
-            for op in ("create", "move", "delete", "retire", "tag", "purge", "notify")]},
+            for op in ("create", "move", "delete", "retire", "tag", "purge", "notify", "nudge")]},
         "options": {}}))
     parent_url = "=" + base + "/{{ encodeURIComponent($json.parentId) }}"
     N.append(gcal_http("Tag Meeting", [2240, 20], "PATCH", parent_url, "={{ JSON.stringify($json.body) }}"))
@@ -280,6 +328,15 @@ def build_c2(src):
     N.append(gcal_http("Delete Orphan Buffer", [2240, 880], "DELETE",
                        "=" + base + "/{{ encodeURIComponent($json.bufferId) }}"))
     N.append(slack_dm("DM Kendra (C2 Notice)", [2240, 1020], "={{ $json.line }}"))
+    # v2: a timestamp tag on the nearest meeting before / after one that moved,
+    # was retyped or deleted. That update triggers C2 for the neighbour, which
+    # re-plans its buffers from the calendar (v1 limit L4).
+    N.append(gcal_http("Nudge Neighbour", [2240, 1160], "PATCH", parent_url, "={{ JSON.stringify($json.stampBody) }}"))
+    # Records the moved meeting's span only once its nudges succeeded (retry otherwise).
+    N.append(code_node("Remember Span", [2460, 1160], code(src, "c2-remember-span.js")))
+    # v2 table check (missing rows or columns, bad color numbers), once a day.
+    N.append(if_true("Table Problems?", [1340, 400], "={{ $json.anyTableDm }}"))
+    N.append(slack_dm("DM Kendra (Table Check)", [1560, 500], "={{ $json.tableDm }}"))
     # One DM node per writer (no convergence point; each fires once per failed item).
     pos = {n["name"]: n["position"] for n in N}
     for w in WRITERS:
@@ -300,7 +357,8 @@ def build_c2(src):
     link(C, "Find Existing Buffers", "Get Meeting")
     link(C, "Get Meeting", "Plan Window")
     link(C, "Plan Window", "Get Calendar Rules")
-    link(C, "Get Calendar Rules", "Get Nearby Events")
+    link(C, "Get Calendar Rules", "Get Conferences")
+    link(C, "Get Conferences", "Get Nearby Events")
     link(C, "Get Nearby Events", "Plan Buffers")
     link(C, "Plan Buffers", "Any Changes?")
     link(C, "Any Changes?", "Dry Run?", 0)
@@ -315,6 +373,10 @@ def build_c2(src):
     link(C, "Route Action", "Tag Meeting", 4)
     link(C, "Route Action", "Delete Orphan Buffer", 5)
     link(C, "Route Action", "DM Kendra (C2 Notice)", 6)
+    link(C, "Route Action", "Nudge Neighbour", 7)
+    link(C, "Nudge Neighbour", "Remember Span", 0)
+    link(C, "Plan Buffers", "Table Problems?")
+    link(C, "Table Problems?", "DM Kendra (Table Check)", 0)
     link(C, "Move Buffer", "Stamp After Move")
     link(C, "Delete Buffer", "Stamp After Delete")
     link(C, "Create Buffer", "Mark Buffer Made")
@@ -330,6 +392,90 @@ def build_c2(src):
             "tags": [], "pinData": {}, "meta": {"templateCredsSetupCompleted": True}}
 
 
+# --------------------------------------------------------------------- C3
+def build_c3(src):
+    """[C3] Meeting Type Sync: ClickUp "Meeting type" dropdown -> aosMeetingType on the event."""
+    N, C = [], {}
+    base = "https://www.googleapis.com/calendar/v3/calendars/" + CALENDAR_ID.replace("@", "%40") + "/events"
+    plain = lambda f: read(os.path.join(src, f))   # C3 needs no rules engine
+    N.append(note("About C3", [-460, -160],
+        "## [C3] Meeting Type Sync: PLAN ONLY until Alex flips it\n"
+        "Every 15 minutes it reads the [R2a] agenda tasks (ClickUp list " + AGENDA_LIST + ") and copies "
+        "each task's **Meeting type** dropdown onto the Google event named by the task's "
+        "gCal ID: the private extended property `aosMeetingType` = the rule_id (Steerco = STEERCO, "
+        "Readout = READOUT, Kickoff = KICKOFF, Working session = WORKING, Conference = CONFERENCE, "
+        "Regular = DEFAULT); clearing the dropdown removes it. Only that key is written, only when it "
+        "differs, and only for an active Calendar Rules id. Two tasks naming one event: neither is written. "
+        "The title is never touched. "
+        "The write fires C2's update trigger, which re-plans the buffers.\n\n"
+        "**Plan only** (default): n8n variable `Meeting_Type_Sync_Apply` is anything but `true`. Kendra gets "
+        "a DM with what it would write. **Apply**: set it to `true`.\n\n"
+        "Needs `ClickUp_Meeting_Type_Field_Id` (the dropdown's field id); without it C3 does nothing. "
+        "Optional `Meeting_Type_Option_Map` (JSON, option id or name -> rule_id).\n\n"
+        "Logic: `n8n/code-nodes/c3-*.js` in alex-os-automations (build script, do not edit here).", 600, 380))
+    N.append(node("Every 15 Minutes", "n8n-nodes-base.scheduleTrigger", 1.3, [0, 0],
+                  {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}))
+    N.append(if_true("Field Id Set?", [220, 0],
+        "={{ !!$vars.ClickUp_Meeting_Type_Field_Id && $vars.ClickUp_Meeting_Type_Field_Id !== 'pending' }}"))
+    N.append(node("Not Set Up Yet", "n8n-nodes-base.noOp", 1, [440, 160], {}))
+    N.append(node("Get Agenda Tasks", "n8n-nodes-base.httpRequest", 4.2, [440, 0], {
+        "url": "https://api.clickup.com/api/v2/list/" + AGENDA_LIST + "/task",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "clickUpOAuth2Api",
+        "sendQuery": True,
+        "queryParameters": {"parameters": [
+            {"name": "include_closed", "value": "true"},
+            {"name": "subtasks", "value": "false"},
+            # [R2a] sets every agenda task's due date (meeting start minus 24 h) on
+            # create and on reschedule, so the due date bounds the window. Tasks
+            # with the field empty are read too, so a cleared type can be removed.
+            {"name": "due_date_gt", "value": "={{ $now.minus({ days: 2 }).toMillis() }}"}]},
+        "options": {"pagination": {"pagination": {
+            "parameters": {"parameters": [{"type": "qs", "name": "page", "value": "={{ $pageCount }}"}]},
+            "paginationCompleteWhen": "other",
+            "completeExpression": "={{ $response.body.last_page === true || (($response.body.tasks || []).length < 100) }}",
+            "limitPagesFetched": True, "maxRequests": 20, "requestInterval": 250}}}},
+        credentials=CLICKUP_CRED, retryOnFail=True, maxTries=3, waitBetweenTries=2000, executeOnce=True))
+    # The values C3 may write: the active rule_ids of Calendar Rules.
+    N.append(rules_table("Get Calendar Rules", [550, 160]))
+    N.append(code_node("Plan Type Sync", [660, 0], plain("c3-plan-type-sync.js")))
+    # One read per planned task, index-aligned with Plan Type Sync. A deleted or
+    # missing event continues, so one bad task never stops the run.
+    N.append(gcal_http("Get Event", [880, 0], "GET",
+        "=" + base + "/{{ encodeURIComponent($json.gcalId || 'none') }}",
+        alwaysOutputData=True, onError="continueRegularOutput"))
+    N.append(code_node("Decide Type Writes", [1100, 0], plain("c3-decide-type-writes.js")))
+    N.append(if_true("Anything To Tell?", [1320, -120], "={{ $json.anyDm }}"))
+    N.append(slack_dm("DM Kendra (C3)", [1540, -120], "={{ $json.dmText }}"))
+    N.append(if_true("Apply Writes?", [1320, 120], "={{ $json.anyWrites }}"))
+    N.append(node("Split Writes", "n8n-nodes-base.splitOut", 1, [1540, 120],
+                  {"fieldToSplitOut": "writes", "options": {}}))
+    N.append(gcal_http("Set Meeting Type", [1760, 120], "PATCH",
+        "=" + base + "/{{ encodeURIComponent($json.gcalId) }}", "={{ JSON.stringify($json.body) }}",
+        onError="continueErrorOutput"))
+    N.append(code_node("Remember Writes", [1980, 60], plain("c3-remember-writes.js")))
+    N.append(slack_dm("DM Kendra (Set Meeting Type Failed)", [1980, 240],
+        "={{ ':warning: *[C3] Meeting Type Sync* could not set the meeting type:\\n' + "
+        "($('Split Writes').item.json.line || '') + '\\nIt tries again in 15 minutes.' }}"))
+    link(C, "Every 15 Minutes", "Field Id Set?")
+    link(C, "Field Id Set?", "Get Agenda Tasks", 0)
+    link(C, "Field Id Set?", "Not Set Up Yet", 1)
+    link(C, "Get Agenda Tasks", "Get Calendar Rules")
+    link(C, "Get Calendar Rules", "Plan Type Sync")
+    link(C, "Plan Type Sync", "Get Event")
+    link(C, "Get Event", "Decide Type Writes")
+    link(C, "Decide Type Writes", "Anything To Tell?")
+    link(C, "Decide Type Writes", "Apply Writes?")
+    link(C, "Anything To Tell?", "DM Kendra (C3)", 0)
+    link(C, "Apply Writes?", "Split Writes", 0)
+    link(C, "Split Writes", "Set Meeting Type")
+    link(C, "Set Meeting Type", "Remember Writes", 0)
+    link(C, "Set Meeting Type", "DM Kendra (Set Meeting Type Failed)", 1)
+    return {"name": "[C3] Meeting Type Sync", "nodes": N, "connections": C, "active": False,
+            "settings": {"executionOrder": "v1", "timezone": "America/New_York",
+                         "saveDataSuccessExecution": "none"},
+            "tags": [], "pinData": {}, "meta": {"templateCredsSetupCompleted": True}}
+
+
 # --------------------------------------------------------------------- R2c
 EXTRACT_SCHEMA = {
     "type": "object",
@@ -338,7 +484,8 @@ EXTRACT_SCHEMA = {
         "Time slot search start date": {"type": "string", "description": "ISO date YYYY-MM-DD for the start of the search window"},
         "Time slot search end date": {"type": "string", "description": "ISO date YYYY-MM-DD for the end of the search window"},
         "Meeting type": {"type": "string",
-                         "enum": ["readout", "kickoff", "lunch", "coffee", "working session", "check-in", "bd", "intro", "other"],
+                         "enum": ["readout", "steerco", "kickoff", "lunch", "coffee", "working session", "check-in", "bd", "intro",
+                                  "conference", "other"],
                          "description": "One word for the kind of meeting; see the system message"},
         "Counterpart in Europe": {"type": "boolean", "description": "true if the person Alex would meet is based in Europe (or the UK)"},
     },
@@ -347,12 +494,14 @@ EXTRACT_SCHEMA = {
 EXTRACT_ADDENDUM = (
     "\n\nALSO RETURN \"Meeting type\", one of:\n"
     "- readout: Alex presents findings or results to a client\n"
+    "- steerco: a steering committee meeting with a client's leadership\n"
     "- kickoff: the first working meeting of a new client project\n"
     "- lunch / coffee: an in-person lunch or coffee\n"
     "- working session: an hour-long working meeting with a current client\n"
     "- check-in: a short recurring progress call with a current client\n"
     "- bd: business development or networking with someone Alex already knows\n"
     "- intro: unsolicited inbound from someone Alex does not know (cold email, LinkedIn, a Calendly link, a salesperson or vendor pitch)\n"
+    "- conference: a meeting at a conference or trade show (e.g. a CES 1:1)\n"
     "- other: none of these\n"
     "And \"Counterpart in Europe\": true only if the thread shows the person is based in Europe or the UK."
 )
@@ -368,18 +517,27 @@ def patch_r2c(wf, src):
     by["Extract Parser"]["parameters"]["inputSchema"] = json.dumps(EXTRACT_SCHEMA, indent=2)
     opts = by["Extract with AI"]["parameters"].setdefault("options", {})
     sysmsg = opts.get("systemMessage", "=")
-    if EXTRACT_MARK not in sysmsg:
-        opts["systemMessage"] = sysmsg.rstrip() + EXTRACT_ADDENDUM
+    # The addendum always sits at the end; an older copy is replaced, so a changed
+    # addendum (v2 added steerco and conference) lands once and rebuilds stay idempotent.
+    if EXTRACT_MARK in sysmsg:
+        sysmsg = sysmsg[:sysmsg.index("\n\n" + EXTRACT_MARK)]
+    opts["systemMessage"] = sysmsg.rstrip() + EXTRACT_ADDENDUM
     agg = by["Aggregate Busy Events"]
     if "Get Calendar Rules" not in by:
         x, y = agg["position"]
         rules = rules_table("Get Calendar Rules", [x + 112, y + 200])
         rules["id"] = nid("r2c|Get Calendar Rules")
         wf["nodes"].append(rules)
+    if "Get Conferences" not in {n["name"] for n in wf["nodes"]}:
+        x, y = agg["position"]
+        conf = conferences_table("Get Conferences", [x + 224, y + 200])
+        conf["id"] = nid("r2c|Get Conferences")
+        wf["nodes"].append(conf)
     by_now = {n["name"]: n for n in wf["nodes"]}
     by_now["Get Calendar Rules"]["onError"] = "continueRegularOutput"  # table down -> default grid
     wf["connections"]["Aggregate Busy Events"] = {"main": [[{"node": "Get Calendar Rules", "type": "main", "index": 0}]]}
-    wf["connections"]["Get Calendar Rules"] = {"main": [[{"node": "Slot Engine (Code)", "type": "main", "index": 0}]]}
+    wf["connections"]["Get Calendar Rules"] = {"main": [[{"node": "Get Conferences", "type": "main", "index": 0}]]}
+    wf["connections"]["Get Conferences"] = {"main": [[{"node": "Slot Engine (Code)", "type": "main", "index": 0}]]}
     by["Slot Engine (Code)"]["parameters"]["jsCode"] = code(src, "r2c-slot-engine.js")
     return wf
 
@@ -422,11 +580,37 @@ def patch_brief(wf):
     # reads $('Format Calendar').all() directly, so the merge input only gates order.
     wf["connections"]["Format Calendar"] = {"main": [[{"node": "Calendar Rule Line", "type": "main", "index": 0}]]}
     wf["connections"]["Calendar Rule Line"] = {"main": [[{"node": "Wait for All Data", "type": "main", "index": 0}]]}
+    # 2026-12-26 (Alex): the wiki copy links to the day's ClickUp task and Drive file,
+    # so the commit runs after both exist: Build Metadata -> Upload -> Create a task
+    # -> Collect Artifact URLs -> [Flatten Metrics, Commit brief to alex-wiki].
+    for need in ("Build Metadata", "Upload COS brief markdown", "Collect Artifact URLs", "Commit brief to alex-wiki", "Flatten Metrics"):
+        if need not in by:
+            sys.exit("[8] is missing node %r; refusing to patch" % need)
+    wf["connections"]["Build Metadata"] = {"main": [[{"node": "Upload COS brief markdown", "type": "main", "index": 0}]]}
+    wf["connections"]["Collect Artifact URLs"] = {"main": [[{"node": "Flatten Metrics", "type": "main", "index": 0},
+                                                            {"node": "Commit brief to alex-wiki", "type": "main", "index": 0}]]}
+    commit = by["Commit brief to alex-wiki"]
+    commit["parameters"]["fileContent"] = BRIEF_COMMIT_CONTENT
+    cx, cy = by["Collect Artifact URLs"]["position"]
+    commit["position"] = [cx + 224, cy + 192]
     return wf
+
+
+# The committed wiki copy = the brief + one links line. The augmenter (brief-augment.py)
+# splices only the pending-notice region, so a trailing line is safe.
+BRIEF_COMMIT_CONTENT = (
+    "={{ $('Collect Artifact URLs').first().json.briefMarkdown }}\n\n---\n"
+    "Links: {{ $('Collect Artifact URLs').first().json.clickupUrl ? '[ClickUp task](' + "
+    "$('Collect Artifact URLs').first().json.clickupUrl + ')' : 'ClickUp task not created' }} · "
+    "{{ $('Collect Artifact URLs').first().json.gdriveUrl ? '[Google Drive](' + "
+    "$('Collect Artifact URLs').first().json.gdriveUrl + ')' : 'Drive file not created' }}\n"
+)
 
 
 # ---------------------------------------------------------------------- R2d
 R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
+R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
+R2D_HOLD_MARK = "R2d hold skip 2026-12-25"
 
 
 def patch_r2d(wf):
@@ -452,6 +636,64 @@ def patch_r2d(wf):
         comp["jsCode"] = comp["jsCode"].replace(old, old +
             "  // [C2] Calendar Buffers events never count as a conflict (2026-12-16).\n"
             "  if ((((ev.extendedProperties || {}).private) || {}).aosBufferOwner === 'c2-calendar-buffers') continue;\n")
+    # 2026-12-25 noise fixes (#scheduling was mostly repeats): skip events that have
+    # already ended, skip mirror copies of the trigger (same title, start and end),
+    # and post to Slack only when a conflict task is first created.
+    if R2D_NOISE_MARK not in norm["jsCode"]:
+        old = "const processTrigger = !isC2Buffer && !isAllDayTrigger"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger noise anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old,
+            "// " + R2D_NOISE_MARK + ": an event that has already ended raises nothing.\n"
+            "const trigEndMs = new Date((trig.end && (trig.end.dateTime || trig.end.date)) || 0).getTime();\n"
+            "const trigPast = trigEndMs > 0 && trigEndMs < Date.now();\n"
+            "const processTrigger = !trigPast && !isC2Buffer && !isAllDayTrigger")
+    if R2D_NOISE_MARK not in comp["jsCode"]:
+        old = "  if (id && trigId && id === trigId) continue;\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts noise anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, old +
+            "  // " + R2D_NOISE_MARK + ": a mirror copy (same title, start and end) is the same meeting.\n"
+            "  if (title.trim().toLowerCase() === String(trigTitle).trim().toLowerCase() && evStart === trigStart && evEnd === trigEnd) continue;\n")
+    # 2026-12-25: Alex's own holds (agent-made blocks such as "Content: ..." and
+    # work blocks) are not meetings: they never raise or count as a conflict.
+    # Matched by the private property aosAgent (any value) or a title prefix from
+    # the n8n variable R2d_Hold_Title_Prefixes (comma-separated; default below).
+    hold_fn = (
+        "function isHold(e) {\n"
+        "  try { if ((((e || {}).extendedProperties || {}).private || {}).aosAgent) return true; } catch (x) {}\n"
+        "  let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';\n"
+        "  try { if ($vars.R2d_Hold_Title_Prefixes) pre = String($vars.R2d_Hold_Title_Prefixes); } catch (x) {}\n"
+        "  const t = String((e || {}).summary || '').trim().toLowerCase();\n"
+        "  return pre.split(',').map(p => p.trim().toLowerCase()).filter(Boolean).some(p => t.startsWith(p));\n"
+        "}\n")
+    if R2D_HOLD_MARK not in norm["jsCode"]:
+        old = "const processTrigger = !trigPast"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger hold anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old,
+            "// " + R2D_HOLD_MARK + "\n" + hold_fn + "const trigHold = isHold(trig);\n"
+            "const processTrigger = !trigHold && !trigPast")
+    if R2D_HOLD_MARK not in comp["jsCode"]:
+        old = "const conflicts = [];\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts hold anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, "// " + R2D_HOLD_MARK + "\n" + hold_fn + old)
+        old2 = "  if (id && trigId && id === trigId) continue;\n"
+        comp["jsCode"] = comp["jsCode"].replace(old2, old2 + "  if (isHold(ev)) continue;\n", 1)
+    # Keep the default prefix list current in an already-patched file.
+    for code in (norm, comp):
+        code["jsCode"] = code["jsCode"].replace(
+            "let pre = 'Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';",
+            "let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';")
+    conns = wf["connections"]
+    conns["Merge Write Branches"] = {"main": [[]]}
+    conns["Create Conflict Task"] = {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}]]}
+    # 2026-12-26: conflicts post where the other calendar workflows post
+    # (Calendar_Rules_Slack_Target, else #calendar), not #scheduling.
+    by["Notify Slack"]["parameters"]["channelId"] = {
+        "__rl": True, "mode": "id",
+        "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % CALENDAR_SLACK}
     return wf
 
 
@@ -474,6 +716,9 @@ def main():
     # present, so C2 can ship as its own PR (build folder SPLIT-C2.md).
     has_c2 = os.path.exists(os.path.join(src, "c2-plan-buffers.js"))
     dump(build_c1(src), os.path.join(wfdir, "c1-calendar-rule-check.json"))
+    has_c3 = os.path.exists(os.path.join(src, "c3-plan-type-sync.js"))
+    if has_c3:
+        dump(build_c3(src), os.path.join(wfdir, "c3-meeting-type-sync.json"))
     if has_c2:
         dump(build_c2(src), os.path.join(wfdir, "c2-calendar-buffers.json"))
     r2c = json.loads(read(os.path.join(a.base, "n8n-workflows", "r2c-scheduling-draft-assistant.json")))
@@ -483,7 +728,7 @@ def main():
     if has_c2:
         r2d = json.loads(read(os.path.join(a.base, "n8n-workflows", "r2d-detect-conflicting-events.json")))
         dump(patch_r2d(r2d), os.path.join(wfdir, "r2d-detect-conflicting-events.json"))
-    print("wrote %d workflows to" % (5 if has_c2 else 3), wfdir)
+    print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
 
 
 if __name__ == "__main__":

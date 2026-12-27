@@ -195,3 +195,112 @@
 - **Import**: into a new blank workflow, inactive. Success = one Slack summary with non-zero scanned counts for both tables.
 - **Unverified until the first apply**: whether the `updatedAt` equality filter matches on this instance. If it does not, every candidate reports changed/gone and nothing is written.
 - **Rollback**: deactivate [7]; nothing else depends on it.
+
+## [8] Daily Brief: ClickUp paging + Source Health names the failed relay — 2026-12-25 (prepared, not imported)
+
+- **Why**: studio-orch brief inventory, 12/24. (1) `CU: My Tasks (Alex)` fetched one 100-task page with no paging, so the brief always read "100 overdue". (2) When the News Brief or Notification summary relay missed a day, the brief said only "Not available", and Source Health showed it green ("no doc found for today").
+- **Change** (base: auto-export 5eec83e, the live version as of 12/16):
+  - `CU: My Tasks (Alex)`: HTTP Request pagination, `page` = `$pageCount`, stops on `last_page` or a short page, 20 pages max (2,000 tasks), 250 ms between calls.
+  - `Categorize My Tasks`: reads every page, removes duplicate ids, returns `fetch` = pages, tasks and truncated.
+  - `GDrive: Get Today's News Brief` / `GDrive: Get Yesterday Notifications`: Advanced Search over the last 30 days (`name contains … and modifiedTime > …`), return all, always output data.
+  - `Format News Doc` / `Format Notif Doc`: pick the expected day's doc by its `[YYYY-MM-DD]` title, and return `feed` with the relay name, the expected date and the last date it worked.
+  - `Deterministic Assembly`: the News section names the relay, the missing date and the last date it worked, with a link to that last doc. Source Health has a third state: amber for a feed that ran but has a gap (a missing doc, or task paging stopped at 20 pages). Red stays "FEED DID NOT RUN".
+  - Workflow setting `timezone` = `America/New_York` restored. #19 set it, but the live export has none, so the 07:45 cron runs in the instance's zone.
+- **Validator**: 0 high, 3 medium. The 3 mediums are the same P011 findings already present on main (`Filter & Format Emails`, `Collect Artifact URLs`), so this change adds none.
+- **Tests**: `NODE_PATH=<luxon 3> node scripts/tests/daily-brief-paging-health.test.cjs`, 15 checks, all pass. Covers 3 pages with a duplicate (236 tasks, not 100), truncation at 20 pages, an empty response, today's doc found among 30 days, a 3-day gap, no history, the end-to-end Markdown for each state, and an unchanged red for a node that never ran. `python3 scripts/tests/test_daily_brief_contract.py` passes; it failed on main only because the timezone was missing.
+- **C1 interaction**: the #22 `Calendar Rule Line` patch is not in the live export. `scripts/build-calendar-workflows.py` still finds its anchor exactly once in this file, so C1 can be re-applied on top later.
+- **Expect after import**: the overdue count goes up to the true number (more than 100), not down. Every overdue task is still listed in the brief.
+- **Unverified until the first run**: that Drive v3 Advanced Search applies the folder filter alongside the raw query, and that ClickUp returns `last_page` on `/team/{id}/task`. If `last_page` is missing, the short-page rule still stops it.
+- **Rollback**: re-import `git show 5eec83e:n8n-workflows/8-daily-brief.json` into [8], then Publish.
+## [R2b] / [R2c] classifier input + [6] export loop — 2026-12-25 (prepared, not imported)
+
+- **Why**: Alex's error screenshots of executions 98356, 98348 and 98136, taken 12/25.
+- **R2b and R2c: the AI step read the wrong input.**
+  - A duplicate-marker check sits between `Flatten Messages` and `Classify with AI`: `Check Avails Marker` / `Avails Already Checked?` in R2b, and `Check Existing Draft Marker` / `Already Drafted?` in R2c. It was first seen in the 8/9 auto-export.
+  - The classifier prompt still read `$json.messagesText`, and `$json` there is the marker's Missive comments response. Every new conversation therefore reached the model with an empty thread.
+  - The model then replied in prose ("I don't see any email content"), and the structured parser failed with "Model output doesn't fit required format".
+  - Inferred: every new invitation and scheduling email has failed since about 8/9, without alerting anyone, because neither workflow had an error workflow. To confirm from the execution history once the API loader lands.
+- **R2b and R2c change**: the prompt now reads `$('Flatten Messages').first().json.messagesText`. Nothing else changed.
+- **[6] Export Meeting Notes: a re-export loop.**
+  - `Update row(s)` stamps `exportedToSheetAt = $now`. The Data Table then sets `updatedAt` a moment later.
+  - So the `Filter` test "exported before updated" was true for every exported row, and all of them were re-sent on every run. That is up to 50 per branch, given the Data Table get's default limit.
+  - The result was hitting the Sheets quota ("Write requests per minute").
+- **[6] change**:
+  - `Filter` now compares against `updatedAt` minus 2 minutes, so a row edited within 2 minutes of export is not re-sent until its next edit.
+  - The Sheets write retries 3 times, 5 seconds apart.
+- **Error workflow**: the R2b and [6] files now carry `settings.errorWorkflow = R13PnWNc00iTwmk7` (Abel Error Handler v2 (trial)), so importing them keeps Alex's 12/25 trial setting. R2c is left without one; it joins the batched rollout for the 18 workflows that have none.
+- **Files**:
+  - `n8n-workflows/r2b-check-avails-for-invitations.json`: the live version plus the fix.
+  - `n8n-workflows/6-export-meeting-notes-to-google-sheets.json`: the live version plus the fix.
+  - `imports/2026-12-25-r2c-scheduling-draft-assistant-IMPORT.json`: the live export e0c9482 plus the fix only.
+  - `n8n-workflows/r2c-scheduling-draft-assistant.json`: the repo copy, which also carries the unimported C1 calendar-rules patch (#22). It gets the same one-line fix, so the later C1 import keeps it.
+- **Validator**: every finding is the same as on main. R2b has 3 medium (2× P006, P016); R2c has 2 medium (P006). [6] has 2 high (P001 on `Filter` and `Get row(s)` feeding `Merge`). P001 is a false positive here: an empty Filter output is now the normal case, and adding Always Output Data would push a blank row into the Sheet.
+- **Tests**: `node scripts/tests/r2-classify-and-6-export.test.cjs`, 10 checks, all pass.
+- **After import**:
+  - R2b's webhook path must still be `b2c9e4f1-7a3d-4e58-9c21-avails2b0001`, and R2c's `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`.
+  - R2b, R2c: the next invitation or scheduling email produces a successful execution that passes `Classify with AI`.
+  - [6]: the next 6-hourly run sends only new or edited rows.
+- **Behavior note**: fixing R2b and R2c turns their downstream actions back on after about 4.5 months. That means calendar checks, the Missive "_Checked" comment and R2c's Missive reply drafts. All of these are drafts and comments, never sends, and no backlog is replayed.
+- **Rollback**: re-import `git show ec7091a:n8n-workflows/r2b-check-avails-for-invitations.json`, `git show e0c9482:n8n-workflows/r2c-scheduling-draft-assistant.json` and `git show 8f1b0c2:n8n-workflows/6-export-meeting-notes-to-google-sheets.json`.
+- **Imported 2026-12-25 ~17:20 ET** (Alex). The R2b, R2c and [6] versions are published.
+  - On import, n8n replaced both webhook paths with random IDs, although the file carried the right ones. R2b got `c7a226dd-…` and R2c got `bb1b5342-…`.
+  - Alex caught it from screenshots. Missive rule 930 posts to `…avails2b0001` and rule 931 to `…scheduling2c01`, confirmed with Missive search_rules.
+  - Alex restored both paths and republished ("restore Missive webhook path"). The webhook was dead from roughly 17:20 to 17:35 ET.
+  - From now on, the step order for importing into an existing webhook workflow is: import, fix the path, then Publish.
+
+## Calendar rules v2: meeting types, travel, flights, Conferences, [C3] Meeting Type Sync — 2026-12-25 (prepared, not imported)
+
+- **Why**: Alex's 12/25 buffer decisions (reclaim-retirement plan, last two sections) and two n8n-ops design changes the same day (types are set in ClickUp, not Slack; a Conferences table). Branch `feat/calendar-rules-v2-types`.
+- **What changed**:
+  - Engine (`n8n/code-nodes/calendar-rules-engine.js`, v2): the type comes from `aosMeetingType` (private property, exact rule_id), then the Google colour (`color_ids`), then a flight, then title keywords, then an active Conferences window, then DEFAULT. New `crBufferNeeds` gives one buffer per side = type minutes + 30 travel when the location is a street address or venue (`crIsInPerson`, conservative), or a flight's airport time (`crFlightInfo`). DEFAULT (0/10) only for real meetings with someone besides Alex.
+  - Rules seed: 18 rows, 24 columns. New columns `color_ids`, `travel_included`. New rows STEERCO 30/60, CONFERENCE 30/30, FLIGHT (60 after landing), TRAVEL 30/30, DEFAULT 0/10. READOUT is 30/60 (was 30/15). `travel_included` = true on LUNCH, COFFEE, COFFEE-GOTHAM, CONFERENCE, FLIGHT (builder assumption: those buffers already cover getting there).
+  - New `n8n/calendar-rules/conferences-seed.csv` (name, city, start_date, end_date, active): CES 2027, Las Vegas, 1/5–1/8.
+  - C2: reads Conferences (`Get Conferences`, between the rules and the nearby events); buffer titles carry the breakdown ("Buffer: X (30 travel + 60)"); the DM flags an unreadable flight airport. Dry run, idempotency, tags and every C2-STATE-TABLE row unchanged; rows S46–S54 added.
+  - R2c: pads every busy event by at least its full C2 buffer; reads Conferences; the extract knows `steerco` and `conference` (the addendum is replaced, not stacked). The 12/25 `Classify with AI` fix (`$('Flatten Messages').first()`) survives regeneration.
+  - C1: what it flags is unchanged. The Slack morning list was built and then switched off (generator flag `INCLUDE_UNTYPED_DM = False`; code kept in `c1-untyped-list.js`, importance filter behind `ONLY_LIKELY_IMPORTANT = false`).
+  - New `[C3] Meeting Type Sync` (`n8n-workflows/c3-meeting-type-sync.json`): every 15 min, reads the [R2a] agenda tasks (list 901107582941) whose "Meeting type" dropdown is set, and PATCHes only `aosMeetingType` on the event named by the task's gCal ID field (`f776c228-…`), only when it differs. Plan only (DM Kendra) until `Meeting_Type_Sync_Apply` = `true`. Options map by name: Steerco→STEERCO, Readout→READOUT, Kickoff→KICKOFF, Working session→WORKING, Conference→CONFERENCE, Regular→DEFAULT; `Meeting_Type_Option_Map` (JSON) adds or overrides by option id or name.
+  - [8]: rebuilt from the paging/Source Health version; gains only the `Calendar Rule Line` node and the one brief line (checked: no node removed, paging kept, timezone kept).
+  - Tests: the date-dependent "C1 does not repeat the same flag" now runs on a fixed clock (2026-12-14), plus a check that the memory is pruned after two days.
+- **Validator** (17 patterns): 0 high on all six files. Medium: C1 none; C2 3× P011 and [8] 3× P011, R2c 2× P006, R2d 1× P016, all identical on main. C3 2× P011 (`Decide Type Writes` reads `Plan Type Sync` across `Get Event`; `Remember Writes` reads `Split Writes` across the PATCH): by design, both zip with `.all()` (by index, as C2 does; Remember matches by event id), never `.item`.
+- **Tests**: `test_calendar_rules.py` 1529 passed, 0 failed (was 957/4). `test_daily_brief_contract.py` OK, `daily-brief-paging-health.test.cjs` 15 PASS (Luxon 3), `r2-classify-and-6-export.test.cjs` ALL PASS, `test_validate_node_versions.py` OK.
+- **Data tables and variables**:
+  - `Calendar Rules`: if not created yet, import the new CSV (18 rows, 24 text columns). If created from v1: add text columns `color_ids` and `travel_included`, READOUT after = 60, travel_included = true on LUNCH/COFFEE/COFFEE-GOTHAM, add the 5 new rows (or delete and re-import).
+  - New table `Conferences` from `conferences-seed.csv` (5 text columns).
+  - Variables: `Calendar_Rules_Table_Id`, `Conferences_Table_Id` (new; optional: missing = no conference windows, the read continues on error), `Calendar_Rules_C1_Workflow_Id`, `Calendar_Buffers_Dry_Run` = `true`, `Meeting_Type_Sync_Apply` = `false` (new), `ClickUp_Meeting_Type_Field_Id` = `pending` until the field exists (new; C3 ends at "Not Set Up Yet" until then), optional `Meeting_Type_Option_Map` (new).
+  - ClickUp: create the "Meeting type" dropdown on list 901107582941 and the "Needs a meeting type" view (every agenda task due in the next 14 days with the field empty). Steps in HOW-TO-EDIT-A-RULE.
+- **Import order**: (1) the two tables and the variables; (2) C1, new, then put its id in `Calendar_Rules_C1_Workflow_Id`; (3) [8], existing, no webhook; (4) R2d, existing (skips C2's buffers), before C2; (5) C2, new, dry run; (6) C3, new, plan only; (7) R2c, existing, last, with Kendra watching (1/4 in the plan). R2b is not regenerated and not part of this import.
+- **Webhook check**: R2c's `Missive Webhook Connection` path in the file is `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`. n8n resets it on import into the existing workflow (P-webhook pattern): import, set the path back to that value, then Publish. C1, C2, C3, [8] and R2d have no webhooks.
+- **Unverified until live**:
+  - That the n8n Google Calendar node (`getAll`: C1's reads, C2's Get Nearby Events, R2c's busy events) returns `colorId` and `extendedProperties.private`. The HTTP reads and the triggers return the raw API event and do. TEST-PLAN Part E step 5 proves it.
+  - That ClickUp's list-tasks endpoint honours `custom_fields=[{field_id, operator: "IS NOT NULL"}]` and returns a dropdown's `value` as the option's orderindex or id (C3 accepts both).
+  - That a PATCH of `aosMeetingType` keeps C2's tags (the same merge as C2's own tag writes).
+  - The real colour numbers: `color_ids` ships blank; Kendra fills it on 1/4 (Flamingo 4 is already used for flights, Banana 5 for "Business Development / New People").
+- **Follow-ups**: write the type from Slack (buttons) instead of ClickUp; C1 flag for a meeting booked into another's travel time; the "conference" keyword also matches "conference call" (Kendra sets the type in ClickUp for those); R2c adds no travel for a proposal (it cannot know the address).
+- **Rollback**: `Calendar_Buffers_Dry_Run` = `true` and `Meeting_Type_Sync_Apply` = `false` are instant. Workflows: re-import the previous JSON from git (`git show eb8b4b7:n8n-workflows/<file>.json`); deactivate or delete C3.
+- **Review round, same day** (adversarial review BLOCK, edge-case review pass with notes; plus two decisions from Alex). Fixed on the same branch, one regression check group per item in `test_v2_review_fixes` / `test_c3_review_fixes`:
+  1. CONFERENCE has no title keyword ("Conference call with Bob" is DEFAULT); it comes from a saved type, a colour or the Conferences table.
+  2. Buffers need a real meeting (`CR_BUFFERS_NEED_GUEST`, one place: `crBufferNeeds`). Alex's own in-person events get travel only (Alex). Solo types: FLIGHT and the new BRADFORD row (0/30, travel included; real title "P: Bradford Training", keyword "Bradford" only, "training" is not safe).
+  3. Rows that write no buffer (Check-in, Europe) fall back to DEFAULT; only strict 0/0 suppresses it.
+  4. Buffers never overlap a meeting (double-bookings included) or another buffer; the gap is split, the next meeting's before-buffer first; connecting flights share the layover.
+  5. Neighbours re-planned (closes L4): the new 11th writer **Nudge Neighbour** stamps the nearest meeting on each side when a meeting's place, deletion or buffer minutes change; keyed on that, so no ping-pong. Loop breaker unchanged.
+  6. Vimcal mirror copies get no buffers (the copy with guests, else the oldest, wins).
+  7. Flights: international if either end is outside the US; ~120 US codes incl. NYC/WAS/CHI and territories; city map; airline codes and names, case-insensitive route; planning-word veto; same-airport and unknown departure flagged; no buffer written that is already over.
+  8. Title qualifiers veto keyword types (prep, dry run, internal, pre-read, rehearsal; virtual for Lunch/Coffee).
+  9. Conferences: `venues` column (seed CSV now 6 columns), whole-word match, event's own time zone, virtual never counts, bad rows DM'd.
+  10. `location_keywords` match the location only.
+  11. MC-DAILY keywords: "P+ Daily Connect, Daily Connect, Mastercard daily" (real title read from the calendar; organizer elyse.bunbury@mastercard.com). Alex is also invited as alexander.brownstein@mastercard.com, now in `CR_ALEX_EMAILS`.
+  12. In-person: non-US street-first forms, "15 Hudson Yards", "1 World Trade Center", corners ("Park Ave & 59th"), named venues.
+  13. C3: values checked against active Calendar Rules ids (new `Get Calendar Rules` node); a cleared dropdown removes `aosMeetingType` (no `IS NOT NULL` filter any more: every agenda task in the window is read); two tasks on one event write neither; plan-only DMs once per distinct change. [R2a] sets `dueDate` on create and on update (checked in its JSON), so `due_date_gt` finds every agenda task (P007 does not bite).
+  14. "Declined" checks every Alex address (declined under one and accepted under none).
+  15. Table check (C1 and C2, new `Table Problems?` + `DM Kendra (Table Check)` in C2): missing required columns or rows DM Kendra once a day; seed values fill missing rows.
+  16. Invalid `color_ids` tokens are listed in that DM; HOW-TO lists the colours already in use (4 flights, 5 BD / New People, 8 buffers, 9 Family / Personal, 11 Client).
+  - Not done, deliberately: C1 still does not flag a meeting booked into another's travel time; R2c adds no travel for the proposal itself; `CR_SOLO_TYPES` is a code constant, not a column (a new solo type needs the builder).
+  - After the round: `test_calendar_rules.py` 1613 passed, 0 failed. Validator 0 high on all six files; mediums as before. The generator is idempotent, [8] is unchanged in this round, and R2c keeps the Flatten Messages fix and its webhook path.
+  - Import changes: the seed CSV is 19 rows (BRADFORD added, CONFERENCE keyword removed, MC-DAILY keywords), the Conferences CSV gains `venues`; C2 has a new writer (**Nudge Neighbour**, AHB Advisors Calendar credential) and a table-check DM; C3 has a `Get Calendar Rules` node (pick the table if the expression is not accepted). Import order unchanged.
+- **Last round** (re-review of fd29158: PASS-WITH-NOTES):
+  1. First sight: a meeting C2 has never seen (every meeting on the first live run, 1/11) is only recorded in `c2Span`; neighbours are nudged only when a known span changes. No go-live cascade.
+  2. Dry run: "would re-check" lines count in `anyChanges`, so the DM is sent.
+  3. A changed span is recorded only after all its nudges succeed (new Code node **Remember Span** on Nudge Neighbour's success output); a failed nudge still DMs Kendra and is retried on the next run. New medium P011 on Remember Span: it matches responses to `$('Split Actions').all()` by event id, never `.item`.
+  4. BRADFORD keyword is "Bradford Training" only.
+  5. C3: an empty-field task C3 has no record of (re-import: static data empty) is probed once per task version; if its event still carries `aosMeetingType`, it is removed (apply) or listed (plan only), and logged in Kendra's DM.
+  - `test_calendar_rules.py` 1625 passed, 0 failed. Validator 0 high on all six; C2 4 medium (3 as before + Remember Span). Generator idempotent; [8] and R2c unchanged in this round.

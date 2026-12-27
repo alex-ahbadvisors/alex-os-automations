@@ -9,4 +9,11 @@ if (!rules.length) {
 }
 const vs = crCheck(events, rules, {});
 const subjects = new Set(vs.map(v => v.subjectId + '|' + v.subjectStart));
-return [{ json: { line: crBriefLine(vs), ruleBreaks: subjects.size, violations: vs.length } }];
+// Flights whose airport is not in the list: C2 already gives them the longest
+// buffers; the brief names them so the list gets fixed (process: scripts/docs/calendar-rules/HOW-TO-EDIT-A-RULE.md, "Unknown airport").
+const unknown = events.filter(e => { const f = crFlightInfo(e); return f && !f.dep && !f.arr && f.scope === 'international' &&
+  f.flags.some(x => x.indexOf('airport not recognized') === 0); });
+let line = crBriefLine(vs);
+if (unknown.length) line += ' Unknown airport on ' + unknown.length + ' flight' + (unknown.length === 1 ? '' : 's') +
+  ' (' + unknown.slice(0, 2).map(e => String(e.summary || '').slice(0, 60)).join('; ') + '): longest buffers used; ask n8n-ops to add it.';
+return [{ json: { line, ruleBreaks: subjects.size, violations: vs.length, unknownAirports: unknown.length } }];

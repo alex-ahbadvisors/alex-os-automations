@@ -20,6 +20,11 @@ try { dryRun = String($vars.Calendar_Buffers_Dry_Run) !== 'false'; } catch (e) {
 let rows = [];
 try { rows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}
 const rules = crNormalizeRules(rows);
+// v2: meetings inside an active Conferences window are CONFERENCE. A missing or
+// unreadable Conferences table (no Conferences_Table_Id yet) means no windows.
+let confRows = [];
+try { confRows = $('Get Conferences').all().map(i => i.json); } catch (e) {}
+crWithConferences(rules, confRows);
 let parents = [];
 try { parents = $('Normalize Trigger').all().map(i => i.json); } catch (e) {}
 let existingResponses = [];
@@ -42,9 +47,19 @@ const LOOP_WINDOW_MS = 10 * 60000, LOOP_MAX = 4;
 for (const k of Object.keys(loopStore)) if ((loopStore[k].t || 0) + LOOP_WINDOW_MS < now) delete loopStore[k];
 const stamp = new Date(now).toISOString();
 const tagStamp = { extendedProperties: { private: { aosBufferSync: stamp } } };
+// v2 table check: missing columns or rows, bad color numbers, unreadable
+// Conferences rows. Kendra is told at most once a day; seed values fill the gaps.
+const tableDm = crTableDm(rules, store, now, '[C2] Calendar Buffers');
+// v2 neighbours: what each meeting looked like when C2 last planned it (span,
+// deleted or not, buffer minutes). When that changes, the nearest meetings before
+// and after it (at its old and new place) are re-planned too. Dry run keeps its
+// own copy and only names them in the DM.
+const spanStore = dryRun ? (store.c2DrySpan = store.c2DrySpan || {}) : (store.c2Span = store.c2Span || {});
+for (const k of Object.keys(spanStore)) if ((spanStore[k].x || 0) < now) delete spanStore[k];
 
 if (!rules.length) {
-  return [{ json: { dryRun, actions: [], anyChanges: false, dmText: '', note: 'Calendar Rules table empty or unreadable; no buffers planned.' } }];
+  return [{ json: { dryRun, actions: [], anyChanges: false, dmText: '', tableDm, anyTableDm: !!tableDm,
+    note: 'Calendar Rules table empty or unreadable; no buffers planned.' } }];
 }
 
 const gone = f => /\b(404|410)\b/.test(JSON.stringify((f && f.error) || ''));
@@ -100,7 +115,37 @@ parents.forEach((p, idx) => {
     skipped.push({ id: p.parentId, why: 'meeting already over' }); return;
   }
   const plan = crPlanBuffers(p.parentId, desired, existing,
-    { snap, fresh: isGone ? null : meeting, live: !dryRun, cancelled, gone: isGone });
+    { snap, fresh: isGone ? null : meeting, live: !dryRun, cancelled, gone: isGone, now });
+  // Neighbours (v2): re-plan the nearest meetings before and after when this
+  // one's place, deletion or buffer minutes changed since C2 last planned it.
+  // A meeting C2 has never seen (every meeting on the first live run) is only
+  // recorded: nudging on first sight would set off a chain of writes across the
+  // day. Live, a changed span is recorded only after its nudges succeed (Remember
+  // Span), so a failed nudge is retried on the next run.
+  let nudges = [];
+  let spanUpdate = null;
+  try {
+    const tn = crEventMs(meeting) || crEventMs(snap);
+    const nd = cancelled ? { before: { min: 0 }, after: { min: 0 } } : crBufferNeeds(meeting, rules);
+    const mirror = !cancelled && crIsMirrorCopy(meeting, nearby);
+    if (tn && !mirror) {
+      const key = [tn.s, tn.e, cancelled ? 'x' : '', nd.before.min, nd.after.min].join('|');
+      const prev = spanStore[p.parentId];
+      spanUpdate = { id: p.parentId, k: key, s: tn.s, e: tn.e, x: tn.e + 30 * 86400000 };
+      if (prev && prev.k !== key) {
+        const seen = {};
+        for (const sp of [tn, { s: prev.s, e: prev.e }]) {
+          if (!isFinite(sp.s)) continue;
+          for (const nb of crNeighbours(sp, nearby, rules, p.parentId)) if (!seen[nb.id]) { seen[nb.id] = true; nudges.push(nb); }
+        }
+      }
+      if (dryRun || !nudges.length) spanStore[p.parentId] = { k: key, s: tn.s, e: tn.e, x: spanUpdate.x };
+    }
+  } catch (e) { nudges = []; }
+  const nudgeActions = nudges.map(nb => ({ op: 'nudge', parentId: nb.id, side: '', bufferId: '', body: null,
+    unmarkBody: null, stampBody: tagStamp, spanUpdate, nudgeCount: nudges.length,
+    line: '• re-check the buffers of the next meeting: *' + nb.title + '*' }));
+  if (!dryRun) actions.push(...nudgeActions);
   refusedAll.push(...plan.refused);
   if (!dryRun && isFinite(u)) {
     seenStore[p.parentId] = { u: Math.max(u, (seen && seen.u) || 0), x: now + 30 * 86400000 };
@@ -116,7 +161,12 @@ parents.forEach((p, idx) => {
       delete store.c2DryRun[p.parentId];
     }
   }
-  if (!plan.actions.length) { delete loopStore[p.parentId]; return; }
+  if (!plan.actions.length) {
+    delete loopStore[p.parentId];
+    if (dryRun && nudges.length) dm.push('*' + String(meeting.summary || '(no title)') + '*\n' +
+      nudges.map(nb => '• would re-check the buffers of *' + nb.title + '*').join('\n'));
+    return;
+  }
   const title = meeting.summary || (existing[0] && String(existing[0].summary || '').replace(/^Buffer: /, '')) || '(deleted meeting)';
   const t = crEventMs(meeting);
   if (!dryRun) {
@@ -139,7 +189,9 @@ parents.forEach((p, idx) => {
   if (lines.length) {
     dm.push('*' + title + '*' + (t ? ', ' + crFmtDay(t.s) + ' ' + crFmtTime(t.s) : '') +
       (cancelled ? ' (meeting deleted)' : '') + '\n' + lines.join('\n') +
-      (desired.some(d => d.trimmed) ? '\n   (shortened to avoid another meeting)' : ''));
+      (desired.some(d => d.trimmed) ? '\n   (shortened to avoid another meeting)' : '') +
+      desired.reduce((acc, d) => acc.concat(d.notes || []), []).map(n => '\n   :warning: ' + n).join('') +
+      (dryRun && nudges.length ? '\n' + nudges.map(nb => '• would re-check the buffers of *' + nb.title + '*').join('\n') : ''));
   }
   for (const a of plan.actions) {
     let body = null;
@@ -160,6 +212,8 @@ const head = dryRun
   ? ':test_tube: *[C2] Calendar Buffers, dry run.* Nothing was written. These are the changes it would make:'
   : ':calendar: *[C2] Calendar Buffers* made these changes:';
 return [{ json: {
-  dryRun, actions, anyChanges: actions.length > 0, refused: refusedAll, skipped,
+  // Dry run: a DM with only "would re-check" lines still counts as a change.
+  dryRun, actions, anyChanges: actions.length > 0 || (dryRun && dm.length > 0), refused: refusedAll, skipped,
+  tableDm, anyTableDm: !!tableDm,
   dmText: dm.length ? head + '\n\n' + dm.join('\n\n') : ''
 } }];
