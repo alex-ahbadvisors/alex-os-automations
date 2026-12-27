@@ -1,22 +1,26 @@
 {
+  "id": "nHPVQi8FJIq1f1W1",
   "name": "[7] Data table retention",
-  "active": false,
+  "active": true,
+  "activeVersionId": "74ebf59c-dbcc-4c63-9c44-56f254139c89",
+  "createdAt": "2026-12-18T21:53:02.682Z",
+  "updatedAt": "2026-12-21T21:02:26.301Z",
+  "isArchived": false,
+  "versionId": "74ebf59c-dbcc-4c63-9c44-56f254139c89",
+  "triggerCount": 1,
   "nodes": [
     {
+      "parameters": {},
       "name": "Manual dry run or apply",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "parameters": {},
       "position": [
-        0,
-        0
+        -5920,
+        11456
       ],
-      "id": "3b2b2cf8-316a-5e68-bebc-a75e8ed1051e"
+      "id": "6724c692-0d77-4c71-a8b5-9103202ac84e"
     },
     {
-      "name": "Daily 03.30 New York",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.3,
       "parameters": {
         "rule": {
           "interval": [
@@ -27,52 +31,55 @@
           ]
         }
       },
+      "name": "Daily 03.30 New York",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
       "position": [
-        0,
-        150
+        -5920,
+        11648
       ],
-      "id": "e16879fe-5419-5ee0-a28b-067d0964b51a"
+      "id": "bcd77353-d226-43ec-8db8-1eb5c4e2d9f6"
     },
     {
       "parameters": {
         "jsCode": "const now = $now.setZone('America/New_York');\nconst cutoffs = {};\nfor (const days of [14, 30, 180]) cutoffs[days] = now.minus({ days }).toMillis();\n\nconst tables = [\n  { name: 'Meeting Notes', id: 'gbUMm2ADZughCW2a', heavy: ['transcript'],\n    evidence: ['createdTasksAt', 'followupDraftId', 'bucket'] },\n  { name: 'Email Triage - To-Do', id: '6BIIWj3nPZH1pjQw',\n    heavy: ['messages_body', 'messages_from_field', 'messages_to_fields', 'messages_cc_fields', 'messages_bcc_fields'],\n    evidence: ['createdTasksAt', 'status'] },\n];\n// scan: ceiling (probe for the highest row ID) -> page (25-ID windows up to that ceiling) -> done.\nfor (const t of tables) Object.assign(t, {\n  scan: 'ceiling', low: 0, high: null, ceiling: 0, lastId: 0, width: 25, reads: 0, pages: [],\n  scanned: 0, unknown: 0, slim: 0, delete: 0, bytes: 0, exported: 0, parts: 0,\n  backupIndex: 0, applyIndex: 0, offset: 0,\n  confirmedSlim: 0, confirmedDelete: 0, confirmedBytes: 0, stale: 0,\n});\nreturn { json: { state: { tables, cutoffs, day: now.toISODate(), apply: $vars.Retention_Apply === 'true',\n  root: $vars.Retention_ExportFolderId || '', folder: '', index: 0,\n} } };"
       },
-      "id": "fefa4cdd-d782-56e5-b2e1-03073ceba8ec",
+      "id": "4d431857-0f4a-4365-a17e-aa1e98547367",
       "name": "Set retention policy",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
-        60
+        -5696,
+        11552
       ]
     },
     {
       "parameters": {
         "jsCode": "const state = JSON.parse(JSON.stringify($json.state));\nconst PAGE = 25, TOP = 2147483647;\nfunction route(step, extra = {}) { return { json: { state, step, ...extra } }; }\nfor (const [index, table] of state.tables.entries()) {\n  state.index = index;\n  if (table.error || table.scan === 'done') continue;\n  if (table.scan === 'ceiling') {\n    // The native get has no sort. Probe for any row with ID in [probe, high): double until\n    // a probe comes back empty, then bisect. The answer is the highest ID that exists now.\n    const probe = table.high === null ? Math.max(1, table.low * 2)\n      : table.low + Math.ceil((table.high - table.low) / 2);\n    return route('read-' + index, { read: { phase: 'ceiling', after: probe - 1,\n      through: table.high === null ? TOP : table.high - 1, limit: 1 } });\n  }\n  // A window of at most `width` consecutive IDs. With width 25 and limit 25 the page is\n  // complete whatever order the node returns rows in.\n  return route('read-' + index, { read: { phase: 'page', after: table.lastId,\n    through: Math.min(table.lastId + table.width, table.ceiling), limit: PAGE } });\n}\nif (!state.apply) return route('summary');\nconst eligible = state.tables.filter(t => !t.error && t.slim + t.delete > 0);\nif (!eligible.length) return route('summary');\nif (!state.folder) {\n  if (!/^[A-Za-z0-9_-]+$/.test(state.root)) {\n    for (const t of eligible) t.error = 'backup: configure Retention_ExportFolderId';\n    return route('summary');\n  }\n  return route(state.folderStep || 'root');\n}\nfor (const t of eligible) {\n  state.index = state.tables.indexOf(t);\n  if (t.backupIndex < t.pages.length) return route('backup');\n  if (t.exported !== t.scanned) t.error = 'backup: exported row count differs from scan';\n}\n// Only complete snapshots reach here. Page receipts hold the candidate IDs and revisions.\nfor (const t of eligible) {\n  if (t.error) continue;\n  state.index = state.tables.indexOf(t);\n  while (t.applyIndex < t.pages.length) {\n    let page;\n    try {\n      page = $('Check read').first(0, t.pages[t.applyIndex].check).json;\n      if (page.tableId !== t.id || !Array.isArray(page.candidates)) throw new Error();\n    } catch {\n      t.error = 'apply: candidate page unavailable';\n      break;\n    }\n    const candidate = page.candidates[t.offset];\n    if (candidate) return route(candidate.action + '-' + state.index, { candidate });\n    t.applyIndex++;\n    t.offset = 0;\n  }\n}\nreturn route('summary');"
       },
-      "id": "d96bea09-77a1-5b5d-aea1-46454300de49",
+      "id": "33cb779e-78ac-4e38-8f4f-78d0de5dd275",
       "name": "Plan next request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        450,
-        60
+        -5472,
+        11552
       ]
     },
     {
-      "name": "Dispatch operation",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.3,
       "parameters": {
         "mode": "expression",
         "numberOutputs": 11,
         "output": "={{ [\"read-0\", \"read-1\", \"root\", \"folder\", \"create\", \"backup\", \"slim-0\", \"slim-1\", \"delete-0\", \"delete-1\", \"summary\"].indexOf($json.step) }}"
       },
+      "name": "Dispatch operation",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
       "position": [
-        660,
-        60
+        -5248,
+        9888
       ],
-      "id": "3d990cb5-0223-5843-9d3e-1c4a8b027ee5"
+      "id": "0e34139d-3ae6-4d3b-8ed3-2363235ea491"
     },
     {
       "parameters": {
@@ -88,12 +95,10 @@
         "filters": {
           "conditions": [
             {
-              "keyName": "id",
               "condition": "gt",
               "keyValue": "={{ $json.read.after }}"
             },
             {
-              "keyName": "id",
               "condition": "lte",
               "keyValue": "={{ $json.read.through }}"
             }
@@ -101,13 +106,13 @@
         },
         "limit": "={{ $json.read.limit }}"
       },
-      "id": "61fb7923-9bc2-5ffc-92df-07b10de033ff",
+      "id": "7a224403-883c-430b-a647-fdef8cafe45f",
       "name": "Read Meeting Notes",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        860,
-        -900
+        -5024,
+        9168
       ],
       "alwaysOutputData": true,
       "retryOnFail": true,
@@ -129,12 +134,10 @@
         "filters": {
           "conditions": [
             {
-              "keyName": "id",
               "condition": "gt",
               "keyValue": "={{ $json.read.after }}"
             },
             {
-              "keyName": "id",
               "condition": "lte",
               "keyValue": "={{ $json.read.through }}"
             }
@@ -142,13 +145,13 @@
         },
         "limit": "={{ $json.read.limit }}"
       },
-      "id": "ff7a43e8-cac1-595f-a96f-b3ede86d201f",
+      "id": "95a05682-73a8-4030-8eea-6ab68310a894",
       "name": "Read Email To-Dos",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        860,
-        -720
+        -5024,
+        9360
       ],
       "alwaysOutputData": true,
       "retryOnFail": true,
@@ -161,34 +164,20 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst read = request.read;\nconst fail = message => { throw new Error(message); };\nconst extra = { tableId: t.id, candidates: [] };\n// The Data Table node for this table runs once per read, so its run index is this count.\nconst run = t.reads++;\nconst iso = v => v instanceof Date ? v.toISOString() : v;\ntry {\n  // One item: the Collect node gathers everything the Data Table node returned.\n  const items = $json.rows;\n  if (!Array.isArray(items)) fail('no collected rows');\n  const failed = items.find(j => j.error);\n  if (failed) fail('read failed: ' + (failed.error.message || failed.error));\n  // alwaysOutputData turns \"no rows\" into one empty item.\n  const rows = items.filter(j => Object.keys(j).length)\n    .map(j => Object.fromEntries(Object.entries(j).map(([k, v]) => [k, iso(v)])));\n  if (rows.length > read.limit) fail('more rows than the read limit');\n  for (const row of rows) {\n    if (!Number.isSafeInteger(row.id) || row.id <= read.after || row.id > read.through) fail('row ID outside the requested range');\n  }\n  if (new Set(rows.map(r => r.id)).size !== rows.length) fail('duplicate row ID');\n\n  if (read.phase === 'ceiling') {\n    if (rows.length) t.low = rows[0].id;\n    else t.high = read.after + 1;\n    if (t.low > 1e9) fail('row IDs beyond the probe range');\n    if (t.high !== null && t.high - t.low <= 1) {\n      t.ceiling = t.low;\n      t.scan = t.ceiling ? 'page' : 'done';\n    }\n  } else {\n    if (read.after !== t.lastId || read.through > t.ceiling || read.through <= read.after) fail('page window out of order');\n    if (rows.length === read.limit && read.through - read.after > read.limit) {\n      // A wide window came back full, so it may be truncated. Retry at 25 IDs; count nothing.\n      t.width = read.limit;\n    } else {\n      rows.sort((a, b) => a.id - b.id);\n      if (!t.columns && rows.length) {\n        const keys = new Set(['id', 'createdAt', 'updatedAt']);\n        for (const row of rows) for (const k of Object.keys(row)) keys.add(k);\n        keys.add('date');\n        t.columns = [...keys];\n        const index = t.id === 'gbUMm2ADZughCW2a'\n          ? ['source', 'sourceId', 'taskId', 'name', 'notes', 'overview', 'metadata', 'slackNotificationThreadId',\n             'sourceUrl', 'storedTranscriptUrl', 'notesUrl', 'calendarEventUid', 'attendeeNames', 'attendeeEmails',\n             'insightsCreatedAt', 'creatingTasksAt', 'exportedToSheetAt']\n          : ['messages_id', 'messages_from_field_address', 'messages_to_fields0_address', 'messages_subject',\n             'messages_conversation_id', 'messages_delivered_at', 'messages_conversation_web_url', 'body_rule_id',\n             'body_rule_description', 'shared_labels0_name_with_parent_names', 'taskId', 'name', 'notes', 'overview',\n             'metadata', 'slackNotificationThreadId', 'ackDraftId', 'subtasks_first_agent', 'messages_from_field_name', 'statusChangedAt'];\n        for (const name of [...index, ...t.evidence, ...t.heavy]) if (!keys.has(name)) fail('missing column ' + name);\n      }\n      const hasText = v => typeof v === 'string' && v.trim().length > 0;\n      const terminal = new Set(['not_todo', 'task_created', 'tasks_created', 'ack_sent', 'ack_dismissed']);\n      function timestamp(value) {\n        if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:\\d{2})?)?$/.test(value)) return NaN;\n        return DateTime.fromISO(value, { zone: 'America/New_York' }).toMillis();\n      }\n      for (const row of rows) {\n        if (Object.keys(row).some(k => !t.columns.includes(k)) || t.columns.some(k => k !== 'date' && !Object.hasOwn(row, k))) fail('row columns differ from the first page');\n        if (!Number.isFinite(timestamp(row.updatedAt))) fail('missing row revision');\n        t.scanned++;\n        const date = timestamp(row.date);\n        if (!Number.isFinite(date)) { t.unknown++; continue; }\n        const tasks = Number.isFinite(timestamp(row.createdTasksAt));\n        const handled = t.id === 'gbUMm2ADZughCW2a'\n          ? tasks && (hasText(row.followupDraftId) || String(row.bucket || '').trim().toLowerCase() === 'personal')\n          : tasks || terminal.has(row.status);\n        let action, bytes;\n        if (date < state.cutoffs[180]) {\n          action = 'delete';\n          bytes = Buffer.byteLength(JSON.stringify(row), 'utf8');\n        } else if (date <= state.cutoffs[30] || (handled && date <= state.cutoffs[14])) {\n          bytes = 0;\n          for (const key of t.heavy) {\n            if (row[key] == null) continue;\n            if (typeof row[key] !== 'string') fail('unexpected payload type for ' + key);\n            bytes += Buffer.byteLength(row[key], 'utf8');\n          }\n          if (!bytes) continue;\n          action = 'slim';\n        } else continue;\n        t[action]++;\n        t.bytes += bytes;\n        extra.candidates.push({ id: row.id, revision: row.updatedAt, action, bytes });\n      }\n      if (read.through === t.ceiling && !rows.some(r => r.id === t.ceiling)) fail('high-water row missing at end of scan');\n      if (rows.length) t.pages.push({ read: run, check: $runIndex, after: read.after, through: read.through, count: rows.length });\n      t.lastId = read.through;\n      // Sparse ID ranges (deleted rows) widen the window; a full wide window resets it above.\n      if (rows.length * 2 <= read.limit) t.width = Math.min(t.width * 2, 3200);\n      if (t.lastId >= t.ceiling) t.scan = 'done';\n    }\n  }\n} catch (error) {\n  const reason = (read.phase === 'ceiling' ? 'ceiling: ' : 'count: ') + error.message;\n  t.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
-      "id": "c135b94f-39aa-53e6-b08d-1895232e432d",
+      "id": "77676aab-d537-43b7-a4ec-05720e7a609e",
       "name": "Check read",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
-        -810
+        -4576,
+        9360
       ]
     },
     {
-      "name": "Check export root",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
       "parameters": {
-        "method": "GET",
         "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $json.state.root }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleDriveOAuth2Api",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "responseFormat": "json",
-              "neverError": true
-            }
-          },
-          "timeout": 60000
-        },
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -201,13 +190,26 @@
               "value": "true"
             }
           ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
         }
       },
+      "name": "Check export root",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
       "position": [
-        860,
-        -540
+        -5024,
+        9552
       ],
-      "id": "ee94e294-d9dd-5389-bd2b-ae5b5455d24f",
+      "id": "f0fca582-9c9d-4c97-9241-79cbccff9a0c",
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "zCC4OdEB1yyc3uZv",
@@ -217,38 +219,24 @@
       "onError": "continueRegularOutput"
     },
     {
-      "name": "Verify export root",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst fail = message => { throw new Error(message); };\nconst extra = {};\ntry {\n  if ($json.error || !Number.isInteger($json.statusCode)) fail('request failed without a response');\n  if ($json.statusCode < 200 || $json.statusCode >= 300) fail('HTTP ' + $json.statusCode);\n  const body = $json.body;\n  if (!body.id || body.trashed || body.mimeType !== 'application/vnd.google-apps.folder') fail('invalid export folder');\n  if (body.id !== state.root || body.name !== '@ n8n retention exports') fail('wrong export root');\n  state.folderStep = 'folder';\n} catch (error) {\n  const reason = 'root: ' + error.message;\n  for (const affected of state.tables.filter(x => !x.error && x.slim + x.delete)) affected.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
+      "name": "Verify export root",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1120,
-        -540
+        -4800,
+        9552
       ],
-      "id": "e8b2498a-eab4-53ca-bf39-f7703dc80766"
+      "id": "50cdf6b0-c7d0-477f-a968-57b16257f07a"
     },
     {
-      "name": "Find dated folder",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
       "parameters": {
-        "method": "GET",
         "url": "https://www.googleapis.com/drive/v3/files",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleDriveOAuth2Api",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "responseFormat": "json",
-              "neverError": true
-            }
-          },
-          "timeout": 60000
-        },
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -273,13 +261,26 @@
               "value": "true"
             }
           ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
         }
       },
+      "name": "Find dated folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
       "position": [
-        860,
-        -360
+        -5024,
+        9744
       ],
-      "id": "d135c200-cec6-5268-8b44-b71b6f69b885",
+      "id": "d1141492-8854-4d1f-80ed-4d971c424ffb",
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "zCC4OdEB1yyc3uZv",
@@ -289,38 +290,25 @@
       "onError": "continueRegularOutput"
     },
     {
-      "name": "Select dated folder",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst fail = message => { throw new Error(message); };\nconst extra = {};\ntry {\n  if ($json.error || !Number.isInteger($json.statusCode)) fail('request failed without a response');\n  if ($json.statusCode < 200 || $json.statusCode >= 300) fail('HTTP ' + $json.statusCode);\n  const body = $json.body;\n  if (body.nextPageToken || body.incompleteSearch || !Array.isArray(body.files) || body.files.length > 1) fail('ambiguous date folder');\n  if (body.files.length) {\n    if (!body.files[0].id || body.files[0].name !== state.day) fail('invalid date folder');\n    state.folder = body.files[0].id;\n  } else state.folderStep = 'create';\n} catch (error) {\n  const reason = 'folder: ' + error.message;\n  for (const affected of state.tables.filter(x => !x.error && x.slim + x.delete)) affected.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
+      "name": "Select dated folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1120,
-        -360
+        -4800,
+        9744
       ],
-      "id": "8fc07cbc-5231-51c3-b8c4-163dce5f8579"
+      "id": "3fb26ee7-d94e-4772-a372-2a301ce52402"
     },
     {
-      "name": "Create dated folder",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
       "parameters": {
         "method": "POST",
         "url": "https://www.googleapis.com/drive/v3/files",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleDriveOAuth2Api",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "responseFormat": "json",
-              "neverError": true
-            }
-          },
-          "timeout": 60000
-        },
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -336,13 +324,26 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ ({name:$json.state.day, parents:[$json.state.root], mimeType:'application/vnd.google-apps.folder'}) }}"
+        "jsonBody": "={{ ({name:$json.state.day, parents:[$json.state.root], mimeType:'application/vnd.google-apps.folder'}) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
       },
+      "name": "Create dated folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
       "position": [
-        860,
-        -180
+        -5024,
+        9936
       ],
-      "id": "6990936f-4670-53cd-b787-8b062f84b4b2",
+      "id": "5f7a566a-9109-4cc2-a86e-ed0e373fdc69",
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "zCC4OdEB1yyc3uZv",
@@ -352,36 +353,33 @@
       "onError": "continueRegularOutput"
     },
     {
-      "name": "Verify dated folder",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst fail = message => { throw new Error(message); };\nconst extra = {};\ntry {\n  if ($json.error || !Number.isInteger($json.statusCode)) fail('request failed without a response');\n  if ($json.statusCode < 200 || $json.statusCode >= 300) fail('HTTP ' + $json.statusCode);\n  const body = $json.body;\n  if (!body.id || body.trashed || body.mimeType !== 'application/vnd.google-apps.folder') fail('invalid export folder');\n  if (body.name !== state.day || !body.parents?.includes(state.root)) fail('wrong date folder');\n  state.folder = body.id;\n} catch (error) {\n  const reason = 'create: ' + error.message;\n  for (const affected of state.tables.filter(x => !x.error && x.slim + x.delete)) affected.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
+      "name": "Verify dated folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1120,
-        -180
+        -4800,
+        9936
       ],
-      "id": "705e2edb-a187-5380-bde6-3cc029255ec6"
+      "id": "5097bff5-c405-4e53-afb9-cbd8c940f95d"
     },
     {
       "parameters": {
         "jsCode": "const state = $json.state;\nconst t = state.tables[state.index];\nconst page = t.pages[t.backupIndex];\nconst source = t.id === 'gbUMm2ADZughCW2a'\n  ? $('Read Meeting Notes').all(0, page.read)\n  : $('Read Email To-Dos').all(0, page.read);\nconst iso = v => v instanceof Date ? v.toISOString() : v;\nconst rows = source.map(i => i.json).filter(j => Object.keys(j).length)\n  .map(j => Object.fromEntries(Object.entries(j).map(([k, v]) => [k, iso(v)])))\n  .sort((a, b) => a.id - b.id);\nif (rows.length !== page.count || rows.some(r => r.id <= page.after || r.id > page.through)) throw new Error('Backup page identity mismatch');\nconst cell = v => v == null ? '' : '\"' + String(v).replace(/\"/g, '\"\"') + '\"';\nconst csv = [t.columns.map(cell).join(','), ...rows.map(r => t.columns.map(k => cell(r[k])).join(','))].join('\\r\\n') + '\\r\\n';\nconst data = Buffer.from(csv, 'utf8');\nconst name = t.name + '-' + $execution.id + '-part-' + String(t.parts + 1).padStart(4, '0') + '.csv';\nreturn { json: { name, folder: state.folder, size: data.length, count: rows.length, encoded: data.toString('base64') } };"
       },
-      "id": "7e129d9d-c8a1-5b10-a52b-4e2697351210",
+      "id": "6ef42be4-10af-43e5-b077-c0fbfdaf7afc",
       "name": "Prepare backup page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        860,
-        0
+        -5024,
+        10128
       ]
     },
     {
-      "name": "Create CSV file",
-      "type": "n8n-nodes-base.convertToFile",
-      "typeVersion": 1.1,
       "parameters": {
         "operation": "toBinary",
         "sourceProperty": "encoded",
@@ -390,17 +388,17 @@
           "mimeType": "text/csv"
         }
       },
+      "name": "Create CSV file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
       "position": [
-        1080,
-        0
+        -4800,
+        10128
       ],
-      "id": "500b2985-a81f-5250-9fd9-977aa81573d0",
+      "id": "02be5881-b006-4eda-8829-5a81bd8207e4",
       "onError": "continueRegularOutput"
     },
     {
-      "name": "Backup receipt fields",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
       "parameters": {
         "mode": "raw",
         "jsonOutput": "={{ ({name:$('Prepare backup page').item.json.name, size:$('Prepare backup page').item.json.size, count:$('Prepare backup page').item.json.count, folder:$('Prepare backup page').item.json.folder}) }}",
@@ -409,21 +407,18 @@
           "stripBinary": false
         }
       },
+      "name": "Backup receipt fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        1250,
-        0
+        -4576,
+        10208
       ],
-      "id": "f0555fa2-c413-567f-b0b0-9dfc48f9cb4d",
+      "id": "869fac01-18b6-4531-9c59-ea62126fe97f",
       "onError": "continueRegularOutput"
     },
     {
-      "name": "Upload CSV page",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
       "parameters": {
-        "resource": "file",
-        "operation": "upload",
-        "inputDataFieldName": "data",
         "name": "={{ $json.name }}",
         "driveId": {
           "__rl": true,
@@ -439,11 +434,14 @@
           "simplifyOutput": false
         }
       },
+      "name": "Upload CSV page",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
       "position": [
-        1480,
-        0
+        -4352,
+        10208
       ],
-      "id": "6ad51997-2a7a-540b-b137-8d94756bc430",
+      "id": "6441b0a8-edca-4e73-be95-12a6deceac5e",
       "credentials": {
         "googleDriveOAuth2Api": {
           "id": "zCC4OdEB1yyc3uZv",
@@ -453,18 +451,18 @@
       "onError": "continueRegularOutput"
     },
     {
-      "name": "Verify CSV receipt",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst fail = message => { throw new Error(message); };\nconst extra = {};\ntry {\n  if ($json.error) fail('Drive upload failed');\n  const body = $json;\n  const sent = $('Backup receipt fields').last(0, -1).json;\n  if (!body.id || body.name !== sent.name || body.mimeType !== 'text/csv' || !body.parents?.includes(state.folder) || String(body.size) !== String(sent.size)) fail('file receipt mismatch');\n  t.exported += sent.count;\n  t.parts++;\n  t.backupIndex++;\n} catch (error) {\n  const reason = 'backup: ' + error.message;\n  t.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
+      "name": "Verify CSV receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        1700,
-        0
+        -4128,
+        10944
       ],
-      "id": "9eee5a1d-dce8-56d9-b112-124085e760df"
+      "id": "20f51d22-6cf5-4d4f-821e-bc26f2e4a5df"
     },
     {
       "parameters": {
@@ -511,13 +509,13 @@
         },
         "options": {}
       },
-      "id": "07b1cb2d-9acf-568d-80b7-e9f8a1cd6564",
+      "id": "00043c95-5a3f-42a5-89e2-576bab0e61d5",
       "name": "Blank Meeting Notes payload",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        860,
-        180
+        -5024,
+        10320
       ],
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
@@ -611,13 +609,13 @@
         },
         "options": {}
       },
-      "id": "49f35df8-20fb-510e-bec2-6b0171e02734",
+      "id": "7e4dc26e-17de-41af-9533-1a4b877f3404",
       "name": "Blank Email To-Do payload",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        860,
-        360
+        -5024,
+        10512
       ],
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
@@ -627,13 +625,13 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst fail = message => { throw new Error(message); };\nconst extra = {};\ntry {\n  const items = $json.rows;\n  if (!Array.isArray(items)) fail('no collected receipt');\n  const failed = items.find(j => j.error);\n  if (failed) fail('write failed: ' + (failed.error.message || failed.error));\n  // The node returns the rows it changed; alwaysOutputData turns \"none\" into one empty item.\n  const receipt = items.filter(j => Object.keys(j).length);\n  const change = request.candidate;\n  if (receipt.length > 1) fail('unexpected affected-row receipt');\n  if (!receipt.length) t.stale++;\n  else {\n    if (receipt[0].id !== change.id) fail('wrong row in receipt');\n    if (t.heavy.some(k => receipt[0][k] !== '' && receipt[0][k] != null)) fail('payload still present');\n    t.confirmedSlim++;\n    t.confirmedBytes += change.bytes;\n  }\n  t.offset++;\n} catch (error) {\n  const reason = 'apply slim (outcome unconfirmed): ' + error.message;\n  t.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
-      "id": "b782cdbc-ad01-5040-862b-5cccef45cf93",
+      "id": "84d91685-c1d7-49f0-9f56-62da541658f5",
       "name": "Confirm slim",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
-        270
+        -4576,
+        10512
       ]
     },
     {
@@ -660,13 +658,13 @@
         },
         "options": {}
       },
-      "id": "5ed80f75-06e6-528e-97c4-a2fedeffc349",
+      "id": "c6da7eda-0772-4a25-b8d3-8a2fd43f0f29",
       "name": "Delete Meeting Note",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        860,
-        540
+        -5024,
+        10704
       ],
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
@@ -695,13 +693,13 @@
         },
         "options": {}
       },
-      "id": "73c3a2f6-fbed-5d2f-82b2-3a1c868bdd15",
+      "id": "1aef141c-c0e4-4a13-88ad-e64a8cd7ea15",
       "name": "Delete Email To-Do",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        860,
-        720
+        -5024,
+        10896
       ],
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
@@ -711,13 +709,13 @@
         "mode": "runOnceForEachItem",
         "jsCode": "const request = $('Plan next request').last(0, -1).json;\nconst state = JSON.parse(JSON.stringify(request.state));\nconst t = state.tables[state.index];\nconst fail = message => { throw new Error(message); };\nconst extra = {};\ntry {\n  const items = $json.rows;\n  if (!Array.isArray(items)) fail('no collected receipt');\n  const failed = items.find(j => j.error);\n  if (failed) fail('write failed: ' + (failed.error.message || failed.error));\n  // The node returns the rows it changed; alwaysOutputData turns \"none\" into one empty item.\n  const receipt = items.filter(j => Object.keys(j).length);\n  const change = request.candidate;\n  if (receipt.length > 1) fail('unexpected affected-row receipt');\n  if (!receipt.length) t.stale++;\n  else {\n    if (receipt[0].id !== change.id) fail('wrong row in receipt');\n    t.confirmedDelete++;\n    t.confirmedBytes += change.bytes;\n  }\n  t.offset++;\n} catch (error) {\n  const reason = 'apply delete (outcome unconfirmed): ' + error.message;\n  t.error = reason;\n}\nreturn { json: { state, ...extra } };"
       },
-      "id": "312d70d5-2413-54a5-a456-29c3891f4488",
+      "id": "0c28149f-8166-4837-90e3-ddc0ccb044a8",
       "name": "Confirm delete",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
-        630
+        -4576,
+        10896
       ]
     },
     {
@@ -726,13 +724,13 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "734a7056-9cca-51df-82d0-4eaf695f01d6",
+      "id": "f589f3ac-2fe2-4411-a355-7b0a7871789c",
       "name": "Collect Meeting Notes rows",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1100,
-        -900
+        -4800,
+        9168
       ]
     },
     {
@@ -741,13 +739,13 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "f470e5d7-58bd-5b11-91c0-77af8cabadf0",
+      "id": "ce7426ee-1b8a-47d4-a01c-7dd59161e49f",
       "name": "Collect Email To-Do rows",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1100,
-        -720
+        -4800,
+        9360
       ]
     },
     {
@@ -756,13 +754,13 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "1d716788-ab4d-5584-81a0-117b61ad8019",
+      "id": "37d93f62-239f-4d80-a2f6-ff6637a7e2ff",
       "name": "Collect Meeting Notes slim receipt",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1100,
-        180
+        -4800,
+        10320
       ]
     },
     {
@@ -771,13 +769,13 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "d45bb43d-4eca-5ded-8545-edcf6eaaf408",
+      "id": "3ef7e3d8-c6fc-4f55-98dd-f7fd11cc79c5",
       "name": "Collect Email To-Do slim receipt",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1100,
-        360
+        -4800,
+        10512
       ]
     },
     {
@@ -786,13 +784,13 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "19803b65-d96d-592b-b2a7-67b00cd00347",
+      "id": "49d98efa-cc20-43b4-a678-50cd98f08ade",
       "name": "Collect Meeting Note delete receipt",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1100,
-        540
+        -4800,
+        10704
       ]
     },
     {
@@ -801,32 +799,29 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "d56fbadb-e276-5e7b-a74d-872fa0130ea3",
+      "id": "7a105866-0467-4ccd-8c0c-0688dd90a5f6",
       "name": "Collect Email To-Do delete receipt",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1100,
-        720
+        -4800,
+        10896
       ]
     },
     {
       "parameters": {
         "jsCode": "const s = $json.state;\nconst lines = ['[7] Data table retention | ' + (s.apply ? 'APPLY' : 'DRY RUN') + ' | ' + s.day];\nfor (const t of s.tables) {\n  lines.push(t.name + ': ' + t.scanned + ' scanned (IDs to ' + t.ceiling + '), ' + t.unknown + ' unknown age. '\n    + 'Plan: ' + t.slim + ' slim, ' + t.delete + ' delete, ~' + t.bytes + ' bytes.');\n  if (s.apply) lines.push('  Confirmed: ' + t.confirmedSlim + ' slim, ' + t.confirmedDelete + ' deleted, ~' + t.confirmedBytes\n    + ' bytes; ' + t.stale + ' changed/gone; ' + t.exported + ' rows backed up in ' + t.parts + ' CSVs.');\n  if (t.error) lines.push('  STOPPED: ' + t.error);\n}\nreturn { json: { text: lines.join('\\n') } };"
       },
-      "id": "4c623190-d8ab-5613-856d-a8ee9af1dad9",
+      "id": "12fc979c-82d0-4d61-9664-783f89d14b68",
       "name": "Format one summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        860,
-        900
+        -5024,
+        11088
       ]
     },
     {
-      "name": "Post to Abel errors",
-      "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.4,
       "parameters": {
         "select": "channel",
         "channelId": {
@@ -839,11 +834,15 @@
           "includeLinkToWorkflow": false
         }
       },
+      "name": "Post to Abel errors",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
       "position": [
-        1120,
-        900
+        -4800,
+        11088
       ],
-      "id": "11d754ba-efe8-5780-a03b-7138bae8f53c",
+      "id": "cfbfde3e-38bb-40d1-8f17-0786f1dfca87",
+      "webhookId": "53f5e2ac-cdf4-4415-9471-156adffd49d6",
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
@@ -1276,14 +1275,40 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "timezone": "America/New_York",
     "executionOrder": "v1",
-    "errorWorkflow": "Ka01FqAuhDXin0Kn",
-    "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "none",
-    "saveManualExecutions": false,
-    "saveExecutionProgress": false
+    "availableInMCP": true
   },
-  "pinData": {}
+  "staticData": {
+    "node:Daily 03.30 New York": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "meta": null,
+  "tags": [
+    {
+      "id": "W2Wf7gvhRrIYpYGx",
+      "name": "chief-of-staff",
+      "createdAt": "2026-03-02T03:16:47.446Z",
+      "updatedAt": "2026-03-02T03:16:47.446Z"
+    },
+    {
+      "id": "p1gDI9QAauVslxUO",
+      "name": "abel",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "updatedAt": "2026-03-04T23:28:06.468Z"
+    },
+    {
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
+    }
+  ]
 }
