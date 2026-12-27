@@ -1,6 +1,6 @@
 # Abel data table retention
 
-Import `n8n-workflows/7-data-table-retention.json` inactive. Alex owns the first manual dry run and activation. Both triggers use the same policy. After publication the schedule runs daily at 03:30 America/New_York.
+Import `n8n-workflows/s6-data-table-cleanup.json` inactive. Alex owns the first manual dry run and activation. Both triggers use the same policy. After publication the schedule runs daily at 03:30 America/New_York.
 
 | Row age by its `date` | Action |
 |---|---|
@@ -46,4 +46,4 @@ Slack shows planned and confirmed row counts. Byte estimates use UTF-8 payload s
 
 **Capture Missive Emails model audit.** In `BZpys9OcMz0suz0Y`, OpenAI Chat Model1 feeds Email To-Do Agent with `gpt-5.2`. OpenAI Chat Model2 feeds Meeting Overview with `gpt-5-nano`. Both are `lmChatOpenAi` version `1.2`. The second node has the retirement exposure described in the build brief. The audit inspected the repository export only.
 
-Run the pre-import check with `python3 scripts/validate-n8n.py n8n-workflows/7-data-table-retention.json`. Expect 0 high and one medium: P019 notes that no other workflow uses Convert to File, so its version 1.1 is unconfirmed until this import loads it. Run the offline fixtures with `node --test scripts/tests/data-table-retention.test.cjs` in an environment with Luxon 3 on the Node module path (`NODE_PATH`).
+Run the pre-import check with `python3 scripts/validate-n8n.py n8n-workflows/s6-data-table-cleanup.json`. Expect 0 high and one medium: P019 notes that no other workflow uses Convert to File, so its version 1.1 is unconfirmed until this import loads it. Run the offline fixtures with `node --test scripts/tests/data-table-retention.test.cjs` in an environment with Luxon 3 on the Node module path (`NODE_PATH`).

@@ -39,7 +39,7 @@ Calendar_Rules_C1_Workflow_Id
 
 **Step 5. Copy C1's workflow ID.** With C1 open, the ID is the part of the address after `/workflow/`. Put it into `Calendar_Rules_C1_Workflow_Id`.
 
-**Step 6. ⚠️ Import R2c and [8] into their existing workflows.** Open `[R2c] Scheduling Draft Assistant` → ⋯ → **Import from File** → `n8n-workflows/r2c-scheduling-draft-assistant.json`. Then the same for `[8] Daily Brief` with `n8n-workflows/8-daily-brief.json`.
+**Step 6. ⚠️ Import R2c and [8] into their existing workflows.** Open `[R2c] Scheduling Draft Assistant` → ⋯ → **Import from File** → `n8n-workflows/c6-scheduling-draft-assistant.json`. Then the same for `[8] Daily Brief` with `n8n-workflows/d1-daily-brief.json`.
 Check after import (the 12/15 lesson): R2c's **Missive Webhook Connection** path must still be `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`. If it changed, put that value back before saving.
 
 **Step 7. Activate C1.** Toggle it to **Active**.
@@ -73,7 +73,7 @@ Calendar_Buffers_Dry_Run
 
 Success: the variable list shows `Calendar_Buffers_Dry_Run` = `true`. Any value except the exact word `false` keeps C2 dry, and so does a missing variable.
 
-**Step C2. ⚠️ Import R2d into its existing workflow.** Open `[R2d] Detect Conflicting Events` → ⋯ → **Import from File** → `n8n-workflows/r2d-detect-conflicting-events.json`. The only change: R2d ignores C2's buffers, so a buffer never raises a "Scheduling conflict" task. Import it now, before C2 ever goes live.
+**Step C2. ⚠️ Import R2d into its existing workflow.** Open `[R2d] Detect Conflicting Events` → ⋯ → **Import from File** → `n8n-workflows/c7-detect-conflicting-events.json`. The only change: R2d ignores C2's buffers, so a buffer never raises a "Scheduling conflict" task. Import it now, before C2 ever goes live.
 Success: R2d keeps its Active state, and both Google Calendar triggers still show **AHB Advisors Calendar**.
 
 **Step C3. ⚠️ Import C2 as a new workflow.** **Workflows → Add workflow → ⋯ → Import from File**: `n8n-workflows/c2-calendar-buffers.json`. It arrives switched off. Open the three Google Calendar trigger nodes, **Get Nearby Events** and each HTTP node (Find Existing Buffers, Get Meeting, and the eleven write nodes, including **Nudge Neighbour**), and confirm each one shows the **AHB Advisors Calendar** credential. Then check that every Slack node shows **Abel N8N Token**. In **Get Calendar Rules**, confirm the table is `Calendar Rules` (pick it from the list if the expression is not accepted, as for C1).

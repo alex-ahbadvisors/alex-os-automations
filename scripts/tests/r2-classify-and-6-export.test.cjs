@@ -6,7 +6,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
 const expr = (s) => s.replace(/^=/, '').match(/\{\{([\s\S]*?)\}\}/)[1];
 
 // R2b/R2c: the classifier must read the email text from Flatten Messages, not from the marker check's reply.
-for (const f of ['n8n-workflows/r2b-check-avails-for-invitations.json', 'n8n-workflows/r2c-scheduling-draft-assistant.json',
+for (const f of ['n8n-workflows/c5-check-availability-for-invitations.json', 'n8n-workflows/c6-scheduling-draft-assistant.json',
                  'imports/2026-12-25-r2c-scheduling-draft-assistant-IMPORT.json']) {
   const w = load(f);
   const text = w.nodes.find(n => n.name === 'Classify with AI').parameters.text;
@@ -18,7 +18,7 @@ for (const f of ['n8n-workflows/r2b-check-avails-for-invitations.json', 'n8n-wor
 }
 
 // [6]: a row stamped as exported must not count as "changed since export" just because the stamp write bumped updatedAt.
-const w6 = load('n8n-workflows/6-export-meeting-notes-to-google-sheets.json');
+const w6 = load('n8n-workflows/m6-export-meeting-notes-to-google-sheets.json');
 const rv = w6.nodes.find(n => n.name === 'Filter').parameters.conditions.conditions[0].rightValue;
 const before = (row) => new Date(row.exportedToSheetAt) < new Date(new Function('$json', 'return (' + expr(rv) + ')')(row));
 ok(!before({ exportedToSheetAt: '2026-12-23T05:00:51.517Z', updatedAt: '2026-12-23T05:00:51.902Z' }), 'just-exported row (updatedAt 0.4 s later) is NOT re-sent');

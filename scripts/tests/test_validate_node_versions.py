@@ -105,7 +105,7 @@ class RealRepo(unittest.TestCase):
         rejected = [("httpRequest", 4.5), ("set", 3.5), ("switch", 3.5), ("slack", 2.7),
                     ("scheduleTrigger", 1.4), ("convertToFile", 1.2)]
         workflow = wf(*rejected)
-        retention = os.path.join(REPO, "n8n-workflows", "7-data-table-retention.json")
+        retention = os.path.join(REPO, "n8n-workflows", "s6-data-table-cleanup.json")
         found = validate_n8n.check_p019_node_version_ceiling(workflow, workflow["nodes"], {}, {}, retention)
         by_node = {i["node"]: i["severity"] for i in found}
         # convertToFile appears only in [7], so excluding [7] leaves no baseline for it.
@@ -113,7 +113,7 @@ class RealRepo(unittest.TestCase):
                                    "N5": "MEDIUM"})
 
     def test_retention_workflow_has_no_high(self):
-        path = os.path.join(REPO, "n8n-workflows", "7-data-table-retention.json")
+        path = os.path.join(REPO, "n8n-workflows", "s6-data-table-cleanup.json")
         issues, _ = validate_n8n.run_all_checks(validate_n8n.load_workflow(path), path)
         self.assertEqual([i for i in issues if i["severity"] == "HIGH"], [])
 

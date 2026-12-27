@@ -5,9 +5,9 @@ Writes, under --out (default: this repo):
   n8n-workflows/c1-calendar-rule-check.json   new  [C1] Calendar Rule Check
   n8n-workflows/c2-calendar-buffers.json      new  [C2] Calendar Buffers (dry run)
   n8n-workflows/c3-meeting-type-sync.json     new  [C3] Meeting Type Sync (plan only), v2
-  n8n-workflows/r2c-scheduling-draft-assistant.json  patched (slot selection only)
-  n8n-workflows/8-daily-brief.json             patched (one brief line from C1)
-  n8n-workflows/r2d-detect-conflicting-events.json  patched (ignores C2 buffers)
+  n8n-workflows/c6-scheduling-draft-assistant.json  patched (slot selection only)
+  n8n-workflows/d1-daily-brief.json             patched (one brief line from C1)
+  n8n-workflows/c7-detect-conflicting-events.json  patched (ignores C2 buffers)
 
 The shared JavaScript lives in n8n/code-nodes/ (calendar-rules-engine.js plus one
 wrapper per Code node). Every Code node is engine + wrapper, so the rules logic
@@ -721,13 +721,13 @@ def main():
         dump(build_c3(src), os.path.join(wfdir, "c3-meeting-type-sync.json"))
     if has_c2:
         dump(build_c2(src), os.path.join(wfdir, "c2-calendar-buffers.json"))
-    r2c = json.loads(read(os.path.join(a.base, "n8n-workflows", "r2c-scheduling-draft-assistant.json")))
-    dump(patch_r2c(r2c, src), os.path.join(wfdir, "r2c-scheduling-draft-assistant.json"))
-    brief = json.loads(read(os.path.join(a.base, "n8n-workflows", "8-daily-brief.json")))
-    dump(patch_brief(brief), os.path.join(wfdir, "8-daily-brief.json"))
+    r2c = json.loads(read(os.path.join(a.base, "n8n-workflows", "c6-scheduling-draft-assistant.json")))
+    dump(patch_r2c(r2c, src), os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
+    brief = json.loads(read(os.path.join(a.base, "n8n-workflows", "d1-daily-brief.json")))
+    dump(patch_brief(brief), os.path.join(wfdir, "d1-daily-brief.json"))
     if has_c2:
-        r2d = json.loads(read(os.path.join(a.base, "n8n-workflows", "r2d-detect-conflicting-events.json")))
-        dump(patch_r2d(r2d), os.path.join(wfdir, "r2d-detect-conflicting-events.json"))
+        r2d = json.loads(read(os.path.join(a.base, "n8n-workflows", "c7-detect-conflicting-events.json")))
+        dump(patch_r2d(r2d), os.path.join(wfdir, "c7-detect-conflicting-events.json"))
     print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
 
 

@@ -41,10 +41,10 @@ alex-os-automations/
 ├── n8n-workflows/          <- Importable n8n workflow JSON files
 │   ├── 7a-build-meeting-agendas.json
 │   ├── 7b-pre-meeting-delta.json
-│   ├── 8-daily-brief.json
+│   ├── d1-daily-brief.json
 │   ├── classify-3cv-emails.json
-│   ├── index-missive-labels.json
-│   └── tool-assemble-agenda.json
+│   ├── s5-refresh-missive-label-list.json
+│   └── tool-c-assemble-agenda-unused-kept-for-agenda-revival.json
 ├── CLAUDE.md               <- Claude Code context for this repo
 └── README.md
 ```

@@ -123,7 +123,7 @@ if len(fields) == 5:
           "does NOT fire Saturday/Sunday (weekday=0/6/7): %r" % expr)
 
 # Round-2 finding: cronExpression needs a typeVersion this repo has already
-# proven working. n8n-workflows/weekly-goals-reminder.json's "Monday 9 AM
+# proven working. n8n-workflows/d2-weekly-goals-reminder.json's "Monday 9 AM
 # Trigger" runs cronExpression at 1.3 -- that is the precedented choice this
 # node now matches, rather than staying on the old bare-hour/minute node's 1.2.
 check(TRIGGER.get("typeVersion") == 1.3,
@@ -131,7 +131,7 @@ check(TRIGGER.get("typeVersion") == 1.3,
       "cronExpression trigger, not left on the old node's 1.2: %r" % TRIGGER.get("typeVersion"))
 
 # The importable workflow and the historical migration fixture are different exports.
-with open(os.path.join(HERE, "..", "..", "n8n-workflows", "8-daily-brief.json"), encoding="utf-8") as fh:
+with open(os.path.join(HERE, "..", "..", "n8n-workflows", "d1-daily-brief.json"), encoding="utf-8") as fh:
     live_export = json.load(fh)
 nodes = {n["name"]: n for n in live_export["nodes"]}
 scheduled = [n for n in nodes.values() if n["type"] == "n8n-nodes-base.scheduleTrigger"]

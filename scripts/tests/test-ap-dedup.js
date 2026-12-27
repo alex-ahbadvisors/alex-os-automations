@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const wf = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'n8n-workflows',
-  'r6-ap-invoices-reimbursable-non-reimbursable-personal.json'), 'utf8'));
+  'f1-ap-invoices-clickup.json'), 'utf8'));
 const byName = Object.fromEntries(wf.nodes.map(n => [n.name, n]));
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log('ok  ' + name); };
