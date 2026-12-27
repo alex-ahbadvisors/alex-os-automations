@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-13T04:20:33.412Z",
-  "createdAt": "2026-03-12T18:17:35.082Z",
   "id": "lq8ucYib7ZWFvj9p",
   "name": "Build 3CV Contacts from Email Archive",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2026-03-12T18:17:35.082Z",
+  "updatedAt": "2026-12-26T01:35:51.000Z",
+  "isArchived": true,
+  "versionId": "5a72fc00-f41a-4179-8da5-a6d4f23f4011",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {},
@@ -250,6 +253,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "timeSavedMode": "fixed",
@@ -259,15 +263,12 @@
   },
   "staticData": null,
   "meta": null,
-  "versionId": "c7a16eab-0bc5-4425-9461-c589480be023",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
