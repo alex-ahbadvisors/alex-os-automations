@@ -316,3 +316,17 @@ When a new failure is discovered during import testing:
 - **Discovered**: 2026-12-26, [R6] AP Invoices, node Split Attachments (last failed 2026-12-15). Fixed on branch fix/r6-ap-format-and-package-limit.
 - **Times caught**: 0
 - **Times missed**: 1
+
+---
+
+## P022: ClickUp node "taskAttachment" resource
+
+- **Status**: active
+- **Severity**: high
+- **Category**: runtime
+- **Description**: The n8n ClickUp node has no attachment resource. On import, n8n drops the unknown settings and keeps only `authentication` and `resource`, so the node uploads nothing and fails.
+- **Detection**: Automated as check P022 in `validate-n8n.py`.
+- **Fix**: An HTTP Request node: `POST https://api.clickup.com/api/v2/task/<id>/attachment`, ClickUp OAuth credential, `multipart-form-data` with a `formBinaryData` field named `attachment` reading the binary property `data`. Take the task ID from the node that created the task, not `$json.id`.
+- **Discovered**: 2026-12-27, [F2] AR (caught by the n8n AI Assistant before the backfill) and [R6] AP Invoices.
+- **Times caught**: 1
+- **Times missed**: 1
