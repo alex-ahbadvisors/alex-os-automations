@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:18:55.435Z",
-  "createdAt": "2025-11-14T03:54:29.758Z",
   "id": "S1VE0OUDWBtPj8LU",
   "name": "Index Clickup Tags",
   "active": false,
-  "isArchived": false,
+  "activeVersionId": null,
+  "createdAt": "2025-11-14T03:54:29.758Z",
+  "updatedAt": "2026-12-26T01:34:33.000Z",
+  "isArchived": true,
+  "versionId": "8e2f2ade-a194-4a80-8664-61027aef00b6",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -266,6 +269,7 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
@@ -282,21 +286,18 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "bad19f97-f99f-466a-8487-21cc6a72ff6d",
-  "activeVersionId": null,
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
