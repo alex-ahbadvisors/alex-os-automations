@@ -5,17 +5,13 @@
 // Two fixed/session events that overlap conflict. Two drop-ins never do. A drop-in
 // against a fixed/session event conflicts only when less than MIN_STAY minutes of
 // the drop-in is left free of Alex's fixed/session events in the window C7 reads.
-function kwList(name, dflt) {
-  let s = dflt;
-  try { if ($vars[name]) s = String($vars[name]); } catch (x) {}
-  return s.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
-}
-const DROPIN_KW = kwList('R2d_Dropin_Keywords',
+// 2026-12-28: the word lists and the minimum stay come from the Calendar Settings sheet
+// (dropin_keywords, session_keywords, dropin_min_stay_min); the defaults are below.
+const DROPIN_KW = csList('dropin_keywords', 'R2d_Dropin_Keywords',
   'party,parties,happy hour,reception,mixer,meet & greet,meet and greet,meet-and-greet,cocktail party,cocktail hour,' +
   'after-party,afterparty,open house,lounge,vip,activation,booth,soiree,soirée,celebration,🎉,🥂,🍸');
-const SESSION_KW = kwList('R2d_Session_Keywords', 'keynote,panel,session,talk,fireside,masterclass,workshop,showcase');
-let MIN_STAY = 30;
-try { const v = Number($vars.R2d_Dropin_Min_Stay_Min); if (v > 0) MIN_STAY = v; } catch (x) {}
+const SESSION_KW = csList('session_keywords', 'R2d_Session_Keywords', 'keynote,panel,session,talk,fireside,masterclass,workshop,showcase');
+const MIN_STAY = csNum('dropin_min_stay_min', 'R2d_Dropin_Min_Stay_Min', 30, 1, 600);
 function kwEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function hasKw(text, kws) {
   const t = String(text || '').toLowerCase();

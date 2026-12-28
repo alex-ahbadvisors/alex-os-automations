@@ -15,7 +15,9 @@ import filecmp
 import json
 import os
 import shutil
+import re
 import subprocess
+import importlib.util
 import sys
 import tempfile
 from datetime import datetime
@@ -32,6 +34,11 @@ C2_FILES = ("c2-calendar-buffers.json", "c7-detect-conflicting-events.json") if 
 HAS_C3 = os.path.exists(os.path.join(WF, "c3-meeting-type-sync.json"))
 C3_FILES = ("c3-meeting-type-sync.json",) if HAS_C3 else ()
 CONF_SEED = os.path.join(REPO, "n8n", "calendar-rules", "conferences-seed.csv")
+SETTINGS_SEED = os.path.join(REPO, "n8n", "calendar-rules", "calendar-settings-seed.csv")
+_spec = importlib.util.spec_from_file_location("bcw", os.path.join(REPO, "scripts", "build-calendar-workflows.py"))
+BCW = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(BCW)
+CHANNEL_EXPR = BCW.SLACK_CHANNEL_EXPR
 
 RUNNER = r"""
 const fs = require('fs');
@@ -143,7 +150,8 @@ def test_node_syntax():
 def test_structure():
     for f in ("c1-calendar-rule-check.json",) + C2_FILES[:1] + C3_FILES:
         wf = load(f)
-        check(wf.get("active") is False, f + " ships inactive")
+        # 2026-12-28: C1-C3 are patched from the live export, so they carry its active flag;
+        # a --fresh build still ships inactive (test_fresh_build_inactive).
         blob = json.dumps(wf)
         for n in wf["nodes"]:
             if "Langchain" in n["type"] or "lmChat" in n["type"]:
@@ -156,7 +164,7 @@ def test_structure():
                     check(v.startswith("="), "%s.%s expression starts with =" % (n["name"], k))
     c2 = load("c2-calendar-buffers.json") if HAS_C2 else {"nodes": [], "connections": {}}
     writers = [n for n in c2["nodes"] if n["type"] == "n8n-nodes-base.httpRequest"
-               and n["parameters"]["method"] in ("POST", "PATCH", "DELETE")]
+               and n["parameters"].get("method", "GET") in ("POST", "PATCH", "DELETE")]
     check(sorted(n["name"] for n in writers) == sorted([
         "Tag Meeting", "Create Buffer", "Mark Buffer Made", "Move Buffer", "Stamp After Move", "Delete Buffer",
         "Stamp After Delete", "Unmark Buffer Made", "Delete Retired Buffer", "Delete Orphan Buffer",
@@ -171,7 +179,7 @@ def test_structure():
                   (n["type"] == "n8n-nodes-base.googleCalendar" and n["parameters"].get("operation") != "getAll")
                   for n in c1["nodes"]), "C1 is read-only (no calendar writes)")
     dm = [n for n in c1["nodes"] if n["type"] == "n8n-nodes-base.slack"][0]
-    check(dm["parameters"]["select"] == "channel" and dm["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}", "C1 posts to Calendar_Rules_Slack_Target (default #calendar)")
+    check(dm["parameters"]["select"] == "channel" and dm["parameters"]["channelId"]["value"] == CHANNEL_EXPR, "C1 posts to the sheet's channel (default #calendar)")
     r2c = load("c6-scheduling-draft-assistant.json")
     check(r2c["connections"]["Aggregate Busy Events"]["main"][0][0]["node"] == "Get Calendar Rules", "R2c reads rules before slots")
     schema = json.loads([n for n in r2c["nodes"] if n["name"] == "Extract Parser"][0]["parameters"]["inputSchema"])
@@ -494,8 +502,8 @@ def test_review_fixes():
     # R2d ignores C2 buffers (patched only with C2).
     r2d = load("c7-detect-conflicting-events.json")
     ns = [n for n in r2d["nodes"] if n["name"] == "Notify Slack"]
-    check(len(ns) == 1 and ns[0]["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
-          and "C08HH2DTVK6" not in json.dumps(r2d), "R2d posts to Calendar_Rules_Slack_Target (default #calendar), never #scheduling")
+    check(len(ns) == 1 and ns[0]["parameters"]["channelId"]["value"] == CHANNEL_EXPR
+          and "C08HH2DTVK6" not in json.dumps(r2d), "R2d posts to the sheet's channel (default #calendar), never #scheduling")
     buf = ev("bb", "Buffer: Lunch", iso(d, "12:00"), iso(d, "12:30"), extendedProperties={"private": {
         "aosBufferOwner": "c2-calendar-buffers", "aosBufferParent": "x", "aosBufferSide": "before"}})
     out, _ = run(code_of(r2d, "Normalize Trigger"), inp=[buf])
@@ -1397,7 +1405,7 @@ def test_c2_state_table():
         outs = c2["connections"][w]["main"]
         dm = [n_ for n_ in c2["nodes"] if n_["name"] == "DM Kendra (%s Failed)" % w]
         check(node.get("onError") == "continueErrorOutput" and [c["node"] for c in outs[1]] == [dm[0]["name"]] and
-              dm[0]["type"] == "n8n-nodes-base.slack" and dm[0]["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}",
+              dm[0]["type"] == "n8n-nodes-base.slack" and dm[0]["parameters"]["channelId"]["value"] == CHANNEL_EXPR,
               "S21 %s reports a failed write to #calendar" % w)
     check([c["node"] for c in c2["connections"]["Unmark Buffer Made"]["main"][0]] == ["Delete Retired Buffer"],
           "S23 Delete Retired Buffer runs only on a successful unmark")
@@ -1632,7 +1640,8 @@ def test_v2_r2c():
     check(o["ruleId"] == "STEERCO" and "30 min clear before, 60 after" in o["ruleNote"], "R2c knows the steerco type", o["ruleNote"])
     wf = load("c6-scheduling-draft-assistant.json")
     check(wf["connections"]["Get Calendar Rules"]["main"][0][0]["node"] == "Get Conferences" and
-          wf["connections"]["Get Conferences"]["main"][0][0]["node"] == "Slot Engine (Code)", "R2c reads Conferences before slots")
+          wf["connections"]["Get Conferences"]["main"][0][0]["node"] == "Get Calendar Settings" and
+          wf["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Slot Engine (Code)", "R2c reads Conferences and Calendar Settings before slots")
     gc = [n for n in wf["nodes"] if n["name"] == "Get Conferences"][0]
     check(gc.get("onError") == "continueRegularOutput" and "Conferences_Table_Id" in json.dumps(gc),
           "R2c Conferences read is optional (continues without the table)")
@@ -1774,8 +1783,8 @@ def test_v2_c2_state_rows():
           "S54 Conferences table missing: the meeting is DEFAULT plus travel", plan["dmText"])
     c2 = load("c2-calendar-buffers.json")
     nx = lambda n: [x["node"] for x in c2["connections"][n]["main"][0]]
-    check(nx("Get Calendar Rules") == ["Get Conferences"] and nx("Get Conferences") == ["Get Nearby Events"],
-          "S54 C2 reads Conferences between the rules and the nearby events")
+    check(nx("Get Calendar Rules") == ["Get Conferences"] and nx("Get Conferences") == ["Get Calendar Settings"] and nx("Get Calendar Settings") == ["Get Nearby Events"],
+          "S54 C2 reads Conferences (then Calendar Settings) between the rules and the nearby events")
 
 
 C3_FIELD = "mt-field"
@@ -1878,7 +1887,7 @@ def test_c3():
                    inp=[ev_("g9", "READOUT")], static={})
     check(out[0]["json"]["remembered"] == 0, "C3 does not remember a write the event does not show")
     # Wiring and safety.
-    check(wf.get("active") is False, "C3 ships inactive")
+    # 2026-12-28: C3 carries the live export's active flag (see test_fresh_build_inactive).
     writers = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.httpRequest" and n["parameters"].get("method") in ("POST", "PATCH", "PUT", "DELETE")]
     check([n["name"] for n in writers] == ["Set Meeting Type"], "C3 has one calendar writer", str([n["name"] for n in writers]))
     con = wf["connections"]
@@ -1893,7 +1902,7 @@ def test_c3():
     gev = [n for n in wf["nodes"] if n["name"] == "Get Event"][0]
     check(gev.get("onError") == "continueRegularOutput", "C3: a missing event does not stop the run")
     dms = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.slack"]
-    check(dms and all(n["parameters"]["channelId"]["value"] == "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}" for n in dms), "C3 posts only to Calendar_Rules_Slack_Target (default #calendar)")
+    check(dms and all(n["parameters"]["channelId"]["value"] == CHANNEL_EXPR for n in dms), "C3 posts only to the sheet's channel (default #calendar)")
     check(not any(n["type"].endswith("webhook") for n in wf["nodes"]), "C3 has no webhook")
 
 
@@ -2410,8 +2419,137 @@ def test_c6_before_ces():
     check("EXACTLY the three" not in sm and "If none are given" in sm and "time zone included" in sm,
           "C6 writer handles fewer than three times and keeps the zone")
     ping = by["Slack Ping Kendra"]["parameters"]
-    check("summaryForEA" in ping["text"] and ping["channelId"]["value"] == "C08HH2DTVK6",
-          "Kendra's ping carries the slot summary, same channel")
+    check("summaryForEA" in ping["text"] and ping["channelId"]["value"] == CHANNEL_EXPR,
+          "Kendra's ping carries the slot summary and posts to #calendar, not #scheduling")
+
+
+def test_fresh_build_inactive():
+    """A from-scratch build (a new n8n instance) still ships C1-C3 inactive."""
+    tmp = tempfile.mkdtemp()
+    try:
+        r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build-calendar-workflows.py"),
+                            "--src", REPO, "--base", REPO, "--out", tmp, "--fresh"], capture_output=True, text=True)
+        check(r.returncode == 0, "fresh build runs", r.stderr[-500:])
+        for f in ("c1-calendar-rule-check.json",) + C2_FILES[:1] + C3_FILES:
+            with open(os.path.join(tmp, "n8n-workflows", f), encoding="utf-8") as fh:
+                check(json.load(fh).get("active") is False, f + " ships inactive in a fresh build")
+    finally:
+        shutil.rmtree(tmp)
+
+
+def test_calendar_settings():
+    """Calendar Settings sheet (2026-12-28): every tunable number and word list is a
+    sheet row Kendra can edit; a blank or bad value keeps the default and is named.
+    Synthetic data only."""
+    settings_js = open(os.path.join(REPO, "n8n", "code-nodes", "calendar-settings.js"), encoding="utf-8").read()
+    probe = settings_js + """
+return [{ json: {
+  stay: csNum('dropin_min_stay_min', 'R2d_Dropin_Min_Stay_Min', 30, 1, 600),
+  lead: csNum('lead_time_min', null, 120, 0, 10080),
+  start: csTime('day_start', 600), end: csTime('day_end', 1080), frac: csTime('frac_time', 0),
+  pm: csTime('pm_time', 0), words: csList('session_keywords', null, 'keynote'),
+  air: csNumMap('airport_travel_min', { JFK: 75 }), pairs: csPairs('meeting_type_map'),
+  ignored: CS_IGNORED, note: csIgnoredNote() } }];"""
+    rows = [{"Key": "dropin_min_stay_min", "Value": "45 min"}, {"Key": "lead_time_min", "Value": "soon"},
+            {"Key": "day_start", "Value": "9:30 AM"}, {"Key": "day_end", "Value": "17:00"},
+            {"Key": "frac_time", "Value": 0.375}, {"Key": "pm_time", "Value": "6pm"},
+            {"Key": "session_keywords", "Value": "Keynote, Panel"},
+            {"Key": "airport_travel_min", "Value": "JFK=60, BOS=40, nonsense"},
+            {"Key": "meeting_type_map", "Value": "Board meeting = STEERCO"}]
+    o = run(probe, nodes={"Get Calendar Settings": rows})[0][0]["json"]
+    check(o["stay"] == 45 and o["start"] == 570 and o["end"] == 1020 and o["frac"] == 540 and o["pm"] == 1080,
+          "settings: numbers and times read from the sheet", json.dumps(o))
+    check(o["lead"] == 120 and "lead_time_min" in o["ignored"] and "lead_time_min" in o["note"],
+          "settings: an unreadable value keeps the default and is named", json.dumps(o))
+    check(o["words"] == ["keynote", "panel"] and o["air"] == {"JFK": 60, "BOS": 40} and "airport_travel_min" in o["ignored"],
+          "settings: lists and airport times read; a bad entry is named", json.dumps(o))
+    check(o["pairs"] == {"board meeting": "STEERCO"}, "settings: meeting-type pairs read", json.dumps(o))
+    # No sheet (node missing or read failed): every default, nothing named.
+    o = run(probe)[0][0]["json"]
+    check(o["stay"] == 30 and o["lead"] == 120 and o["start"] == 600 and o["words"] == ["keynote"] and not o["ignored"],
+          "settings: without the sheet every default holds", json.dumps(o))
+    # The old variable still counts when the sheet has no value.
+    o = run(probe, vars={"R2d_Dropin_Min_Stay_Min": "20"})[0][0]["json"]
+    check(o["stay"] == 20, "settings: sheet, then the old variable, then the default", json.dumps(o))
+
+    # The seed sheet and the code agree: every key the code reads is a row, and every row is read.
+    with open(SETTINGS_SEED, encoding="utf-8") as fh:
+        seed = {r["Key"]: r for r in csv.DictReader(fh)}
+    used = set()
+    for f in ("c1-calendar-rule-check.json", "c6-scheduling-draft-assistant.json") + C2_FILES + C3_FILES:
+        blob = json.dumps(load(f))
+        used |= set(re.findall(r"cs(?:Num|List|Time|NumMap|Pairs)\('([a-z_]+)'", blob))
+        used |= set(re.findall(r"=== '(slack_channel)'", blob))
+    check(used == set(seed), "every Calendar Settings row is read, and every key read is a row",
+          "only in code: %s; only in sheet: %s" % (sorted(used - set(seed)), sorted(set(seed) - used)))
+    # Each seed default is what the code falls back to (a fresh sheet changes nothing).
+    vals = dict((k, r["Value"]) for k, r in seed.items())
+    check(vals["dropin_min_stay_min"] == "30" and vals["lead_time_min"] == "120" and vals["slot_step_min"] == "30"
+          and vals["slack_channel"] == "C0CVBCZTPJT", "seed sheet carries today's values")
+
+    # Wiring: one sheet read per workflow, after the node it was spliced behind, and it never stops the run.
+    where = {"c1-calendar-rule-check.json": "Get Calendar Rules", "c6-scheduling-draft-assistant.json": "Get Conferences"}
+    if HAS_C2:
+        where.update({"c2-calendar-buffers.json": "Get Conferences", "c7-detect-conflicting-events.json": "Merge Triggers"})
+    if HAS_C3:
+        where["c3-meeting-type-sync.json"] = "Get Calendar Rules"
+    for f, after in where.items():
+        wf = load(f)
+        sh = [n for n in wf["nodes"] if n["name"] == "Get Calendar Settings"]
+        ok = (len(sh) == 1 and sh[0]["type"] == "n8n-nodes-base.googleSheets"
+              and sh[0]["parameters"]["documentId"]["value"] == BCW.SETTINGS_SHEET_ID
+              and sh[0].get("executeOnce") and sh[0].get("alwaysOutputData") and sh[0].get("onError") == "continueRegularOutput"
+              and "googleSheetsOAuth2Api" in sh[0].get("credentials", {}))
+        check(ok, f + ": reads the Calendar Settings sheet once, and a failed read continues")
+        check(wf["connections"][after]["main"][0][0]["node"] == "Get Calendar Settings", f + ": sheet read follows " + after)
+        slack = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.slack"]
+        check(slack and all(n["parameters"]["channelId"] == {"__rl": True, "mode": "id", "value": CHANNEL_EXPR} for n in slack),
+              f + ": every Slack post goes to the sheet's channel, default #calendar")
+        blob = json.dumps(wf)
+        check("U09M2QMJACF' }}" not in blob and "C08HH2DTVK6" not in blob, f + ": no DM or #scheduling fallback")
+    if HAS_C2:
+        r2d = load("c7-detect-conflicting-events.json")
+        check(r2d["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Restore Trigger Items"
+              and r2d["connections"]["Restore Trigger Items"]["main"][0][0]["node"] == "Normalize Trigger"
+              and "return $('Merge Triggers').all().map(it => ({ json: it.json, pairedItem: { item: 0 } }));" in code_of(r2d, "Restore Trigger Items"),
+              "C7 hands the trigger items on unchanged after the sheet read")
+        # The channel expression picks the sheet's ID, rejects junk, and defaults to #calendar.
+        expr = CHANNEL_EXPR[3:-2].strip()
+        js = "const _ref = $; $ = n => Object.assign(_ref(n), { isExecuted: true });\nreturn [" + expr + "];"
+        pick = lambda rows: run(js, nodes={"Get Calendar Settings": rows})[0][0]
+        check(pick([{"Key": "slack_channel", "Value": "C0123456789"}]) == "C0123456789", "channel: the sheet's ID is used")
+        check(pick([{"Key": "slack_channel", "Value": "#calendar"}]) == "C0CVBCZTPJT", "channel: a name instead of an ID falls back to #calendar")
+        # Behavior: a sheet edit changes what C7 flags. A 30-min 1:1 inside a 2.5-hour meet & greet
+        # leaves 120 min of the drop-in free: no conflict at the default 30-min stay.
+        comp = code_of(r2d, "Compute Conflicts")
+        def pt(h):
+            e = "2027-01-06T%s:00-08:00" % h
+            return e
+        one = ev("o1", "Acme x AHB | CES 1:1", pt("08:30"), pt("09:00"))
+        mg = ev("m1", "Coffee Meet & Greet @ CES", pt("08:30"), pt("11:00"))
+        ctx = {"trigId": "o1", "trigTitle": one["summary"], "trigStartRaw": one["start"]["dateTime"],
+               "trigEndRaw": one["end"]["dateTime"], "processTrigger": True}
+        cnt = lambda rows: run(comp, nodes={"Normalize Trigger": [ctx], "Get Calendar Settings": rows},
+                               inp=[one, mg])[0][0]["json"]["conflictCount"]
+        check(cnt([]) == 0, "C7: default stay, a 1:1 inside a long meet & greet is fine")
+        check(cnt([{"Key": "dropin_min_stay_min", "Value": "150"}]) == 1, "C7: a longer minimum stay in the sheet makes it a conflict")
+        check(cnt([{"Key": "dropin_keywords", "Value": "jam session"}]) == 1, "C7: drop-in words come from the sheet")
+    # Behavior: C6 offers times on the hour when the sheet says 60-minute spacing.
+    c6 = load("c6-scheduling-draft-assistant.json")
+    eng = code_of(c6, "Slot Engine (Code)")
+    def offer(rows):
+        nodes = {"Search Window Fields": [{"durationMinutes": 30, "searchStartDate": "2027-01-12", "searchEndDate": "2027-01-14"}],
+                 "Extract with AI": [{"output": {"Meeting type": "other"}}], "Aggregate Busy Events": [{"data": []}],
+                 "Get Calendar Rules": RULES, "Get Conferences": [], "Get Calendar Settings": rows,
+                 "Missive Get Conversation Messages": [{"messages": [{"from_field": {"address": "alex@ahbadvisors.com"}}]}]}
+        return run(eng, nodes=nodes, now=1798479000000)[0][0]["json"]
+    o = offer([{"Key": "slot_step_min", "Value": "60"}, {"Key": "day_start", "Value": "11:00 AM"}])
+    mins = [(_dt(x["startISO"]) // 60) % 60 for x in o["slots"]]
+    hrs = [((_dt(x["startISO"]) // 3600) - 5) % 24 for x in o["slots"]]
+    check(o["slots"] and all(m == 0 for m in mins) and all(h >= 11 for h in hrs),
+          "C6: spacing and earliest time come from the sheet", str([x["Start"] for x in o["slots"]]))
+    o = offer([{"Key": "slot_step_min", "Value": "often"}])
+    check("slot_step_min" in o["summaryForEA"], "C6: Kendra's ping names a setting it could not read", o["summaryForEA"])
 
 
 def main():
@@ -2423,7 +2561,7 @@ def main():
     if not HAS_C2:
         print("C2 not in this checkout: C2 and R2d checks skipped")
     v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces,
-                test_v2_untyped_list_off) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
+                test_v2_untyped_list_off, test_calendar_settings, test_fresh_build_inactive) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
         ((test_v2_review_fixes, test_r2d_attendance) if HAS_C2 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
               test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,

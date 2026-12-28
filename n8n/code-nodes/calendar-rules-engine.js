@@ -11,7 +11,7 @@ const CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const CR_BUFFER_OWNER = 'c2-calendar-buffers';
 const CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way
 const CR_DEFAULT_PRIORITY = 4;    // unclassified meetings
-const CR_MIN_BUFFER_MIN = 5;      // a trimmed buffer shorter than this is skipped
+const CR_MIN_BUFFER_MIN = (typeof csNum === 'function') ? csNum('min_buffer_min', null, 5, 0, 240) : 5;      // a trimmed buffer shorter than this is skipped
 // v2 (2026-12-25): every address Alex is invited under counts as Alex, never
 // as a guest (alexander.brownstein@mastercard.com: the MCM client invites).
 const CR_ALEX_EMAILS = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com',
@@ -47,10 +47,12 @@ const CR_SEED_DEFAULTS = {
 };
 // Flight minutes (Alex, 2026-12-25). Travel to the departure airport, then time
 // at the airport (domestic or international, by the arrival airport).
-const CR_AIRPORT_TRAVEL = { JFK: 75, EWR: 75, LGA: 30 };
-const CR_AIRPORT_TRAVEL_OTHER = 45;
-const CR_AIRPORT_TRAVEL_UNKNOWN = 75;
-const CR_AT_AIRPORT = { domestic: 90, international: 150 };
+const CR_AIRPORT_TRAVEL = (typeof csNumMap === 'function') ? csNumMap('airport_travel_min', { JFK: 75, EWR: 75, LGA: 30 }) : { JFK: 75, EWR: 75, LGA: 30 };
+const CR_AIRPORT_TRAVEL_OTHER = (typeof csNum === 'function') ? csNum('airport_travel_other_min', null, 45, 0, 600) : 45;
+const CR_AIRPORT_TRAVEL_UNKNOWN = (typeof csNum === 'function') ? csNum('airport_travel_unknown_min', null, 75, 0, 600) : 75;
+const CR_AT_AIRPORT = (typeof csNum === 'function')
+  ? { domestic: csNum('at_airport_domestic_min', null, 90, 0, 600), international: csNum('at_airport_international_min', null, 150, 0, 600) }
+  : { domestic: 90, international: 150 };
 // US airports (top ~60 plus every NYC-area field). An arrival code not on this
 // list is international; an arrival that cannot be read at all counts as domestic.
 const CR_US_AIRPORTS = ('ATL DFW DEN ORD LAX JFK CLT LAS MCO MIA PHX SEA SFO EWR IAH BOS FLL MSP LGA DTW ' +

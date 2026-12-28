@@ -27,11 +27,12 @@ const rules = crNormalizeRules(safeAll('Get Calendar Rules'));
 // v2: Conferences windows classify CONFERENCE meetings the way C2 does.
 crWithConferences(rules, safeAll('Get Conferences'));
 
-const DEFAULT_START_MIN = 10 * 60;   // 10:00 ET
-const DEFAULT_LATEST_END_MIN = 18 * 60;
-const LEAD_MINUTES = 120;
-const DEFAULT_PAD = 15;              // around an unclassified busy event (old behavior)
-const STEP = 30;
+// 2026-12-28: these five come from the Calendar Settings sheet (defaults in brackets).
+const DEFAULT_START_MIN = csTime('day_start', 10 * 60);            // [10:00 AM] ET, or the conference's zone
+const DEFAULT_LATEST_END_MIN = csTime('day_end', 18 * 60);         // [6:00 PM]
+const LEAD_MINUTES = csNum('lead_time_min', null, 120, 0, 10080);  // [120]
+const DEFAULT_PAD = csNum('default_gap_min', null, 15, 0, 240);    // [15] around an unclassified busy event
+const STEP = csNum('slot_step_min', null, 30, 5, 120);             // [30]
 
 let durationMinutes = parseInt(win.durationMinutes, 10);
 if (!durationMinutes || durationMinutes <= 0) durationMinutes = 30;
@@ -253,6 +254,10 @@ return [{
     searchEndResolved: endStr,
     summaryForEA: (enoughSlots
       ? `${slots.length} available ${durationMinutes}-min slots found between ${startStr} and ${endStr}.`
-      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote
-  }
+      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote + (csIgnoredNote() ? ' ' + csIgnoredNote() : ''),
+    settingsIgnored: CS_IGNORED
+  },
+  // 2026-12-28: one result for the one email. The table and sheet reads before this node
+  // hand over many rows, so name the pairing; later steps use $('Flatten Messages').item.
+  pairedItem: { item: 0 }
 }];

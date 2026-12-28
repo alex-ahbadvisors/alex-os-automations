@@ -32,6 +32,9 @@ try {
 const map = {};
 for (const k of Object.keys(DEFAULT_MAP)) map[k] = DEFAULT_MAP[k];
 for (const k of Object.keys(custom || {})) map[String(k).trim().toLowerCase()] = String(custom[k] || '').trim().toUpperCase();
+// 2026-12-28: extra pairs from the Calendar Settings sheet (meeting_type_map) win over both.
+const sheetMap = (typeof csPairs === 'function') ? csPairs('meeting_type_map') : {};
+for (const k of Object.keys(sheetMap)) map[k] = sheetMap[k];
 
 // Active rule ids from the Calendar Rules table: a value C2 would not recognize is never written.
 let ruleRows = [];
