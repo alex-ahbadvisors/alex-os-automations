@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-17T10:29:59.083Z",
-  "createdAt": "2025-12-26T15:26:31.241Z",
   "id": "BZpys9OcMz0suz0Y",
-  "name": "[1] Capture Missive Emails",
+  "name": "[E1] Capture Missive Emails",
   "active": true,
+  "activeVersionId": "e2600562-2b21-4902-9195-7d6548809283",
+  "createdAt": "2025-12-26T15:26:31.241Z",
+  "updatedAt": "2026-12-27T19:41:03.199Z",
   "isArchived": false,
+  "versionId": "e2600562-2b21-4902-9195-7d6548809283",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -33,7 +36,7 @@
       "typeVersion": 1,
       "position": [
         144,
-        852
+        848
       ],
       "alwaysOutputData": true
     },
@@ -57,7 +60,7 @@
       "typeVersion": 3.4,
       "position": [
         1760,
-        1044
+        1040
       ],
       "alwaysOutputData": true
     },
@@ -142,7 +145,7 @@
       "typeVersion": 1,
       "position": [
         720,
-        1076
+        1072
       ]
     },
     {
@@ -184,7 +187,7 @@
       "typeVersion": 2.1,
       "position": [
         -1648,
-        852
+        848
       ],
       "webhookId": "f4dd9a00-555c-4179-9514-d9369b811941"
     },
@@ -201,7 +204,7 @@
       "typeVersion": 4.3,
       "position": [
         -752,
-        852
+        848
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -320,7 +323,7 @@
       "typeVersion": 3.4,
       "position": [
         -304,
-        852
+        848
       ]
     },
     {
@@ -331,7 +334,7 @@
       "typeVersion": 1,
       "position": [
         -80,
-        852
+        848
       ]
     },
     {
@@ -676,7 +679,7 @@
       "typeVersion": 3.4,
       "position": [
         1184,
-        852
+        848
       ]
     },
     {
@@ -768,7 +771,7 @@
       "typeVersion": 1.3,
       "position": [
         -1648,
-        1596
+        1600
       ]
     },
     {
@@ -786,7 +789,7 @@
       "typeVersion": 1,
       "position": [
         -528,
-        852
+        848
       ]
     },
     {
@@ -820,7 +823,7 @@
       "typeVersion": 2.3,
       "position": [
         -976,
-        852
+        848
       ]
     },
     {
@@ -843,7 +846,7 @@
       "typeVersion": 3.4,
       "position": [
         -1200,
-        852
+        848
       ]
     },
     {
@@ -944,7 +947,7 @@
       "typeVersion": 3.4,
       "position": [
         -1648,
-        1372
+        1376
       ]
     },
     {
@@ -976,7 +979,7 @@
       "typeVersion": 1.1,
       "position": [
         -1424,
-        852
+        848
       ]
     },
     {
@@ -1062,7 +1065,7 @@
       "typeVersion": 1.2,
       "position": [
         368,
-        852
+        848
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -1080,7 +1083,7 @@
       "typeVersion": 4.3,
       "position": [
         848,
-        1076
+        1072
       ],
       "id": "a7414ac2-0b32-4007-af51-968e941e89cf",
       "name": "Find_Contacts",
@@ -1102,7 +1105,7 @@
       "typeVersion": 1.3,
       "position": [
         976,
-        1076
+        1072
       ]
     },
     {
@@ -1122,7 +1125,7 @@
       "typeVersion": 1.3,
       "position": [
         592,
-        1076
+        1072
       ],
       "id": "68f343e3-3f36-4918-bf2d-65e5952f54f6",
       "name": "OpenAI Chat Model",
@@ -1143,8 +1146,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3,
       "position": [
-        712,
-        852
+        720,
+        848
       ],
       "id": "13b4420f-f3e2-4ccd-b543-9f275f064d82",
       "name": "Email To-Do Agent",
@@ -1165,8 +1168,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        1480,
-        1268
+        1488,
+        1264
       ],
       "id": "9e78bf61-9a66-4e48-9708-e611476ee06e",
       "name": "OpenAI Chat Model1",
@@ -1187,7 +1190,7 @@
       "typeVersion": 3,
       "position": [
         1408,
-        1044
+        1040
       ],
       "id": "bfd0e172-4ef3-4af3-8ae8-41a6b904180b",
       "name": "Meeting Overview"
@@ -1471,11 +1474,13 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate"
   },
   "staticData": {
     "node:New Transcript": {
@@ -1490,21 +1495,18 @@
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "6e95f4b1-565f-43e3-a68e-1dd18fbbb1e3",
-  "activeVersionId": "6e95f4b1-565f-43e3-a68e-1dd18fbbb1e3",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
