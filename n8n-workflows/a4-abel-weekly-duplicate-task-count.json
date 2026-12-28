@@ -1,10 +1,10 @@
 {
   "id": "OhnbjC2wOcN4EwTg",
-  "name": "Abel Dedupe Weekly Count",
+  "name": "[A4] Abel: Weekly Duplicate-Task Count",
   "active": true,
   "activeVersionId": "2e54514d-d66d-47d0-91d1-e594c607cfa1",
   "createdAt": "2026-11-26T01:13:31.876Z",
-  "updatedAt": "2026-12-21T21:02:00.645Z",
+  "updatedAt": "2026-12-27T21:58:56.936Z",
   "isArchived": false,
   "versionId": "2e54514d-d66d-47d0-91d1-e594c607cfa1",
   "triggerCount": 1,
@@ -182,7 +182,8 @@
   "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate"
   },
   "staticData": {
     "node:Monday 8am": {
