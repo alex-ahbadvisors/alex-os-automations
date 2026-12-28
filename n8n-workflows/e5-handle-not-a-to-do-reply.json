@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:15:47.705Z",
-  "createdAt": "2026-01-14T07:24:56.159Z",
   "id": "vumANB0XiaAxbjyu",
-  "name": "[5] Handle Not To-Do (Email)",
-  "active": false,
+  "name": "[E5] Handle \"Not a To-Do\" Reply",
+  "active": true,
+  "activeVersionId": "e1eec073-c3bd-4e1e-a434-f374fe46d377",
+  "createdAt": "2026-01-14T07:24:56.159Z",
+  "updatedAt": "2026-12-27T20:00:32.749Z",
   "isArchived": false,
+  "versionId": "e1eec073-c3bd-4e1e-a434-f374fe46d377",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -535,28 +538,28 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "e1eec073-c3bd-4e1e-a434-f374fe46d377",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
