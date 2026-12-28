@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:20:36.876Z",
-  "createdAt": "2025-10-24T15:56:08.291Z",
   "id": "Ka01FqAuhDXin0Kn",
-  "name": "Abel Error Handler",
-  "active": false,
+  "name": "[S7] Error Alerts (old; being replaced by S8)",
+  "active": true,
+  "activeVersionId": "4842e136-c71b-4e84-949a-69ef9052fc6a",
+  "createdAt": "2025-10-24T15:56:08.291Z",
+  "updatedAt": "2026-12-27T22:26:06.188Z",
   "isArchived": false,
+  "versionId": "4842e136-c71b-4e84-949a-69ef9052fc6a",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {},
@@ -282,30 +285,31 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "4842e136-c71b-4e84-949a-69ef9052fc6a",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
