@@ -177,7 +177,7 @@
       "parameters": {
         "authentication": "oAuth2",
         "operation": "get",
-        "id": "=868gvpep5",
+        "id": "868g137j8",
         "includeMarkdownDescription": true
       },
       "type": "n8n-nodes-base.clickUp",
@@ -721,6 +721,19 @@
       ],
       "id": "69a9f6e5-1177-4a46-96d3-e25f84a880a2",
       "name": "Prepare Missive Draft"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nconst md = String(item.markdown_description || '');\nconst cut = md.search(/^#+\\s*Short EA emails/im);\nif (cut < 0) throw new Error('SOP heading \"Short EA emails\" not found in 868g137j8. Check the ClickUp SOP.');\nreturn [{ json: { ...item, markdown_description: md.slice(0, cut).trim() } }];"
+      },
+      "name": "Pick Ack Rules",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3632,
+        -464
+      ],
+      "id": "e4-pick-ack-rules"
     }
   ],
   "connections": {
@@ -793,7 +806,7 @@
       "main": [
         [
           {
-            "node": "Follow Email Draft Agent",
+            "node": "Pick Ack Rules",
             "type": "main",
             "index": 0
           }
@@ -918,6 +931,17 @@
         [
           {
             "node": "Draft in Missive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Ack Rules": {
+      "main": [
+        [
+          {
+            "node": "Follow Email Draft Agent",
             "type": "main",
             "index": 0
           }

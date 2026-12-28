@@ -18,15 +18,19 @@ Workflow codes are the post-rename names (2026-12-27 checklist). Last checked ag
 | 868kwth55 | Networking Thank You | M4 | same | ok |
 | 868kwthkm | Prospect Discovery Recap Email Template | M4 | same | ok |
 | 868kwthvd | Intro & Referral Email Template | M4 | same | ok |
-| 868gvgnzd | [MERGED] How to create to-do shell from emails | E1 Capture Missive Emails | Tool: Fetch Prompt (clickup_id) | **stale**: merged 2026-10-22 into 868ehnmmh |
-| 868gvk32u | [MERGED] How to extract tasks from an email | E2 Post Email To-Dos | ClickUp get (Email To-Dos Prompt) | **stale**: merged 2026-10-22 into 868ehnmmh |
-| 868gvpep5 | [MERGED] How to draft an acknowledgement email | E4 Draft Ack Email | ClickUp get (Get Template) | **stale**: merged 2026-10-22 into 868g137j8 |
+| 868ehnmmh | How to Turn an Email into ClickUp Tasks | E1 (section "Prompt 1:" to "Prompt 2:"), E2 ("Prompt 2:" to "Outputs:") | E1: Tool: Fetch Prompt (clickup_id) → Pick Prompt 1; E2: ClickUp get (Email To-Dos Prompt) → Pick Prompt 2 | ok; keep the **Prompt 1:**, **Prompt 2:** and **Outputs:** headings, or E1/E2 stop with an error |
+| 868g137j8 | How to Acknowledge an Email | E4 Draft Ack Email | ClickUp get (Get Template) → Pick Ack Rules (everything before "Short EA emails") | ok; keep the **Short EA emails** heading, or E4 stops with an error |
+| 868gvgnzd | [MERGED] How to create to-do shell from emails | nothing (E1 moved to 868ehnmmh, 2026-12-27) | | stale; flagged again if anything reads it |
+| 868gvk32u | [MERGED] How to extract tasks from an email | nothing (E2 moved to 868ehnmmh, 2026-12-27) | | stale; flagged again if anything reads it |
+| 868gvpep5 | [MERGED] How to draft an acknowledgement email | nothing (E4 moved to 868g137j8, 2026-12-27) | | stale; flagged again if anything reads it |
 | 868hqgk20 | Catalog 3CV Emails Prompt | Classify 3CV (archived) | Tool: Fetch Prompt (clickup_id) | ok; drop when Classify 3CV loses its export tag |
 | 868g3w3y5 | not found in ClickUp | S7 Error Alerts (old) | link in the agent's system message | **stale**: task missing or no access; goes away when S7 is retired |
 
-## Open fix: the three merged email prompts
+## Merged SOPs: one section per step (2026-12-27)
 
-E1, E2 and E4 still read the pre-merge copies. Those copies now open with "Merged on 2026-10-22 into … Use that SOP; this copy is kept for reference only," and that line goes to the AI with the prompt. Edits made to the merged SOPs (868ehnmmh How to Turn an Email into ClickUp Tasks; 868g137j8 How to Acknowledge an Email) never reach the workflows. Pointing E1 and E2 at 868ehnmmh is a behavior change (one combined SOP replaces two separate prompts), so it needs its own PR and a check of the output format each step expects.
+The merged SOPs are written for people, so each workflow step cuts out only its own part before the AI sees it. A Code node finds the part by its heading; if the heading is renamed or removed, the run stops with "SOP section … not found" instead of sending the whole document. Rename a heading in ClickUp only together with the section names in E1, E2 or E4. Test: `scripts/tests/test-merged-prompt-sections.js`.
+
+Prompt 1 in 868ehnmmh still mentions Dex, which is retired. That is a content edit in ClickUp, for Alex.
 
 ## Not covered yet
 
