@@ -1,10 +1,10 @@
 {
   "id": "nHPVQi8FJIq1f1W1",
-  "name": "[7] Data table retention",
+  "name": "[S6] Data Table Cleanup",
   "active": true,
   "activeVersionId": "74ebf59c-dbcc-4c63-9c44-56f254139c89",
   "createdAt": "2026-12-18T21:53:02.682Z",
-  "updatedAt": "2026-12-21T21:02:26.301Z",
+  "updatedAt": "2026-12-27T22:15:27.019Z",
   "isArchived": false,
   "versionId": "74ebf59c-dbcc-4c63-9c44-56f254139c89",
   "triggerCount": 1,
@@ -1278,7 +1278,11 @@
   "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "staticData": {
     "node:Daily 03.30 New York": {
