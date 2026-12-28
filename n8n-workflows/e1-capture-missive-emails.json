@@ -1039,7 +1039,9 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "clickup_id": "868gvgnzd"
+            "clickup_id": "868ehnmmh",
+            "section": "Prompt 1:",
+            "section_end": "Prompt 2:"
           },
           "matchingColumns": [],
           "attemptToConvertTypes": false,
@@ -1048,6 +1050,26 @@
             {
               "id": "clickup_id",
               "displayName": "clickup_id",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "options": []
+            },
+            {
+              "id": "section",
+              "displayName": "section",
+              "type": "string",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "options": []
+            },
+            {
+              "id": "section_end",
+              "displayName": "section_end",
               "type": "string",
               "required": false,
               "defaultMatch": false,

@@ -301,7 +301,7 @@
       "parameters": {
         "authentication": "oAuth2",
         "operation": "get",
-        "id": "868gvk32u",
+        "id": "868ehnmmh",
         "includeMarkdownDescription": true
       },
       "type": "n8n-nodes-base.clickUp",
@@ -643,6 +643,19 @@
       "id": "be4ac630-db2d-4509-817b-28fe0e348ea9",
       "name": "Picker Join",
       "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nreturn [{ json: { ...item, markdown_description: pickSection(item.markdown_description, 'Prompt 2:', 'Outputs:') } }];"
+      },
+      "name": "Pick Prompt 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        -1552
+      ],
+      "id": "e2-pick-prompt-2"
     }
   ],
   "connections": {
@@ -781,7 +794,7 @@
       "main": [
         [
           {
-            "node": "Task Extractor Agent",
+            "node": "Pick Prompt 2",
             "type": "main",
             "index": 0
           }
@@ -879,6 +892,17 @@
         [
           {
             "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Prompt 2": {
+      "main": [
+        [
+          {
+            "node": "Task Extractor Agent",
             "type": "main",
             "index": 0
           }

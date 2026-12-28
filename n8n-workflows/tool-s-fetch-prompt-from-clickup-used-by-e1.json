@@ -199,6 +199,32 @@
         1344,
         128
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst req = $('Receive Prompt Request').first().json;\nconst item = $input.first().json;\nif (!req.section) return [{ json: item }];\nreturn [{ json: { ...item, content: pickSection(item.content, req.section, req.section_end), section: req.section } }];"
+      },
+      "name": "Pick Section (cache)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        -112
+      ],
+      "id": "fetch-prompt-pick-section-cache"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst req = $('Receive Prompt Request').first().json;\nconst item = $input.first().json;\nif (!req.section) return [{ json: item }];\nreturn [{ json: { ...item, content: pickSection(item.content, req.section, req.section_end), section: req.section } }];"
+      },
+      "name": "Pick Section (api)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        128
+      ],
+      "id": "fetch-prompt-pick-section-api"
     }
   ],
   "connections": {
@@ -258,6 +284,28 @@
         [
           {
             "node": "Get from SOP Cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Cached Prompt": {
+      "main": [
+        [
+          {
+            "node": "Pick Section (cache)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return API Prompt": {
+      "main": [
+        [
+          {
+            "node": "Pick Section (api)",
             "type": "main",
             "index": 0
           }

@@ -312,3 +312,10 @@
 - **References**: scripts, tests and docs now point at the new names. History entries above keep the names as they were. `test-crm-capture-identity.py` keeps the old paths where it reads an older commit.
 - **No import.** Nothing changes in n8n.
 - **Checks**: same results as main before the move. Pass: calendar rules, CRM identity, AP dedup, AR parse, AR nodes, R2/6 export, node versions. These fail on main too, unchanged: abel meeting pipeline (1 failure, 2 errors), abel task titles, daily brief contract (`timezone`), two `.cjs` tests that need `luxon`. Validator: the same 10 files with high findings as main.
+
+## Merged prompt repoint: E1, E2, E4 — 2026-12-27
+
+- E1 reads 868ehnmmh "Prompt 1:" through Tool | S Fetch Prompt (new optional inputs section, section_end; Pick Section nodes on both branches).
+- E2 reads 868ehnmmh "Prompt 2:" (new Code node Pick Prompt 2). E4 reads 868g137j8 minus "Short EA emails" (new Code node Pick Ack Rules).
+- S1 catalog lists both merged SOPs. Validator: 0 high on all five files. Test: scripts/tests/test-merged-prompt-sections.js (8/8).
+- Applied in n8n by hand (no import): pending.
