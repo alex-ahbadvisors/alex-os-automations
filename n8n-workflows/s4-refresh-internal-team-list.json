@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:20:04.443Z",
-  "createdAt": "2025-10-24T21:37:54.164Z",
   "id": "9OBn1bQ51pCNdSg6",
-  "name": "Index Internal Team",
+  "name": "[S4] Refresh Internal Team List",
   "active": true,
+  "activeVersionId": "c5ed796a-c184-44d8-98bd-4a1f31e1214f",
+  "createdAt": "2025-10-24T21:37:54.164Z",
+  "updatedAt": "2026-12-28T03:33:39.307Z",
   "isArchived": false,
+  "versionId": "c5ed796a-c184-44d8-98bd-4a1f31e1214f",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -375,36 +378,41 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": {
     "node:Schedule Trigger": {
-      "recurrenceRules": []
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "c5ed796a-c184-44d8-98bd-4a1f31e1214f",
-  "activeVersionId": "c5ed796a-c184-44d8-98bd-4a1f31e1214f",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
