@@ -32,32 +32,25 @@ const ACK_SOP = ['# Purpose', 'Ack fast.', '# Procedure', 'Step 5: draft the ack
 let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log('ok  ' + name); };
 
-t('tool: E1 gets only Prompt 1, without code fences', () => {
-  const req = { clickup_id: '868ehnmmh', section: 'Prompt 1:', section_end: 'Prompt 2:' };
+t('E1 reads 868ehnmmh and passes only Prompt 1 to the agent, without code fences', () => {
+  assert.strictEqual(node(E1, 'Fetch Email Shell Prompt').parameters.workflowInputs.value.clickup_id, '868ehnmmh');
+  assert.strictEqual(E1.connections['Fetch Email Shell Prompt'].main[0][0].node, 'Pick Prompt 1');
+  assert.strictEqual(E1.connections['Pick Prompt 1'].main[0][0].node, 'Email To-Do Agent');
+  // The tool returns ClickUp's plain text_content, or a cached copy that may be markdown.
   for (const sop of [EMAIL_SOP, EMAIL_SOP_PLAIN]) {
-    const r = run(node(TOOL, 'Pick Section (api)'), { clickup_id: '868ehnmmh', name: 'x', content: sop }, { 'Receive Prompt Request': req });
+    const r = run(node(E1, 'Pick Prompt 1'), { clickup_id: '868ehnmmh', name: 'x', content: sop, source: 'api' });
     assert.ok(r.content.includes('SHELL PROMPT BODY'));
     assert.ok(!r.content.includes('EXTRACT PROMPT BODY'));
     assert.ok(!r.content.includes('Step 1') && !r.content.includes('```'));
     assert.strictEqual(r.name, 'x');
   }
 });
-t('tool: no section means the whole task, as before', () => {
-  const r = run(node(TOOL, 'Pick Section (api)'), { content: EMAIL_SOP }, { 'Receive Prompt Request': { clickup_id: 'abc' } });
-  assert.strictEqual(r.content, EMAIL_SOP);
+t('a renamed heading fails the run instead of sending the whole SOP', () => {
+  assert.throws(() => run(node(E1, 'Pick Prompt 1'), { content: 'no prompts here' }), /not found/);
+  assert.throws(() => run(node(E2, 'Pick Prompt 2'), { markdown_description: '**Prompt 2: x**' }), /not found/);
 });
-t('tool: a renamed heading fails the run instead of sending the whole SOP', () => {
-  assert.throws(() => run(node(TOOL, 'Pick Section (api)'), { content: 'no prompts here' },
-    { 'Receive Prompt Request': { section: 'Prompt 1:', section_end: 'Prompt 2:' } }), /not found/);
-});
-t('tool: both return branches feed Pick Section', () => {
-  for (const src of ['Return Cached Prompt', 'Return API Prompt'])
-    assert.strictEqual(TOOL.connections[src].main[0][0].node, src.includes('Cached') ? 'Pick Section (cache)' : 'Pick Section (api)');
-  assert.strictEqual(node(TOOL, 'Pick Section (cache)').parameters.jsCode, node(TOOL, 'Pick Section (api)').parameters.jsCode);
-});
-t('E1 asks the tool for 868ehnmmh, Prompt 1', () => {
-  const v = node(E1, 'Fetch Email Shell Prompt').parameters.workflowInputs.value;
-  assert.deepStrictEqual(v, { clickup_id: '868ehnmmh', section: 'Prompt 1:', section_end: 'Prompt 2:' });
+t('Tool | S Fetch Prompt is unchanged', () => {
+  assert.ok(!TOOL.nodes.some(n => /^Pick/.test(n.name)));
 });
 t('E2 reads 868ehnmmh and passes only Prompt 2 to the agent', () => {
   assert.strictEqual(node(E2, 'Email To-Dos Prompt').parameters.id, '868ehnmmh');

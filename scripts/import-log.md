@@ -315,7 +315,7 @@
 
 ## Merged prompt repoint: E1, E2, E4 — 2026-12-27
 
-- E1 reads 868ehnmmh "Prompt 1:" through Tool | S Fetch Prompt (new optional inputs section, section_end; Pick Section nodes on both branches).
+- E1 reads 868ehnmmh "Prompt 1:" (new Code node Pick Prompt 1 after Fetch Email Shell Prompt; Tool | S Fetch Prompt unchanged).
 - E2 reads 868ehnmmh "Prompt 2:" (new Code node Pick Prompt 2). E4 reads 868g137j8 minus "Short EA emails" (new Code node Pick Ack Rules).
-- S1 catalog lists both merged SOPs. Validator: 0 high on all five files. Test: scripts/tests/test-merged-prompt-sections.js (8/8).
+- S1 catalog lists both merged SOPs. Validator: 0 high on all four files. Test: scripts/tests/test-merged-prompt-sections.js (6/6).
 - Applied in n8n by hand (no import): pending.

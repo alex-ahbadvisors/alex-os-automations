@@ -1039,9 +1039,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "clickup_id": "868ehnmmh",
-            "section": "Prompt 1:",
-            "section_end": "Prompt 2:"
+            "clickup_id": "868ehnmmh"
           },
           "matchingColumns": [],
           "attemptToConvertTypes": false,
@@ -1050,26 +1048,6 @@
             {
               "id": "clickup_id",
               "displayName": "clickup_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "options": []
-            },
-            {
-              "id": "section",
-              "displayName": "section",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "options": []
-            },
-            {
-              "id": "section_end",
-              "displayName": "section_end",
               "type": "string",
               "required": false,
               "defaultMatch": false,
@@ -1216,6 +1194,19 @@
       ],
       "id": "bfd0e172-4ef3-4af3-8ae8-41a6b904180b",
       "name": "Meeting Overview"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nreturn [{ json: { ...item, content: pickSection(item.content, 'Prompt 1:', 'Prompt 2:') } }];"
+      },
+      "name": "Pick Prompt 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e1-pick-prompt-1",
+      "position": [
+        480,
+        1008
+      ]
     }
   ],
   "connections": {
@@ -1422,7 +1413,7 @@
       "main": [
         [
           {
-            "node": "Email To-Do Agent",
+            "node": "Pick Prompt 1",
             "type": "main",
             "index": 0
           }
@@ -1489,6 +1480,17 @@
         [
           {
             "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Prompt 1": {
+      "main": [
+        [
+          {
+            "node": "Email To-Do Agent",
             "type": "main",
             "index": 0
           }

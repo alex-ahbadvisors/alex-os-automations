@@ -18,7 +18,7 @@ Workflow codes are the post-rename names (2026-12-27 checklist). Last checked ag
 | 868kwth55 | Networking Thank You | M4 | same | ok |
 | 868kwthkm | Prospect Discovery Recap Email Template | M4 | same | ok |
 | 868kwthvd | Intro & Referral Email Template | M4 | same | ok |
-| 868ehnmmh | How to Turn an Email into ClickUp Tasks | E1 (section "Prompt 1:" to "Prompt 2:"), E2 ("Prompt 2:" to "Outputs:") | E1: Tool: Fetch Prompt (clickup_id, section, section_end); E2: ClickUp get (Email To-Dos Prompt) → Pick Prompt 2 | ok; keep the **Prompt 1:**, **Prompt 2:** and **Outputs:** headings, or E1/E2 stop with an error |
+| 868ehnmmh | How to Turn an Email into ClickUp Tasks | E1 (section "Prompt 1:" to "Prompt 2:"), E2 ("Prompt 2:" to "Outputs:") | E1: Tool: Fetch Prompt (clickup_id) → Pick Prompt 1; E2: ClickUp get (Email To-Dos Prompt) → Pick Prompt 2 | ok; keep the **Prompt 1:**, **Prompt 2:** and **Outputs:** headings, or E1/E2 stop with an error |
 | 868g137j8 | How to Acknowledge an Email | E4 Draft Ack Email | ClickUp get (Get Template) → Pick Ack Rules (everything before "Short EA emails") | ok; keep the **Short EA emails** heading, or E4 stops with an error |
 | 868gvgnzd | [MERGED] How to create to-do shell from emails | nothing (E1 moved to 868ehnmmh, 2026-12-27) | | stale; flagged again if anything reads it |
 | 868gvk32u | [MERGED] How to extract tasks from an email | nothing (E2 moved to 868ehnmmh, 2026-12-27) | | stale; flagged again if anything reads it |
