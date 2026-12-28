@@ -325,3 +325,12 @@
 - Tool | S Fetch Prompt has a passthrough trigger, so n8n ignores the clickup_id typed into E1's Fetch Email Shell Prompt call (the field is hidden in the editor) and sends the incoming item instead. That item (Existing Meeting Note) has no clickup_id, so the prompt E1 has been receiving needs checking in a recent run.
 - New Set node Set Prompt ID (clickup_id = 868ehnmmh, only that field, execute once) between Existing Meeting Note and Fetch Email Shell Prompt.
 - Applied in n8n by hand: pending.
+
+## [C7] Detect Conflicting Events — drop-ins, sessions, unaccepted invites, local times — 2026-12-28
+
+- **JSON file**: `n8n-workflows/c7-detect-conflicting-events.json` (n8n id `uNIjdqx6h0673jzU`). Built by `scripts/build-calendar-workflows.py` (`patch_r2d`, mark "R2d attendance 2026-12-28"); logic in `n8n/code-nodes/c7-attendance.js`.
+- **Why**: Alex, 12/28. Four of the six CES conflict posts from 12/24 to 12/28 were false alarms: a reservation beside its own lunch, a 1:1 inside a 2.5-hour meet & greet, an invite Alex hadn't accepted, and a VIP party. Times printed in UTC.
+- **Decisions (Alex)**: a drop-in conflicts only when less than 30 min of it is left free; unaccepted invites never block time, conferences or not.
+- **Validator**: 0 high, 1 medium (P016 on the fallback `toLocaleString`; both calls pass a timeZone, so it's a false positive).
+- **Tests**: `scripts/tests/test_calendar_rules.py`, new `test_r2d_attendance` (15 checks, synthetic copies of the six flags). Same pre-existing failures as main, minus one (C7 rebuild sync now passes). The remaining 27 are drift between live exports and the build script in C1, C2, C3, C6 and D1, and aren't part of this change.
+- **Go-live**: paste the two Code nodes by hand (Normalize Trigger, Compute Conflicts); steps at the tailnet page `2026-12-28-c7-attendance/`. No new nodes, no wiring.

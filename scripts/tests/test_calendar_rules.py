@@ -2258,6 +2258,92 @@ def test_dst():
     check(out[2] == "9:00 AM", "DST round-trip formats 9:00 AM", str(out))
 
 
+def test_r2d_attendance():
+    """R2d attendance (2026-12-28): fixed / session / drop-in, unaccepted invites,
+    reservation duplicates and local-time display. Synthetic copies of the six
+    CES 2027 flags Alex reviewed; no real names."""
+    if not HAS_C2:
+        return
+    r2d = load("c7-detect-conflicting-events.json")
+    comp = code_of(r2d, "Compute Conflicts")
+    norm = code_of(r2d, "Normalize Trigger")
+    TZ = "America/Los_Angeles"
+
+    def pt(day, hhmm):
+        return "%sT%s:00-08:00" % (day, hhmm)
+
+    def cev(eid, title, day, s, e, **kw):
+        x = ev(eid, title, pt(day, s), pt(day, e), **kw)
+        x["start"]["timeZone"] = TZ
+        x["end"]["timeZone"] = TZ
+        return x
+
+    def conflicts_for(trig, others, vars=None):
+        ctx = {"trigId": trig["id"], "trigTitle": trig["summary"], "trigStartRaw": trig["start"]["dateTime"],
+               "trigEndRaw": trig["end"]["dateTime"], "processTrigger": True}
+        out, _ = run(comp, nodes={"Normalize Trigger": [ctx]}, inp=[trig] + others, vars=vars or {})
+        return out[0]["json"]
+
+    d1, d2 = "2027-01-06", "2027-01-07"
+    # 1. A reservation for the same meal is one event.
+    lunch = cev("l1", "AHB | CES Lunch at Golden Dumpling", d2, "13:15", "14:30")
+    res = cev("r1", "Reservation at Golden Dumpling Vegas", d2, "13:15", "15:15")
+    j = conflicts_for(lunch, [res])
+    check(j["conflictCount"] == 0, "R2d: a reservation for the same meal is not a conflict", json.dumps(j["conflicts"]))
+    j = conflicts_for(res, [lunch])
+    check(j["conflictCount"] == 0, "R2d: the reservation as trigger is not a conflict either")
+    # 2. A 1:1 against a long meet & greet: the drop-in has time left, no conflict.
+    one = cev("o1", "Acme x AHB Advisors | CES 1:1", d1, "08:30", "09:00")
+    mg = cev("m1", "Coffee Meet & Greet @ CES 2027", d1, "08:30", "11:00")
+    check(conflicts_for(one, [mg])["conflictCount"] == 0, "R2d: a 1:1 inside a long meet & greet is not a conflict")
+    # 3. An invite Alex has not accepted never blocks time.
+    arcade = cev("a1", "Arcade Co - Invitation", d1, "15:00", "15:30",
+                 attendees=[{"email": "alex@ahbadvisors.com", "self": True, "responseStatus": "needsAction"},
+                            {"email": "host@arcade.example", "responseStatus": "accepted"}])
+    coffee = cev("c1", "Coffee | Alex + Guest", d1, "14:45", "15:15")
+    check(conflicts_for(coffee, [arcade])["conflictCount"] == 0, "R2d: an unaccepted invite is not a conflict")
+    out, _ = run(norm, inp=[arcade])
+    o = out["json"] if isinstance(out, dict) else out[0]["json"]
+    check(o["processTrigger"] is False and o["skipReason"] == "not accepted", "R2d: an unaccepted invite never triggers", json.dumps(o))
+    # 4. A coffee during a VIP party and a lunch (plus its reservation): only the lunch conflicts.
+    vip = cev("v1", "Creative Co VIP Exclusive @CES2027", d1, "10:30", "14:30")
+    amaya = cev("al", "AHB | Lunch at Casa Verde Modern Mexican", d1, "12:15", "13:30")
+    amres = cev("ar", "Reservation at Casa Verde Modern Mexican", d1, "12:15", "14:15")
+    c2 = cev("c2", "Coffee | AHB + Guest Two", d1, "13:00", "13:30")
+    j = conflicts_for(c2, [vip, amaya, amres])
+    titles = [c["title"] for c in j["conflicts"]]
+    check(titles == ["AHB | Lunch at Casa Verde Modern Mexican"], "R2d: only the lunch conflicts with the coffee", str(titles))
+    # 5. A seated breakfast against a client call stays a conflict.
+    bk = cev("b1", "Innovation Series Breakfast at CES 2027", d2, "07:30", "09:00")
+    call = cev("k1", "[Client] Weekly catchup", d2, "08:00", "08:30")
+    check(conflicts_for(bk, [call])["conflictCount"] == 1, "R2d: a breakfast against a client call is still a conflict")
+    # 6. A drop-in with too little time left is a conflict, with a note.
+    hh = cev("h1", "Happy Hour at the Lounge", d1, "17:00", "18:00")
+    m1 = cev("x1", "Partner meeting", d1, "17:00", "17:45")
+    j = conflicts_for(m1, [hh])
+    check(j["conflictCount"] == 1 and "15 min free" in j["slackSummary"], "R2d: a drop-in with 15 min left is a conflict, noted", j["slackSummary"])
+    check(conflicts_for(m1, [hh], vars={"R2d_Dropin_Min_Stay_Min": "10"})["conflictCount"] == 0,
+          "R2d: the minimum stay comes from R2d_Dropin_Min_Stay_Min")
+    # Two drop-ins never conflict; two sessions do.
+    p1 = cev("p1", "Opening Night Party", d1, "19:00", "22:00")
+    p2 = cev("p2", "Agency Reception", d1, "20:00", "23:00")
+    check(conflicts_for(p1, [p2])["conflictCount"] == 0, "R2d: two drop-ins never conflict")
+    s1 = cev("s1", "Keynote: Retail Media", d2, "10:00", "11:00")
+    s2 = cev("s2", "Panel: CTV Measurement", d2, "10:30", "11:30")
+    check(conflicts_for(s1, [s2])["conflictCount"] == 1, "R2d: two sessions conflict (pick one)")
+    # Times print in the event's own zone, with the zone named.
+    j = conflicts_for(bk, [call])
+    check("Thu, Jan 7, 7:30 AM PST" in j["slackSummary"], "R2d: times print in the event's own time zone", j["slackSummary"])
+    # An event with no time zone prints in Eastern, named.
+    e1 = ev("e1", "Client call", "2027-01-11T10:00:00-05:00", "2027-01-11T10:30:00-05:00")
+    e2 = ev("e2", "Other call", "2027-01-11T10:15:00-05:00", "2027-01-11T10:45:00-05:00")
+    j = conflicts_for(e1, [e2])
+    check("10:00 AM EST" in j["slackSummary"] and j["conflictCount"] == 1, "R2d: no time zone prints Eastern", j["slackSummary"])
+    # A 'Drinks with' meeting is a person, not a drop-in.
+    dr = cev("d1", "Drinks with a prospect", d1, "17:00", "18:00")
+    check(conflicts_for(m1, [dr])["conflictCount"] == 1, "R2d: drinks with a person stays fixed")
+
+
 def main():
     if shutil.which("node") is None:
         print("SKIP: node not installed")
@@ -2268,7 +2354,7 @@ def main():
         print("C2 not in this checkout: C2 and R2d checks skipped")
     v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c,
                 test_v2_untyped_list_off) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
-        ((test_v2_review_fixes,) if HAS_C2 else ())
+        ((test_v2_review_fixes, test_r2d_attendance) if HAS_C2 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
               test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
               test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,

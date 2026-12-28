@@ -611,6 +611,7 @@ BRIEF_COMMIT_CONTENT = (
 R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
 R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
 R2D_HOLD_MARK = "R2d hold skip 2026-12-25"
+R2D_ATTEND_MARK = "R2d attendance 2026-12-28"
 
 
 def patch_r2d(wf):
@@ -686,6 +687,110 @@ def patch_r2d(wf):
         code["jsCode"] = code["jsCode"].replace(
             "let pre = 'Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';",
             "let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';")
+    with open(os.path.join(REPO, "n8n", "code-nodes", "c7-attendance.js"), encoding="utf-8") as fh:
+        ATTEND_JS = fh.read()
+    # 2026-12-28 (Alex): conferences have three ways of attending. Fixed events (1:1s,
+    # meals, calls) hold the whole span; sessions (keynotes, panels) too; drop-ins
+    # (parties, receptions, happy hours, meet & greets, booths) are come-and-go and
+    # conflict only when less than R2d_Dropin_Min_Stay_Min (default 30) of them is
+    # left free. Invites Alex has not accepted never block time. A restaurant
+    # reservation for the same meal is the same event. Times print in the event's
+    # own time zone (n8n Cloud runs in UTC). Keyword lists: n8n variables
+    # R2d_Dropin_Keywords / R2d_Session_Keywords (comma-separated).
+    unaccepted_fn = (
+        "const ALEX_ADDR = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com',\n"
+        "  'alexander.brownstein@mastercard.com'];\n"
+        "// Alex is invited but has not answered (every Alex address on the invite says needsAction).\n"
+        "function isUnaccepted(e) {\n"
+        "  const atts = Array.isArray((e || {}).attendees) ? e.attendees : [];\n"
+        "  const me = atts.filter(a => a && (a.self === true || ALEX_ADDR.includes(String(a.email || '').toLowerCase())));\n"
+        "  return me.length > 0 && me.every(a => a.responseStatus === 'needsAction');\n"
+        "}\n")
+    if R2D_ATTEND_MARK not in norm["jsCode"]:
+        old = "const processTrigger = !trigHold"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger attendance anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old,
+            "// " + R2D_ATTEND_MARK + ": an invite Alex has not accepted never blocks time.\n" + unaccepted_fn +
+            "const trigUnaccepted = isUnaccepted(trig);\n"
+            "const processTrigger = !trigUnaccepted && !trigHold")
+        old = "skipReason: isAllDayTrigger ?"
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger skipReason anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = norm["jsCode"].replace(old, "skipReason: trigUnaccepted ? 'not accepted' : isAllDayTrigger ?")
+    if R2D_ATTEND_MARK not in comp["jsCode"]:
+        old_fmt = (
+            "function fmt(dt) {\n"
+            "  try {\n"
+            "    return new Date(dt).toLocaleString('en-US', {\n"
+            "      weekday: 'short', month: 'short', day: 'numeric',\n"
+            "      hour: 'numeric', minute: '2-digit', hour12: true\n"
+            "    });\n"
+            "  } catch (e) { return String(dt || ''); }\n"
+            "}\n"
+            "const trigStartFmt = fmt(trigStart);\n")
+        if comp["jsCode"].count(old_fmt) != 1:
+            sys.exit("[R2d] Compute Conflicts fmt anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old_fmt,
+            "// " + R2D_ATTEND_MARK + ": n8n Cloud runs in UTC, so name the zone: the event's own\n"
+            "// (Google's start.timeZone), else the trigger's, else Eastern.\n"
+            "const DISPLAY_TZ = 'America/New_York';\n"
+            "function fmt(dt, tz) {\n"
+            "  const opts = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',\n"
+            "    hour12: true, timeZone: tz || DISPLAY_TZ, timeZoneName: 'short' };\n"
+            "  try { return new Date(dt).toLocaleString('en-US', opts); }\n"
+            "  catch (e) {\n"
+            "    try { return new Date(dt).toLocaleString('en-US', Object.assign(opts, { timeZone: DISPLAY_TZ })); }\n"
+            "    catch (e2) { return String(dt || ''); }\n"
+            "  }\n"
+            "}\n"
+            "function tzOf(e) { return ((e || {}).start || {}).timeZone || ''; }\n"
+            "const trigEv = $input.all().map(i => i.json || {}).find(e => e.id && e.id === ctx.trigId) || {};\n"
+            "const trigTz = tzOf(trigEv);\n"
+            "const trigStartFmt = fmt(trigStart, trigTz);\n")
+        old = "const conflicts = [];\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts list anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, old + "const cands = [];\n")
+        old = "  if (evDeclined) continue;\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts declined anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, old +
+            "  // " + R2D_ATTEND_MARK + ": an invite Alex has not accepted never blocks time.\n"
+            "  if (isUnaccepted(ev)) continue;\n")
+        old = ("  conflicts.push({\n"
+               "    title,\n"
+               "    start: (ev.start && (ev.start.dateTime || ev.start.date)) || '',\n"
+               "    end: (ev.end && (ev.end.dateTime || ev.end.date)) || '',\n"
+               "    startFmt: fmt((ev.start && (ev.start.dateTime || ev.start.date)) || ''),\n"
+               "    endFmt: fmt((ev.end && (ev.end.dateTime || ev.end.date)) || ''),\n")
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts push anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "  cands.push({\n"
+            "    ev, evStart, evEnd,\n"
+            "    title,\n"
+            "    start: (ev.start && (ev.start.dateTime || ev.start.date)) || '',\n"
+            "    end: (ev.end && (ev.end.dateTime || ev.end.date)) || '',\n"
+            "    startFmt: fmt((ev.start && (ev.start.dateTime || ev.start.date)) || '', tzOf(ev) || trigTz),\n"
+            "    endFmt: fmt((ev.end && (ev.end.dateTime || ev.end.date)) || '', tzOf(ev) || trigTz),\n")
+        old = "// Stable machine key embedded in the task NAME"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts key anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old, ATTEND_JS + "\n" + old)
+        old = "const conflicts = [];\n"
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "// " + R2D_ATTEND_MARK + "\n" + unaccepted_fn + old, 1)
+        old = "const slackLines = conflicts.map(c => `\\u2022 ${c.title} (${c.startFmt} - ${c.endFmt})`);"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts slack-lines anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "const slackLines = conflicts.map(c => `\\u2022 ${c.title} (${c.startFmt} - ${c.endFmt})${c.note ? ' \\u2014 ' + c.note : ''}`);")
+        old = "  return `- ${c.title} [${c.startFmt} - ${c.endFmt}]${who}`;"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts task-lines anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "  return `- ${c.title} [${c.startFmt} - ${c.endFmt}]${who}${c.note ? ' (' + c.note + ')' : ''}`;")
     conns = wf["connections"]
     conns["Merge Write Branches"] = {"main": [[]]}
     conns["Create Conflict Task"] = {"main": [[{"node": "Notify Slack", "type": "main", "index": 0}]]}
