@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-06-07T00:36:03.103Z",
-  "createdAt": "2026-03-03T20:32:57.115Z",
   "id": "px4KEp6PfQUBHzQ5",
-  "name": "Index Missive Labels",
+  "name": "[S5] Refresh Missive Label List",
   "active": true,
+  "activeVersionId": "77a8c9b4-407a-4fc7-a86a-d3bb0b71b1a8",
+  "createdAt": "2026-03-03T20:32:57.115Z",
+  "updatedAt": "2026-12-27T22:14:11.702Z",
   "isArchived": false,
+  "versionId": "77a8c9b4-407a-4fc7-a86a-d3bb0b71b1a8",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -395,25 +398,29 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate"
   },
   "staticData": {
     "node:Hourly Trigger on 39 minute": {
-      "recurrenceRules": []
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
     }
   },
   "meta": null,
-  "versionId": "77a8c9b4-407a-4fc7-a86a-d3bb0b71b1a8",
-  "activeVersionId": "77a8c9b4-407a-4fc7-a86a-d3bb0b71b1a8",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
