@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-08-06T05:52:01.460Z",
-  "createdAt": "2026-08-05T22:06:04.785Z",
   "id": "nQ0MI4Z3sKt6tAtr",
-  "name": "[R6] AP Invoices (Reimbursable / Non-Reimbursable / Personal)",
+  "name": "[F1] AP Invoices → ClickUp",
   "active": true,
+  "activeVersionId": "38be9f9b-f78d-4cad-9af3-4d4d8d1412d7",
+  "createdAt": "2026-08-05T22:06:04.785Z",
+  "updatedAt": "2026-12-27T21:51:27.000Z",
   "isArchived": false,
+  "versionId": "38be9f9b-f78d-4cad-9af3-4d4d8d1412d7",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -12,15 +15,15 @@
         "path": "a1f0c3d2-ap01-4b8e-9c6a-ap0invoices01",
         "options": {}
       },
-      "id": "344c9897-5d9f-43f5-bb03-408df14e8ac3",
+      "id": "7c9c4a52-5f86-443e-ba97-f8f4e543147d",
       "name": "Missive Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        2128,
-        0
+        6048,
+        -1216
       ],
-      "webhookId": "a1f0c3d2-ap01-4b8e-9c6a-ap0invoices01"
+      "webhookId": "8e543aa3-178b-46ce-9c51-8dd1ffb4f93a"
     },
     {
       "parameters": {
@@ -48,13 +51,13 @@
         },
         "options": {}
       },
-      "id": "275f2926-846b-41a5-ae96-57e754cbfd91",
+      "id": "da104e40-2446-460f-b6af-4e6e3e91b2de",
       "name": "Set Trigger Context",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2352,
-        0
+        6272,
+        -1216
       ]
     },
     {
@@ -84,13 +87,13 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "1ed57aaa-030f-431b-b487-9de1410427b0",
+      "id": "71ccbf94-a167-4c11-a016-2eb53a7d2963",
       "name": "Merge Routes",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3472,
-        0
+        7392,
+        -1312
       ]
     },
     {
@@ -100,13 +103,13 @@
         "genericAuthType": "httpBearerAuth",
         "options": {}
       },
-      "id": "a1477bc0-9583-4129-95b0-c3c3b4a8c286",
+      "id": "f53628ab-42b6-436a-b918-764c7b634ad3",
       "name": "Missive Get Messages",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3248,
-        0
+        7168,
+        -1312
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -129,13 +132,13 @@
         },
         "options": {}
       },
-      "id": "7bffc1f2-a2ef-4d28-8942-8caa2754b479",
+      "id": "3541b7bb-ee6e-4a0b-b0e6-55d41615363b",
       "name": "Build Extraction Input",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4368,
-        0
+        8288,
+        -1312
       ]
     },
     {
@@ -149,13 +152,13 @@
           "timeout": 120000
         }
       },
-      "id": "500ec24a-daa2-4033-a194-735b00a4888b",
+      "id": "1bb28217-76b4-46b5-bbf2-0a4614e8e02b",
       "name": "OpenAI Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        4600,
-        224
+        8520,
+        -1080
       ],
       "credentials": {
         "openAiApi": {
@@ -169,13 +172,13 @@
         "schemaType": "manual",
         "inputSchema": "{\"type\": \"object\", \"properties\": {\"Vendor Name\": {\"type\": \"string\"}, \"Invoice Amount\": {\"type\": \"number\"}, \"Currency\": {\"type\": \"string\", \"enum\": [\"USD\", \"EUR\", \"GBP\", \"JPY\", \"AUD\", \"CAD\", \"CHF\", \"CNY\", \"NZD\"]}, \"Due Date\": {\"type\": \"string\", \"format\": \"date\"}, \"Product/Service Detail\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"Multiple Payment Due Dates\": {\"type\": \"string\", \"enum\": [\"yes\", \"no\"]}, \"Payment Details\": {\"type\": \"string\"}, \"Additional Context\": {\"type\": \"string\"}}, \"required\": [\"Vendor Name\", \"Invoice Amount\", \"Currency\", \"Due Date\"]}"
       },
-      "id": "a5d9c1b0-c970-4c44-83d8-cd56435188a8",
+      "id": "d18d6c9a-38ee-4d6d-bebe-7bfca0a9af9e",
       "name": "Invoice Output Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        4728,
-        224
+        8648,
+        -1080
       ]
     },
     {
@@ -185,13 +188,13 @@
         "hasOutputParser": true,
         "options": {}
       },
-      "id": "91a77919-a074-4e61-bd95-4142074b955b",
+      "id": "d5d405b2-bad7-48f4-b055-190a94568c90",
       "name": "Extract Invoice",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        4592,
-        0
+        8512,
+        -1312
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -212,13 +215,13 @@
           "status": "update required"
         }
       },
-      "id": "fb2828da-00e8-45fe-8f5d-1349a292e172",
+      "id": "2f85b579-0ca8-49db-8f72-224e781a980a",
       "name": "Create AP Task",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        4944,
-        0
+        8864,
+        -1312
       ],
       "credentials": {
         "clickUpOAuth2Api": {
@@ -234,13 +237,13 @@
         "id": "={{ $('Create AP Task').first().json.id }}",
         "updateFields": {}
       },
-      "id": "289fd98b-d69c-411c-91a1-57e5e20d284a",
+      "id": "840002c3-cea4-474e-9815-e7a948a859de",
       "name": "Update AP Custom Fields",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        5392,
-        0
+        9312,
+        -1312
       ],
       "credentials": {
         "clickUpOAuth2Api": {
@@ -253,13 +256,13 @@
       "parameters": {
         "jsCode": "// Build one item per attachment across all fetched messages.\nlet msgs = [];\ntry { msgs = $('Missive Get Messages').first().json.messages || []; } catch (e) { msgs = []; }\nconst vendor = (() => { try { return $('Extract Invoice').first().json.output['Vendor Name'] || 'Vendor'; } catch (e) { return 'Vendor'; } })();\nconst today = $now.toFormat('yyyy-MM-dd');\nconst out = [];\nfor (const m of msgs) {\n  const atts = m.attachments || [];\n  for (const a of atts) {\n    if (!a.url && !a.download_url) continue;\n    const fileName = a.filename || a.name || 'attachment';\n    out.push({ json: {\n      attachmentUrl: a.download_url || a.url,\n      driveFileName: '[' + today + '] ' + vendor + ' - ' + fileName + ' - Invoice.pdf'\n    }});\n  }\n}\nreturn out;"
       },
-      "id": "ccfc9d22-5c10-4c0a-9104-0084e480eddf",
+      "id": "7338a293-1ed9-4842-9802-93509b474368",
       "name": "Split Attachments",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5616,
-        0
+        9536,
+        -1312
       ],
       "alwaysOutputData": true
     },
@@ -276,13 +279,13 @@
           }
         }
       },
-      "id": "dcdc66e5-8109-4283-bd17-abc37be469fa",
+      "id": "1ccf4d3c-8c44-4317-9510-365d069a9169",
       "name": "Download Attachment",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        5840,
-        0
+        9760,
+        -1312
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -309,13 +312,13 @@
         },
         "options": {}
       },
-      "id": "52f4d0a1-3758-44b1-a485-b2fb87016ebe",
+      "id": "a89a009b-18f0-431a-937d-15bcc24a7a3e",
       "name": "Upload To Drive",
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        6064,
-        0
+        9984,
+        -1408
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -350,10 +353,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        6064,
-        200
+        9984,
+        -1216
       ],
-      "id": "ap-attach-http",
+      "id": "1713ae62-7f10-4b77-9164-680f09f97fcf",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -365,20 +368,20 @@
       "parameters": {
         "method": "POST",
         "url": "https://public.missiveapp.com/v1/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Set Trigger Context').item.json.conversationId }}\",\n    \"organization\": \"c7be17b4-c416-4d3a-b20d-62a89a261016\",\n    \"add_shared_labels\": [\"{{ $('Merge Routes').item.json.apLabelId }}\"],\n    \"notification\": { \"title\": \"AP Invoice\", \"body\": \"Classified + ClickUp task created\" },\n    \"markdown\": \"AP invoice \\u2014 classified as **{{ $('Merge Routes').item.json.clickupType }}**; ClickUp task created.\"\n  }\n}",
-        "options": {},
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth"
+        "options": {}
       },
-      "id": "06ad62ab-9e0d-4bbc-afcc-21f00daf869c",
+      "id": "9158536f-e548-4fe8-ad4d-c44298b4cb31",
       "name": "Apply AP Label",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        6512,
-        0
+        10208,
+        -1216
       ],
       "executeOnce": true,
       "credentials": {
@@ -392,13 +395,13 @@
       "parameters": {
         "jsCode": "// Pick the invoice PDF: first PDF-ish attachment across all fetched messages.\n// Always outputs exactly one item so the linear spine never breaks; if no PDF\n// is found, pdfUrl is '' and the downstream download/extract are skipped-safe\n// (they run best-effort and the extractor falls back to the email body).\nlet msgs = [];\ntry { msgs = $('Missive Get Messages').first().json.messages || []; } catch (e) { msgs = []; }\nlet pdfUrl = '';\nlet pdfName = '';\nfor (const m of msgs) {\n  const atts = (m && m.attachments) || [];\n  for (const a of atts) {\n    if (!a) continue;\n    const url = a.download_url || a.url;\n    if (!url) continue;\n    const fn = String(a.filename || a.name || '').toLowerCase();\n    const mt = String(a.media_type || a.content_type || a.mime_type || '').toLowerCase();\n    const isPdf = fn.endsWith('.pdf') || mt.includes('pdf');\n    if (isPdf) { pdfUrl = url; pdfName = a.filename || a.name || 'invoice.pdf'; break; }\n  }\n  if (pdfUrl) break;\n}\nreturn [{ json: { pdfUrl, pdfName, hasPdf: Boolean(pdfUrl) } }];"
       },
-      "id": "981ea89f-6e97-4208-8b42-489797b8d44c",
+      "id": "2e5cf142-ad0f-4a6f-8272-f2c7809a77fb",
       "name": "Select Invoice PDF",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3696,
-        0
+        7616,
+        -1312
       ],
       "alwaysOutputData": true
     },
@@ -415,13 +418,13 @@
           }
         }
       },
-      "id": "6f6e29b2-7133-4986-a34b-a6cbf3fc590b",
+      "id": "b9a241d6-9847-4cd2-93bd-55e1874d08f1",
       "name": "Download Invoice PDF",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3920,
-        0
+        7840,
+        -1312
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -440,13 +443,13 @@
         "operation": "pdf",
         "options": {}
       },
-      "id": "af142c33-3091-47d0-9dc5-31b20fb13698",
+      "id": "92c7e54a-3d5b-4f71-8fdf-fb57a361998e",
       "name": "Extract Invoice PDF Text",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
       "position": [
-        4144,
-        0
+        8064,
+        -1312
       ],
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
@@ -463,15 +466,15 @@
         "text": "=:receipt: *AP invoice needs review before it's actioned*\n*Vendor:* {{ $('Extract Invoice').item.json.output['Vendor Name'] }}\n*Amount:* {{ $('Extract Invoice').item.json.output['Invoice Amount'] }} {{ $('Extract Invoice').item.json.output.Currency }}\n*Due:* {{ $('Extract Invoice').item.json.output['Due Date'] }}\n*Type:* {{ $('Merge Routes').item.json.clickupType }}\n*ClickUp task:* {{ $json.url || ('https://app.clickup.com/t/' + $json.id) }}\n*Email:* {{ $('Set Trigger Context').item.json.conversationUrl }}\n_Status: *update required* (review hold) — verify vendor/amount/due before moving it forward._",
         "otherOptions": {}
       },
-      "id": "5e1c3f54-e0f6-4c10-b255-58c0fad0d818",
+      "id": "cd893a3a-dd7e-4fb5-9191-7bb17361bc15",
       "name": "Slack Confirm AP",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        5168,
-        0
+        9088,
+        -1312
       ],
-      "webhookId": "fc355ba6-74e2-4261-9a1d-fb6b1864d57b",
+      "webhookId": "6e1ef9d5-0434-456a-91a0-df1f043c1c92",
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
@@ -491,10 +494,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        2576,
-        0
+        6496,
+        -1216
       ],
-      "id": "ap-dedup-lookup",
+      "id": "9610c927-2524-44d2-b18c-9472a99c36f1",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -511,16 +514,17 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2800,
-        0
+        6720,
+        -1216
       ],
-      "id": "ap-dedup-check"
+      "id": "126bdfe9-4dbe-402c-85b5-d3bce1a9c41a"
     },
     {
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -544,10 +548,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3024,
-        0
+        6944,
+        -1216
       ],
-      "id": "ap-dedup-if"
+      "id": "9d71df9c-a94c-44f8-a2af-6314fad30a60"
     },
     {
       "parameters": {},
@@ -555,10 +559,10 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        3248,
-        200
+        7168,
+        -1120
       ],
-      "id": "ap-dedup-skip"
+      "id": "d146368e-3c03-4722-a62e-cbbe52e1ce5d"
     }
   ],
   "connections": {
@@ -795,25 +799,23 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
-    "errorWorkflow": "R13PnWNc00iTwmk7",
-    "timezone": "America/New_York"
+    "binaryMode": "separate",
+    "errorWorkflow": "R13PnWNc00iTwmk7"
   },
   "staticData": null,
   "meta": null,
-  "versionId": "73de0c78-c536-4db0-be7d-a595d020c338",
-  "activeVersionId": "73de0c78-c536-4db0-be7d-a595d020c338",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
