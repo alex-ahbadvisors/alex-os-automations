@@ -1,10 +1,10 @@
 {
   "id": "uNIjdqx6h0673jzU",
-  "name": "[R2d] Detect Conflicting Events",
+  "name": "[C7] Detect Conflicting Events",
   "active": true,
   "activeVersionId": "94ddbbcc-6ef8-473a-8d01-9f40304e154d",
   "createdAt": "2026-08-05T02:34:45.024Z",
-  "updatedAt": "2026-12-27T02:54:02.268Z",
+  "updatedAt": "2026-12-27T21:48:33.273Z",
   "isArchived": false,
   "versionId": "94ddbbcc-6ef8-473a-8d01-9f40304e154d",
   "triggerCount": 2,
@@ -572,11 +572,6 @@
             "index": 0
           }
         ]
-      ]
-    },
-    "Merge Write Branches": {
-      "main": [
-        []
       ]
     }
   },
