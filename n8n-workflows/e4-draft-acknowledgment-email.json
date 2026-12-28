@@ -2,11 +2,11 @@
   "id": "1X3klrjtD144pc3E",
   "name": "[E4] Draft Acknowledgment Email",
   "active": true,
-  "activeVersionId": "295bcb48-7ca7-4fe8-a67c-49fa8106a36d",
+  "activeVersionId": "d65612b5-0be5-46cb-8593-b846cfd939ff",
   "createdAt": "2025-12-27T18:47:08.979Z",
-  "updatedAt": "2026-12-27T19:59:07.298Z",
+  "updatedAt": "2026-12-28T05:43:17.683Z",
   "isArchived": false,
-  "versionId": "295bcb48-7ca7-4fe8-a67c-49fa8106a36d",
+  "versionId": "d65612b5-0be5-46cb-8593-b846cfd939ff",
   "triggerCount": 0,
   "nodes": [
     {
@@ -25,7 +25,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        3760,
+        3984,
         -400
       ],
       "id": "b4b37617-deb6-4c7e-ba13-1384ea2540d8",
@@ -132,7 +132,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        4992,
+        5216,
         -624
       ],
       "id": "4ba6b046-0252-471a-bd68-a7bae1a7876e",
@@ -167,7 +167,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        3744,
+        3968,
         -624
       ],
       "id": "6cc26a68-ed31-456e-b369-0f324139e500",
@@ -177,7 +177,7 @@
       "parameters": {
         "authentication": "oAuth2",
         "operation": "get",
-        "id": "868g137j8",
+        "id": "=868g137j8",
         "includeMarkdownDescription": true
       },
       "type": "n8n-nodes-base.clickUp",
@@ -203,7 +203,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        3888,
+        4112,
         -400
       ],
       "id": "e6f27d06-598c-474d-b9a7-5b136df44556",
@@ -225,7 +225,7 @@
       "type": "n8n-nodes-base.markdown",
       "typeVersion": 1,
       "position": [
-        4096,
+        4320,
         -624
       ],
       "id": "0467fe28-3a32-4c98-919c-e80bfb466b78",
@@ -246,7 +246,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        4992,
+        5216,
         -240
       ],
       "id": "3e25d703-39b0-47ee-8bab-adf871730841",
@@ -274,7 +274,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        4544,
+        4768,
         -624
       ],
       "id": "6f6e0200-3892-4d2a-8e24-0cef05eae9fe",
@@ -303,7 +303,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4768,
+        4992,
         -432
       ],
       "id": "78131e30-9172-4dc8-9ca7-fcfc5867150b",
@@ -523,7 +523,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        4768,
+        4992,
         -816
       ],
       "id": "9678727f-435c-4bc8-bd87-0084ebc3f83d",
@@ -556,7 +556,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4992,
+        5216,
         -816
       ],
       "id": "51c8a020-9319-484b-9bea-409dd5485fd5",
@@ -576,7 +576,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5216,
+        5440,
         -816
       ],
       "id": "dc77037d-6f2b-4341-b86c-6a4f4c00be4e",
@@ -602,7 +602,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        5440,
+        5664,
         -816
       ],
       "id": "c6d9dc50-55c1-4c23-bfd8-b05c96aa6a5b",
@@ -629,7 +629,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        4992,
+        5216,
         -432
       ],
       "id": "58f57fe0-97b1-432f-be5b-1fc5736cc0eb",
@@ -716,7 +716,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4320,
+        4544,
         -624
       ],
       "id": "69a9f6e5-1177-4a46-96d3-e25f84a880a2",
@@ -726,14 +726,14 @@
       "parameters": {
         "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nconst md = String(item.markdown_description || '');\nconst cut = md.search(/^#+\\s*Short EA emails/im);\nif (cut < 0) throw new Error('SOP heading \"Short EA emails\" not found in 868g137j8. Check the ClickUp SOP.');\nreturn [{ json: { ...item, markdown_description: md.slice(0, cut).trim() } }];"
       },
-      "name": "Pick Ack Rules",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3632,
-        -464
+        3744,
+        -624
       ],
-      "id": "e4-pick-ack-rules"
+      "id": "46360d41-92f6-4244-9271-fd06c2d2baa4",
+      "name": "Pick Ack Rules"
     }
   ],
   "connections": {
