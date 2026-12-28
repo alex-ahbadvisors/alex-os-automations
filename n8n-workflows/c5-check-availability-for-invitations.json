@@ -1,10 +1,10 @@
 {
   "id": "6sP0AayB134hiqtC",
-  "name": "[R2b] Check Avails for Invitations",
+  "name": "[C5] Check Availability for Invitations",
   "active": true,
   "activeVersionId": "461dc651-87e6-401f-bb93-b668f2c0bbd8",
   "createdAt": "2026-08-05T04:22:19.001Z",
-  "updatedAt": "2026-12-26T02:35:54.758Z",
+  "updatedAt": "2026-12-27T21:46:36.552Z",
   "isArchived": false,
   "versionId": "461dc651-87e6-401f-bb93-b668f2c0bbd8",
   "triggerCount": 1,
