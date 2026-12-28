@@ -319,3 +319,9 @@
 - E2 reads 868ehnmmh "Prompt 2:" (new Code node Pick Prompt 2). E4 reads 868g137j8 minus "Short EA emails" (new Code node Pick Ack Rules).
 - S1 catalog lists both merged SOPs. Validator: 0 high on all four files. Test: scripts/tests/test-merged-prompt-sections.js (6/6).
 - Applied in n8n by hand (no import): pending.
+
+## E1 prompt ID moved onto the item — 2026-12-27
+
+- Tool | S Fetch Prompt has a passthrough trigger, so n8n ignores the clickup_id typed into E1's Fetch Email Shell Prompt call (the field is hidden in the editor) and sends the incoming item instead. That item (Existing Meeting Note) has no clickup_id, so the prompt E1 has been receiving needs checking in a recent run.
+- New Set node Set Prompt ID (clickup_id = 868ehnmmh, only that field, execute once) between Existing Meeting Note and Fetch Email Shell Prompt.
+- Applied in n8n by hand: pending.
