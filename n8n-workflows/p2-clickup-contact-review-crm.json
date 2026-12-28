@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-06-07T23:57:32.049Z",
-  "createdAt": "2026-06-07T23:40:16.500Z",
   "id": "5O85So5XAkqyInnJ",
-  "name": "ClickUp Contact Review -> Supabase (reverse)",
-  "active": false,
+  "name": "[P2] ClickUp Contact Review → CRM",
+  "active": true,
+  "activeVersionId": "bcb0f7c7-742b-4810-a951-acbb58fda0fd",
+  "createdAt": "2026-06-07T23:40:16.500Z",
+  "updatedAt": "2026-12-27T22:20:05.990Z",
   "isArchived": false,
+  "versionId": "bcb0f7c7-742b-4810-a951-acbb58fda0fd",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -21,7 +24,7 @@
       "typeVersion": 1,
       "position": [
         1280,
-        640
+        624
       ],
       "id": "70fae295-04f8-4507-a04e-c6d1d2d53a2d",
       "name": "ClickUp Trigger",
@@ -42,8 +45,8 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        1504,
-        640
+        1728,
+        624
       ],
       "id": "98604508-40b8-4830-a9ef-96cf512ef211",
       "name": "Get Task",
@@ -62,8 +65,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1,
       "position": [
-        1392,
-        640
+        1504,
+        624
       ],
       "id": "72d83fe5-2957-4306-a863-331b7e6a8365",
       "name": "Wait for ClickUp",
@@ -76,8 +79,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1728,
-        640
+        1952,
+        624
       ],
       "id": "5716a93b-3c52-478b-a65e-cd5e0def164b",
       "name": "Decide"
@@ -101,8 +104,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 1,
       "position": [
-        1952,
-        640
+        2176,
+        592
       ],
       "id": "7061a4aa-adc1-45d2-8388-4988470e793f",
       "name": "Keep or Delete"
@@ -136,7 +139,7 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        2160,
+        2400,
         528
       ],
       "id": "b8b455e2-ad7b-457a-b0d2-26c190d5214b",
@@ -173,8 +176,8 @@
       "type": "n8n-nodes-base.supabase",
       "typeVersion": 1,
       "position": [
-        2160,
-        736
+        2400,
+        720
       ],
       "id": "902c1cbe-435f-45d8-9777-df8d9a017074",
       "name": "Mark Deleted (soft)",
@@ -197,7 +200,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        2384,
+        2624,
         528
       ],
       "id": "059ac593-44cb-41f6-ac76-d2c269242714",
@@ -221,8 +224,8 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        2384,
-        736
+        2624,
+        720
       ],
       "id": "9cf9d761-6afc-475c-adfc-00d9545caaa7",
       "name": "Close Task (deleted)",
@@ -320,19 +323,27 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
   },
-  "versionId": "17c08288-37bc-4b89-8712-5b6f89665a92",
-  "activeVersionId": "17c08288-37bc-4b89-8712-5b6f89665a92",
-  "triggerCount": 1,
+  "staticData": {
+    "node:ClickUp Trigger": {
+      "webhookId": "50e77430-5912-4344-8b70-4e6077cf8d97",
+      "secret": "ALXTRBVNJVWSF9GFJXZDOH4QHFU2M3WJD1AQD7CZ74ZL8N9QB8POCJE5GMZ5ZRTM"
+    }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
-  ],
-  "pinData": {}
+  ]
 }
