@@ -45,3 +45,29 @@ Keep them out of the classify and task steps, and out of any agent that can draf
 - **Remove two stale repo files.** These are `export-workflow-draft.json` (an old manual-sync copy with no workflow ID) and `maint-prune-email-triage-to-do-14-day-retention.json`.
 - **Drop Dex from Prompt 1 in ClickUp SOP 868ehnmmh.** Dex is retired.
 - **Check the 103 failed production runs on the n8n Overview (5.4%).** Group them by workflow and fix the top causes.
+
+## 5. Calendar settings out of the code (after CES)
+
+Asked by Alex 2026-12-28: every setting he or Kendra might tune should live somewhere they can both edit, not inside a Code node. Today only buffers, keywords and colors per meeting type do (the Calendar Rules table). The rest is spread over n8n variables, which only Alex edits, and constants in the code.
+
+**Where they go (recommended):** a new n8n Data Table, **Calendar Settings**, next to Calendar Rules and Conferences. It has one row per setting: `key`, `value`, `what it does`, `example`. Kendra already edits the other two tables, rows need no Publish, and a typed table needs no parsing. A ClickUp SOP task explains each row and links to the table, so ClickUp stays where she starts.
+
+Why not have the workflows read ClickUp directly: C7 runs on every calendar change. Reading a ClickUp doc each time adds an API call per event, depends on headings staying word for word (the E1/E4 pattern), and a ClickUp outage would stop conflict checks. The table avoids all three.
+
+**Moves to Calendar Settings:**
+- C7: drop-in keywords, session keywords (today defaults in `c7-attendance.js`), minimum stay `R2d_Dropin_Min_Stay_Min` (30), hold title prefixes `R2d_Hold_Title_Prefixes`.
+- C6: day start and latest end (10:00 and 18:00 ET), lead time (120 min), slot step (30 min), default pad around unclassified events (15 min). All are constants in `r2c-slot-engine.js`.
+- C1: shortest untyped meeting to list (45 min) and maximum lines (25), in `c1-untyped-list.js`.
+- C2: airport travel times (JFK/EWR 75, LGA 30, other 45, unknown 75) and time at the airport (domestic 90, international 150), in `calendar-rules-engine.js`.
+- C3: `Meeting_Type_Option_Map`.
+- C1, C2, C3, C7: `Calendar_Rules_Slack_Target`.
+
+**Stays with Alex:**
+- The safety switches `Calendar_Buffers_Dry_Run` and `Meeting_Type_Sync_Apply`.
+- Table and field IDs.
+- The lists of Alex's and the team's addresses: they decide whose calendar counts, so a typo would change every workflow.
+- Regular expressions and stop words.
+
+**How each workflow reads it:** one Data Table node, Get Calendar Settings, ahead of the Code node, as C1 and C2 already do for Calendar Rules. The code keeps today's values as defaults, so a missing or blank row changes nothing, and it names any row it ignored in the Slack post, so a typo doesn't fail silently.
+
+**First step:** build the table and the reader in `scripts/build-calendar-workflows.py` with tests, behind the defaults above. Then change C7 first, because it has the fewest settings.
