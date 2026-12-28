@@ -1,0 +1,267 @@
+{
+  "id": "usp3aKeVDmMui5zY",
+  "name": "[Tool | M] Find Calendar Events Across Calendars (used by M4)",
+  "active": true,
+  "activeVersionId": "5ea6134e-129c-4864-b8c1-36f10019bffb",
+  "createdAt": "2025-10-17T15:51:02.360Z",
+  "updatedAt": "2026-12-27T21:35:35.318Z",
+  "isArchived": false,
+  "versionId": "5ea6134e-129c-4864-b8c1-36f10019bffb",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "icalUid"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -368,
+        144
+      ],
+      "id": "4060c571-5268-468d-b332-d791f291f40a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "alex@ahbadvisors.com",
+          "mode": "list",
+          "cachedResultName": "alex@ahbadvisors.com"
+        },
+        "limit": 2,
+        "timeMin": "=",
+        "timeMax": "=",
+        "options": {
+          "fields": "={{ $json.EVENT_FIELDS }}",
+          "iCalUID": "={{ $json.icalUid }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        48
+      ],
+      "id": "35b929b6-969f-4ae6-b439-8fd0687e45ed",
+      "name": "AHB Events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "ahbrownstein@gmail.com",
+          "mode": "list",
+          "cachedResultName": "ahbrownstein@gmail.com"
+        },
+        "limit": 2,
+        "timeMin": "=",
+        "timeMax": "=",
+        "options": {
+          "fields": "={{ $json.EVENT_FIELDS }}",
+          "iCalUID": "={{ $json.icalUid||'NONE' }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        240
+      ],
+      "id": "89767354-b2a8-4938-879b-5ed1e822b1ee",
+      "name": "Personal Events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "lLWhwePdUnBofls7",
+          "name": "AHBrownstein@gmail personal calendar"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        304,
+        144
+      ],
+      "id": "c6c53c64-7a85-406b-a637-09f7076a3761",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "updated",
+              "order": "descending"
+            },
+            {
+              "fieldName": "created",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        528,
+        144
+      ],
+      "id": "7d6174cd-80b6-4a4b-a7d3-a541768bd641",
+      "name": "Sort"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2e858108-1da5-4e24-b742-15f6cb895301",
+              "name": "EVENT_FIELDS",
+              "value": "items(id,start,end,summary,htmlLink,iCalUID,description,attendees,updated,created,organizer)",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -144,
+        144
+      ],
+      "id": "5e1a9a46-eed3-4f75-9812-a5157db08d3b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        752,
+        144
+      ],
+      "id": "c39942ef-97c7-4457-bd7a-7169f965e000",
+      "name": "Limit"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AHB Events": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personal Events": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AHB Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Personal Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "errorWorkflow": "R13PnWNc00iTwmk7"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [
+    {
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
+    },
+    {
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
+    }
+  ]
+}
