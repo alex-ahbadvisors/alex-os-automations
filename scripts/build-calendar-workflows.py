@@ -44,6 +44,25 @@ INCLUDE_UNTYPED_DM = False
 CLICKUP_CRED = {"clickUpOAuth2Api": {"id": "WiEsUqUCPM9Xds21", "name": "ClickUp Alex Oauth"}}
 AGENDA_LIST = "901107582941"   # [R2a] Calendar -> ClickUp Agenda tasks
 C1_WORKFLOW_VAR = "={{ $vars.Calendar_Rules_C1_Workflow_Id }}"
+# Calendar Settings sheet (2026-12-28, Alex: every setting Kendra may tune lives where
+# she can edit it, not in code). Google Sheet "2026-12-28 Calendar Settings", owned by
+# alex@ahbadvisors.com and read with the Sheets credential D1 and S1 already use.
+SETTINGS_SHEET_ID = "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I"
+SETTINGS_SHEET_GID = 955719046
+SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "80VJb4L9NWLlKxVM", "name": "Google Sheets account"}}
+SETTINGS_NODE = "Get Calendar Settings"
+SETTINGS_MARK = "Calendar Settings 2026-12-28"
+REPO_SRC = [None]   # set by main(): the code-nodes folder
+# The 2026-12-28 attendance block as #39 shipped it; replaced by the sheet version.
+OLD_ATTEND_BLOCK = "function kwList(name, dflt) {\n  let s = dflt;\n  try { if ($vars[name]) s = String($vars[name]); } catch (x) {}\n  return s.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);\n}\nconst DROPIN_KW = kwList('R2d_Dropin_Keywords',\n  'party,parties,happy hour,reception,mixer,meet & greet,meet and greet,meet-and-greet,cocktail party,cocktail hour,' +\n  'after-party,afterparty,open house,lounge,vip,activation,booth,soiree,soirée,celebration,🎉,🥂,🍸');\nconst SESSION_KW = kwList('R2d_Session_Keywords', 'keynote,panel,session,talk,fireside,masterclass,workshop,showcase');\nlet MIN_STAY = 30;\ntry { const v = Number($vars.R2d_Dropin_Min_Stay_Min); if (v > 0) MIN_STAY = v; } catch (x) {}\n"
+# Channels, not DMs (Alex, 2026-12-26/28): the sheet's slack_channel, else #calendar.
+# The old variable is not read: when blank, C1-C3 fell back to Kendra's DMs.
+SLACK_CHANNEL_EXPR = ("={{ (() => { try { if (!$('" + SETTINGS_NODE + "').isExecuted) return ''; "
+                      "const r = $('" + SETTINGS_NODE + "').all().map(i => i.json || {}).find(x => "
+                      "String(x.Key || x.key || '').trim().toLowerCase() === 'slack_channel'); "
+                      "const v = String((r && (r.Value || r.value)) || '').trim(); "
+                      "return /^[CG][A-Z0-9]{8,}$/.test(v) ? v : ''; } catch (e) { return ''; } })() || '"
+                      + CALENDAR_SLACK + "' }}")
 
 
 def nid(seed):
@@ -57,9 +76,10 @@ def read(path):
 
 
 def code(src_dir, wrapper):
+    settings = read(os.path.join(src_dir, "calendar-settings.js"))
     engine = read(os.path.join(src_dir, "calendar-rules-engine.js"))
     body = read(os.path.join(src_dir, wrapper))
-    return engine.rstrip("\n") + "\n\n" + body
+    return settings.rstrip("\n") + "\n\n" + engine.rstrip("\n") + "\n\n" + body
 
 
 def node(name, ntype, version, pos, params, **extra):
@@ -437,7 +457,9 @@ def build_c3(src):
         credentials=CLICKUP_CRED, retryOnFail=True, maxTries=3, waitBetweenTries=2000, executeOnce=True))
     # The values C3 may write: the active rule_ids of Calendar Rules.
     N.append(rules_table("Get Calendar Rules", [550, 160]))
-    N.append(code_node("Plan Type Sync", [660, 0], plain("c3-plan-type-sync.js")))
+    # 2026-12-28: Plan Type Sync reads meeting_type_map from the Calendar Settings sheet.
+    settings_js = read(os.path.join(src, "calendar-settings.js")).rstrip("\n") + "\n\n"
+    N.append(code_node("Plan Type Sync", [660, 0], settings_js + plain("c3-plan-type-sync.js")))
     # One read per planned task, index-aligned with Plan Type Sync. A deleted or
     # missing event continues, so one bad task never stops the run.
     N.append(gcal_http("Get Event", [880, 0], "GET",
@@ -856,6 +878,90 @@ def patch_r2d(wf):
     by["Notify Slack"]["parameters"]["channelId"] = {
         "__rl": True, "mode": "id",
         "value": "={{ $vars.Calendar_Rules_Slack_Target || '%s' }}" % CALENDAR_SLACK}
+    # 2026-12-28 Calendar Settings: hold prefixes, drop-in and session words and the
+    # minimum stay come from the sheet. patch_settings() adds the sheet read.
+    settings_js = read(os.path.join(REPO_SRC[0], "calendar-settings.js")).rstrip("\n") + "\n\n"
+    if SETTINGS_MARK not in norm["jsCode"]:
+        old = ("  let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';\n"
+               "  try { if ($vars.R2d_Hold_Title_Prefixes) pre = String($vars.R2d_Hold_Title_Prefixes); } catch (x) {}\n"
+               "  const t = String((e || {}).summary || '').trim().toLowerCase();\n"
+               "  return pre.split(',').map(p => p.trim().toLowerCase()).filter(Boolean).some(p => t.startsWith(p));\n")
+        if norm["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Normalize Trigger hold-prefix anchor not found exactly once; refusing to patch")
+        norm["jsCode"] = "// " + SETTINGS_MARK + "\n" + settings_js + norm["jsCode"].replace(old,
+            "  const pre = csList('hold_title_prefixes', 'R2d_Hold_Title_Prefixes', 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:');\n"
+            "  const t = String((e || {}).summary || '').trim().toLowerCase();\n"
+            "  return pre.some(p => t.startsWith(p));\n")
+    if SETTINGS_MARK not in comp["jsCode"]:
+        old_block = OLD_ATTEND_BLOCK
+        if comp["jsCode"].count(old_block) != 1:
+            sys.exit("[R2d] Compute Conflicts attendance-settings anchor not found exactly once; refusing to patch")
+        new_src = read(os.path.join(REPO_SRC[0], "c7-attendance.js"))
+        new_block = new_src[new_src.index("// 2026-12-28: the word lists"):new_src.index("function kwEsc(s)")]
+        comp["jsCode"] = comp["jsCode"].replace(old_block, new_block)
+        old = "  (slackLines.length ? slackLines.join('\\n') : '\\u2022 (none)');\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts slack-summary anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "  (slackLines.length ? slackLines.join('\\n') : '\\u2022 (none)') +\n"
+            "  (csIgnoredNote() ? '\\n_' + csIgnoredNote() + '_' : '');\n")
+        comp["jsCode"] = "// " + SETTINGS_MARK + "\n" + settings_js + comp["jsCode"]
+    return wf
+
+
+def settings_node(pos, seed):
+    """Reads the Calendar Settings sheet once per run. A failed read continues with
+    no rows, and every setting then keeps its default."""
+    return node(SETTINGS_NODE, "n8n-nodes-base.googleSheets", 4.7, pos, {
+        "documentId": {"__rl": True, "value": SETTINGS_SHEET_ID, "mode": "id"},
+        "sheetName": {"__rl": True, "value": SETTINGS_SHEET_GID, "mode": "id"},
+        "options": {},
+    }, seed=seed, credentials=SHEETS_CRED, executeOnce=True, alwaysOutputData=True,
+        onError="continueRegularOutput", retryOnFail=True, maxTries=3, waitBetweenTries=2000)
+
+
+def splice_after(wf, src, new_names):
+    """Put new_names (a chain) between src and whatever src fed."""
+    conns = wf["connections"]
+    old = conns.get(src, {"main": [[]]})
+    conns[src] = {"main": [[{"node": new_names[0], "type": "main", "index": 0}]]}
+    for a, b in zip(new_names, new_names[1:]):
+        conns[a] = {"main": [[{"node": b, "type": "main", "index": 0}]]}
+    conns[new_names[-1]] = old
+
+
+def patch_settings(wf, after, fresh=None, extra_slack=(), restore_from=None):
+    """Calendar Settings: add the sheet read after `after`, point every calendar
+    Slack node at the sheet's channel (default #calendar), and, when `fresh` (a
+    rebuilt workflow) is given, take its Code nodes, which carry the settings
+    reader. Idempotent; the rest of the live export is kept as it is."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    if fresh is not None:
+        fb = {n["name"]: n for n in fresh["nodes"]}
+        for name, n in by.items():
+            if n["type"] == "n8n-nodes-base.code" and name in fb:
+                n["parameters"]["jsCode"] = fb[name]["parameters"]["jsCode"]
+    chain = [SETTINGS_NODE] + (["Restore Trigger Items"] if restore_from else [])
+    x, y = by[after]["position"]
+    if SETTINGS_NODE not in by:
+        wf["nodes"].append(settings_node([x + 60, y + 180], wf.get("name", "")))
+    if restore_from and "Restore Trigger Items" in by:
+        wf["nodes"] = [n for n in wf["nodes"] if n["name"] != "Restore Trigger Items"]
+        by = {n["name"]: n for n in wf["nodes"]}
+    if restore_from and "Restore Trigger Items" not in by:
+        # The sheet read replaces the items; hand the trigger items on unchanged.
+        wf["nodes"].append(node("Restore Trigger Items", "n8n-nodes-base.code", 2, [x + 200, y + 180], {
+            "jsCode": "// Calendar Settings 2026-12-28: pass the trigger items on unchanged after the sheet read.\n"
+                      "return $('%s').all().map(it => ({ json: it.json, pairedItem: { item: 0 } }));\n" % restore_from}, seed="restore"))
+    first = ((wf["connections"].get(after, {}).get("main") or [[]])[0] or [{}])[0].get("node")
+    if first != SETTINGS_NODE:
+        splice_after(wf, after, chain)
+    for n in wf["nodes"]:
+        if n["type"] == "n8n-nodes-base.slack" and (
+                "Calendar_Rules_Slack_Target" in json.dumps(n["parameters"].get("channelId", "")) or n["name"] in extra_slack
+                or SETTINGS_NODE in json.dumps(n["parameters"].get("channelId", ""))):
+            n["parameters"]["channelId"] = {"__rl": True, "mode": "id", "value": SLACK_CHANNEL_EXPR}
     return wf
 
 
@@ -871,25 +977,43 @@ def main():
     ap.add_argument("--src", default=REPO, help="root holding n8n/code-nodes/ (default: this repo)")
     ap.add_argument("--base", default=REPO, help="root holding the R2c and [8] JSON to patch")
     ap.add_argument("--out", default=REPO, help="root to write n8n-workflows/ into")
+    ap.add_argument("--fresh", action="store_true", help="build C1-C3 from scratch instead of patching the live export")
     a = ap.parse_args()
     src = os.path.join(a.src, "n8n", "code-nodes")
     wfdir = os.path.join(a.out, "n8n-workflows")
     # C2 (and the R2d patch it needs) is built only when its Code-node files are
     # present, so C2 can ship as its own PR (build folder SPLIT-C2.md).
+    REPO_SRC[0] = src
     has_c2 = os.path.exists(os.path.join(src, "c2-plan-buffers.js"))
-    dump(build_c1(src), os.path.join(wfdir, "c1-calendar-rule-check.json"))
     has_c3 = os.path.exists(os.path.join(src, "c3-plan-type-sync.js"))
+
+    def live(fname):
+        return json.loads(read(os.path.join(a.base, "n8n-workflows", fname)))
+
+    # 2026-12-28: C1-C3 are patched from the live export (S1's backup), as C6 and C7
+    # always were. The builders still generate their Code nodes, which are copied in;
+    # the rest of what runs in n8n (settings, fallbacks, ids) is kept. --fresh builds
+    # them from scratch instead (a new n8n instance).
+    fresh_mode = a.fresh
+    c1 = build_c1(src)
+    dump(c1 if fresh_mode else patch_settings(live("c1-calendar-rule-check.json"), "Get Calendar Rules", fresh=c1),
+         os.path.join(wfdir, "c1-calendar-rule-check.json"))
     if has_c3:
-        dump(build_c3(src), os.path.join(wfdir, "c3-meeting-type-sync.json"))
+        c3 = build_c3(src)
+        dump(c3 if fresh_mode else patch_settings(live("c3-meeting-type-sync.json"), "Get Calendar Rules", fresh=c3),
+             os.path.join(wfdir, "c3-meeting-type-sync.json"))
     if has_c2:
-        dump(build_c2(src), os.path.join(wfdir, "c2-calendar-buffers.json"))
-    r2c = json.loads(read(os.path.join(a.base, "n8n-workflows", "c6-scheduling-draft-assistant.json")))
-    dump(patch_r2c(r2c, src), os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
-    brief = json.loads(read(os.path.join(a.base, "n8n-workflows", "d1-daily-brief.json")))
-    dump(patch_brief(brief), os.path.join(wfdir, "d1-daily-brief.json"))
+        c2 = build_c2(src)
+        dump(c2 if fresh_mode else patch_settings(live("c2-calendar-buffers.json"), "Get Conferences", fresh=c2),
+             os.path.join(wfdir, "c2-calendar-buffers.json"))
+    r2c = patch_r2c(live("c6-scheduling-draft-assistant.json"), src)
+    dump(patch_settings(r2c, "Get Conferences", extra_slack=("Slack Ping Kendra",)),
+         os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
+    dump(patch_brief(live("d1-daily-brief.json")), os.path.join(wfdir, "d1-daily-brief.json"))
     if has_c2:
-        r2d = json.loads(read(os.path.join(a.base, "n8n-workflows", "c7-detect-conflicting-events.json")))
-        dump(patch_r2d(r2d), os.path.join(wfdir, "c7-detect-conflicting-events.json"))
+        r2d = patch_r2d(live("c7-detect-conflicting-events.json"))
+        dump(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers"),
+             os.path.join(wfdir, "c7-detect-conflicting-events.json"))
     print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
 
 
