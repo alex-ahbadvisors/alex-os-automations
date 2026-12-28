@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-09T02:13:09.407Z",
-  "createdAt": "2025-12-27T04:55:30.713Z",
   "id": "k0bPebBmTgoKcPno",
-  "name": "[3] Create Tasks from Slack (EMAIL TO DO)",
-  "active": false,
+  "name": "[E3] Create ClickUp Tasks from Approved Email To-Dos",
+  "active": true,
+  "activeVersionId": "97811e0f-16c6-44f4-a47e-6dbacf38a05a",
+  "createdAt": "2025-12-27T04:55:30.713Z",
+  "updatedAt": "2026-12-27T19:56:07.756Z",
   "isArchived": false,
+  "versionId": "97811e0f-16c6-44f4-a47e-6dbacf38a05a",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -36,8 +39,8 @@
       "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1,
       "position": [
-        10600,
-        -2836
+        10608,
+        -2832
       ],
       "id": "b0b5787f-aaae-490a-94c2-db4aa6908af9",
       "name": "Find_ClickUp_User"
@@ -84,7 +87,7 @@
       "typeVersion": 3.2,
       "position": [
         14080,
-        -3192
+        -3184
       ],
       "id": "42b6e997-c0ad-4d20-b38b-a4eefbfcd7d4",
       "name": "Finish Link"
@@ -205,7 +208,7 @@
       "typeVersion": 3.4,
       "position": [
         12064,
-        -3284
+        -3280
       ],
       "id": "a4866699-dd86-4615-861f-79ded6c7fcd1",
       "name": "Set Task Defaults",
@@ -244,7 +247,7 @@
       "typeVersion": 2,
       "position": [
         10240,
-        -3060
+        -3056
       ],
       "id": "3f3f9634-7625-4a1d-862f-7145eb2713b7",
       "name": "Flatten messages"
@@ -259,7 +262,7 @@
       "typeVersion": 3.4,
       "position": [
         11392,
-        -3356
+        -3360
       ],
       "id": "1fa0371f-14c4-4a53-ac2d-9de9403bc242",
       "name": "Tasks"
@@ -300,7 +303,7 @@
       "typeVersion": 4.2,
       "position": [
         9792,
-        -3208
+        -3200
       ],
       "id": "7793b9b1-99fa-43fc-bbc2-0e6a88973c7c",
       "name": "Slack Msgs",
@@ -323,7 +326,7 @@
       "typeVersion": 1,
       "position": [
         11840,
-        -3356
+        -3360
       ],
       "id": "48e2b948-d32f-48be-b23b-85fd69a496c9",
       "name": "Task"
@@ -521,7 +524,7 @@
       "typeVersion": 3.4,
       "position": [
         13856,
-        -3784
+        -3776
       ],
       "id": "6dcaf79b-960c-480c-9404-0df596390308",
       "name": "Edit Fields",
@@ -580,7 +583,7 @@
       "typeVersion": 1,
       "position": [
         10016,
-        -3356
+        -3360
       ],
       "id": "5feea676-666b-4028-a5e3-c6b29d6f7e35",
       "name": "Task Owners"
@@ -621,7 +624,7 @@
       "typeVersion": 3.4,
       "position": [
         10240,
-        -3356
+        -3360
       ],
       "id": "ac606dd8-f2ce-4193-a8e6-024d8d35c129",
       "name": "Task Owner Description"
@@ -636,7 +639,7 @@
       "typeVersion": 1,
       "position": [
         10528,
-        -3356
+        -3360
       ],
       "id": "7b3763db-4a2f-4008-b2f1-8af17f0fbb9d",
       "name": "All Owners",
@@ -679,7 +682,7 @@
       "typeVersion": 1,
       "position": [
         9120,
-        -3496
+        -3488
       ],
       "id": "82cf317a-fd90-4a59-bb1b-ec38bb4170f5",
       "name": "Clickup List"
@@ -695,7 +698,7 @@
       "typeVersion": 3.2,
       "position": [
         10816,
-        -3372
+        -3376
       ],
       "id": "b9c8ee08-bc4c-4948-8dfb-8905d9c8dfe3",
       "name": "Start"
@@ -728,7 +731,7 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
         8896,
-        -3304
+        -3296
       ]
     },
     {
@@ -761,7 +764,7 @@
       "typeVersion": 3.4,
       "position": [
         9344,
-        -3112
+        -3104
       ],
       "id": "3b22330f-352e-4dd6-8703-f7e17b076ca2",
       "name": "Set Data",
@@ -803,7 +806,7 @@
       "typeVersion": 3.4,
       "position": [
         9344,
-        -3496
+        -3488
       ],
       "id": "73c16efb-e2f3-4307-895b-b53e99812357",
       "name": "Selected List",
@@ -845,7 +848,7 @@
       "typeVersion": 3.4,
       "position": [
         10528,
-        -3548
+        -3552
       ],
       "id": "d7477c7d-e3af-4f83-83f0-5cbb183d5fd4",
       "name": "Edit Fields1",
@@ -887,7 +890,7 @@
       "typeVersion": 1,
       "position": [
         9120,
-        -3304
+        -3296
       ],
       "id": "dca9e30c-ed9d-4578-a5ed-c841a4b0429a",
       "name": "Email To-Do"
@@ -1085,7 +1088,7 @@
       "typeVersion": 3.2,
       "position": [
         9568,
-        -3320
+        -3312
       ],
       "id": "8744659e-d791-40db-95a3-f7dcb902b58b",
       "name": "EmailToDoContext"
@@ -1434,7 +1437,7 @@
       "typeVersion": 3.2,
       "position": [
         14080,
-        -3416
+        -3408
       ],
       "id": "03fd80e5-e6ea-482c-a3a4-3b98e1006a24",
       "name": "Rejoin"
@@ -1447,7 +1450,7 @@
       "typeVersion": 2,
       "position": [
         14304,
-        -3400
+        -3392
       ],
       "id": "46df7988-18f3-4c90-b2bf-3056e76d1441",
       "name": "Restore Order",
@@ -1461,7 +1464,7 @@
       "typeVersion": 2,
       "position": [
         12512,
-        -3348
+        -3344
       ],
       "id": "9ae12757-e979-44c6-beeb-9b436d158d43",
       "name": "Ignored Reply Notes"
@@ -1561,7 +1564,7 @@
       "typeVersion": 2,
       "position": [
         9344,
-        -3304
+        -3296
       ],
       "id": "36b6473a-2777-450b-a982-d6a199da98e2",
       "name": "Email To-Do (pass)",
@@ -1575,7 +1578,7 @@
       "typeVersion": 2,
       "position": [
         11616,
-        -3356
+        -3360
       ],
       "id": "062f6ce0-5f58-42db-8725-711f23c897a3",
       "name": "Apply Skips"
@@ -1593,8 +1596,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        11112,
-        -3132
+        11120,
+        -3136
       ],
       "id": "41b69b22-d07e-47f5-917f-abc905781280",
       "name": "OpenAI Chat Model2",
@@ -1617,7 +1620,7 @@
       "typeVersion": 3,
       "position": [
         11040,
-        -3356
+        -3360
       ],
       "id": "750278ed-578f-4859-9ac9-e549090673ca",
       "name": "Task Assigner Agent"
@@ -1635,8 +1638,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        10472,
-        -2836
+        10480,
+        -2832
       ],
       "id": "f94ef2e8-f80b-485b-ae77-e4f2e1a12d36",
       "name": "OpenAI Chat Model1",
@@ -1659,7 +1662,7 @@
       "typeVersion": 3,
       "position": [
         10464,
-        -3060
+        -3056
       ],
       "id": "28e7ab7d-ef45-4761-8420-f1d28fa79845",
       "name": "Task Generator Agent",
@@ -2290,31 +2293,30 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "3b284bba-56f0-4e71-a860-205cc0239af3",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
