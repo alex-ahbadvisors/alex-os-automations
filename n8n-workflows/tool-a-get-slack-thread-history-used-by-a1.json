@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:19:10.720Z",
-  "createdAt": "2025-11-11T23:12:48.115Z",
   "id": "bzeX2YQXskitG584",
-  "name": "Tool: Get Slack Thread History",
-  "active": false,
+  "name": "[Tool | A] Get Slack Thread History (used by A1)",
+  "active": true,
+  "activeVersionId": "8108faec-c617-49ed-9325-75d66bdef31d",
+  "createdAt": "2025-11-11T23:12:48.115Z",
+  "updatedAt": "2026-12-27T22:00:16.240Z",
   "isArchived": false,
+  "versionId": "8108faec-c617-49ed-9325-75d66bdef31d",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -119,31 +122,37 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "8108faec-c617-49ed-9325-75d66bdef31d",
-  "activeVersionId": null,
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "p1gDI9QAauVslxUO",
+      "name": "abel",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "updatedAt": "2026-03-04T23:28:06.468Z"
+    },
+    {
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
