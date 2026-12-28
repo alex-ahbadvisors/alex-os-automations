@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-11-26T17:56:42.411Z",
-  "createdAt": "2025-12-26T23:24:49.541Z",
   "id": "keaJKDb9Gjd6nMzg",
-  "name": "[2] Notify of Email To-Dos",
-  "active": false,
+  "name": "[E2] Post Email To-Dos to Slack",
+  "active": true,
+  "activeVersionId": "2ea82e9b-b548-45fb-b4af-6f5667b4a76e",
+  "createdAt": "2025-12-26T23:24:49.541Z",
+  "updatedAt": "2026-12-27T19:55:12.653Z",
   "isArchived": false,
+  "versionId": "2ea82e9b-b548-45fb-b4af-6f5667b4a76e",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -41,8 +44,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        4824,
-        -1496
+        4832,
+        -1488
       ],
       "id": "9a7abc6f-6882-418b-8e9c-674d3e0c80b9",
       "name": "OpenAI Chat Model",
@@ -65,7 +68,7 @@
       "typeVersion": 2.2,
       "position": [
         4752,
-        -1720
+        -1712
       ],
       "id": "694b95e4-f503-421f-b77b-9f84f4b9d5a3",
       "name": "Task Extractor Agent"
@@ -80,7 +83,7 @@
       "typeVersion": 3.4,
       "position": [
         5104,
-        -1720
+        -1712
       ],
       "id": "d1f24192-60a3-4638-8ab7-14435353812d",
       "name": "Tasks",
@@ -111,7 +114,7 @@
       "typeVersion": 2.3,
       "position": [
         6896,
-        -1720
+        -1712
       ],
       "id": "d0b25641-acbb-4b47-a453-6a5d19963338",
       "name": "Review message",
@@ -224,7 +227,7 @@
       "typeVersion": 3.2,
       "position": [
         5104,
-        -2132
+        -2128
       ],
       "id": "eb396f73-3dcb-42ca-927d-20659b79184a",
       "name": "Merge",
@@ -250,7 +253,7 @@
       "typeVersion": 2.3,
       "position": [
         6448,
-        -2084
+        -2080
       ],
       "id": "f4c4882c-db3e-43dd-8ff0-dbddb857c0b1",
       "name": "Send a message",
@@ -289,7 +292,7 @@
       "typeVersion": 3.2,
       "position": [
         6672,
-        -1720
+        -1712
       ],
       "id": "f5fcb2ba-522c-47eb-a596-01f933a76fa6",
       "name": "Merge1"
@@ -305,7 +308,7 @@
       "typeVersion": 1,
       "position": [
         4528,
-        -1720
+        -1712
       ],
       "id": "5fa20a09-d9dc-4307-97fc-602bd57b1f59",
       "name": "Email To-Dos Prompt",
@@ -502,7 +505,7 @@
       "typeVersion": 1,
       "position": [
         6672,
-        -2132
+        -2128
       ],
       "id": "f2038f2e-64f3-4106-b9f9-8e15f5e69e1c",
       "name": "Update Email To Do Note with Slack Thread"
@@ -515,7 +518,7 @@
       "typeVersion": 2,
       "position": [
         5328,
-        -1528
+        -1520
       ],
       "id": "27fa81a1-6ec3-49df-9104-92b4672389f3",
       "name": "Dedupe Card Input"
@@ -545,7 +548,7 @@
       "typeVersion": 1.2,
       "position": [
         5552,
-        -1528
+        -1520
       ],
       "id": "7a1aed48-be8e-430d-912f-0c11bcf04ffc",
       "name": "Dedupe Card Check",
@@ -562,7 +565,7 @@
       "typeVersion": 3.2,
       "position": [
         5776,
-        -1720
+        -1712
       ],
       "id": "5cb5bf06-ef33-41c1-a6d6-1829cd0ea9d5",
       "name": "Dedupe Card Join"
@@ -575,7 +578,7 @@
       "typeVersion": 2,
       "position": [
         6000,
-        -1720
+        -1712
       ],
       "id": "543efb43-e1b8-4c04-96ce-a633d8aaeeb7",
       "name": "Annotate Tasks",
@@ -589,7 +592,7 @@
       "typeVersion": 2,
       "position": [
         5776,
-        -1528
+        -1520
       ],
       "id": "601e5b55-138b-4c5a-b0c7-c05a47dafcf3",
       "name": "Dedupe Alert Text"
@@ -612,7 +615,7 @@
       "typeVersion": 2.3,
       "position": [
         6000,
-        -1528
+        -1520
       ],
       "id": "0038202a-8d87-499f-9da0-f99205adb0e4",
       "name": "Alert Dedupe Failure",
@@ -635,7 +638,7 @@
       "typeVersion": 3.2,
       "position": [
         6224,
-        -2084
+        -2080
       ],
       "id": "be4ac630-db2d-4509-817b-28fe0e348ea9",
       "name": "Picker Join",
@@ -883,28 +886,31 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "9cd08fcc-bf02-4d39-9b42-a42a4c771b1f",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
