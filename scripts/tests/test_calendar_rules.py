@@ -2342,6 +2342,76 @@ def test_r2d_attendance():
     # A 'Drinks with' meeting is a person, not a drop-in.
     dr = cev("d1", "Drinks with a prospect", d1, "17:00", "18:00")
     check(conflicts_for(m1, [dr])["conflictCount"] == 1, "R2d: drinks with a person stays fixed")
+def test_c6_before_ces():
+    """C6 pre-CES fixes (2026-12-28): conference days use the conference's zone,
+    every busy event is read, the duplicate check reads posts, and the writer and
+    Kendra's ping handle fewer than three times. Synthetic events only."""
+    wf = load("c6-scheduling-draft-assistant.json")
+    by = {n["name"]: n for n in wf["nodes"]}
+    eng = code_of(wf, "Slot Engine (Code)")
+    now = 1798479000000  # 2026-12-28T17:30:00Z, a Monday
+    confs = [{"name": "CES 2027", "city": "Las Vegas", "venues": "LVCC", "start_date": "2027-01-05",
+              "end_date": "2027-01-08", "timezone": "America/Los_Angeles", "active": "true"}]
+
+    def slots(start, end, conferences, busy=None, mtype="conference"):
+        nodes = {"Search Window Fields": [{"durationMinutes": 30, "searchStartDate": start, "searchEndDate": end}],
+                 "Extract with AI": [{"output": {"Meeting type": mtype}}], "Aggregate Busy Events": [{"data": busy or []}],
+                 "Get Calendar Rules": RULES, "Get Conferences": conferences,
+                 "Missive Get Conversation Messages": [{"messages": [{"from_field": {"address": "alex@ahbadvisors.com"}}]}]}
+        out, _ = run(eng, nodes=nodes, now=now)
+        return out[0]["json"]
+
+    o = slots("2027-01-06", "2027-01-07", confs)
+    check(o["slotCount"] >= 1, "C6 finds times on CES days", json.dumps(o)[:300])
+    for s in o["slots"]:
+        h = (datetime.utcfromtimestamp(_dt(s["startISO"])).hour - 8) % 24   # UTC to Pacific (PST, UTC-8)
+        check(10 <= h < 18 and s["timeZone"] == "America/Los_Angeles",
+              "C6 offers CES times inside 10-6 Las Vegas time", "%s %s" % (s["Start"], s["startISO"]))
+        check(s["Start"].endswith("ET)") and " PT (" in s["Start"], "C6 prints a CES time in PT with ET alongside", s["Start"])
+    check(" PT (" in o["proposedTimesText"], "the writer gets PT times on CES days", o["proposedTimesText"])
+    # Without the Conferences row the same days use the Eastern window, as before.
+    o2 = slots("2027-01-06", "2027-01-07", [])
+    for s in o2["slots"]:
+        h = (datetime.utcfromtimestamp(_dt(s["startISO"])).hour - 5) % 24
+        check(10 <= h < 18 and s["Start"].endswith(" ET") and "PT" not in s["Start"],
+              "C6 keeps the Eastern window outside conferences", s["Start"])
+    # A conference in Eastern time adds no second zone.
+    east = [dict(confs[0], name="POSSIBLE", timezone="America/New_York")]
+    o3 = slots("2027-01-06", "2027-01-07", east)
+    check(all(s["Start"].endswith(" ET") and "(" not in s["Start"] for s in o3["slots"]),
+          "C6 prints one zone when the conference is in Eastern time", str([s["Start"] for s in o3["slots"]]))
+    # A CES day full of events still respects every one of them (more than 100 events in the window).
+    busy = []
+    for day in ("2027-01-06", "2027-01-07"):
+        for i in range(60):
+            mins = 10 * 60 + i * 8
+            st = "%sT%02d:%02d:00-08:00" % (day, mins // 60, mins % 60)
+            en_m = mins + 8
+            en = "%sT%02d:%02d:00-08:00" % (day, en_m // 60, en_m % 60)
+            busy.append(ev("b%s%d" % (day[-1], i), "Booked %d" % i, st, en))
+    o4 = slots("2027-01-06", "2027-01-07", confs, busy=busy)
+    taken = [s for s in o4["slots"] if s["Date"].startswith(("Wednesday, January 6", "Thursday, January 7"))]
+    check(not taken, "C6 offers nothing on fully booked CES days", str([(s["Date"], s["Start"]) for s in taken]))
+    fbe = by["Find Busy Events"]["parameters"]
+    check(fbe.get("returnAll") is True and "limit" not in fbe, "C6 reads every busy event (no 100-event cap)")
+    # The duplicate check reads posts, where the marker is written.
+    check("/posts?limit=10" in by["Check Existing Draft Marker"]["parameters"]["url"], "C6 duplicate check reads posts")
+    expr = by["Already Drafted?"]["parameters"]["conditions"]["conditions"][0]["leftValue"]
+    js = "return [" + expr[3:-2].strip() + "];"
+    run_expr = lambda j: run(js, inp=[j])[0][0]
+    check(run_expr({"posts": [{"markdown": "Scheduling reply drafted. [auto-scheduling-draft-created]"}]}) == "dup",
+          "C6 sees its own marker in posts")
+    check(run_expr({"posts": [{"markdown": "something else"}]}) == "new", "C6 drafts when no marker is present")
+    check(run_expr({"comments": [{"body": "[auto-scheduling-draft-created]"}]}) == "dup", "C6 still honours an old comment marker")
+    # The writer proposes what the engine found; the ping carries the summary.
+    wr = by["Write Email Draft"]["parameters"]
+    check("slotCount" in wr["text"] and "exact three" not in wr["text"], "C6 tells the writer how many times it found")
+    sm = wr["options"]["systemMessage"]
+    check("EXACTLY the three" not in sm and "If none are given" in sm and "time zone included" in sm,
+          "C6 writer handles fewer than three times and keeps the zone")
+    ping = by["Slack Ping Kendra"]["parameters"]
+    check("summaryForEA" in ping["text"] and ping["channelId"]["value"] == "C08HH2DTVK6",
+          "Kendra's ping carries the slot summary, same channel")
 
 
 def main():
@@ -2352,7 +2422,7 @@ def main():
                 test_preclose_round4, test_c2_state_table) if HAS_C2 else ()
     if not HAS_C2:
         print("C2 not in this checkout: C2 and R2d checks skipped")
-    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c,
+    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces,
                 test_v2_untyped_list_off) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
         ((test_v2_review_fixes, test_r2d_attendance) if HAS_C2 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
