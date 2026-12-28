@@ -1,20 +1,15 @@
 {
-  "updatedAt": "2026-03-10T02:57:02.631Z",
-  "createdAt": "2026-01-01T21:30:12.307Z",
   "id": "DKrAVjDY2QDLr72W",
-  "name": "Export n8n Workflows",
+  "name": "[S1] Weekly Backup of Workflows to GitHub",
   "active": true,
+  "activeVersionId": "3601d2a4-b868-4192-889f-dea45745fcbd",
+  "createdAt": "2026-01-01T21:30:12.307Z",
+  "updatedAt": "2026-12-27T22:46:44.985Z",
   "isArchived": false,
+  "versionId": "3601d2a4-b868-4192-889f-dea45745fcbd",
+  "triggerCount": 1,
   "nodes": [
     {
-      "id": "a1000001-0000-0000-0000-000000000001",
-      "name": "Weekly Sunday Midnight ET",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [
-        0,
-        -24
-      ],
       "parameters": {
         "rule": {
           "interval": [
@@ -24,40 +19,43 @@
             }
           ]
         }
-      }
+      },
+      "id": "a1000001-0000-0000-0000-000000000001",
+      "name": "Weekly Sunday Midnight ET",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -16
+      ]
     },
     {
+      "parameters": {},
       "id": "a1000001-0000-0000-0000-000000000002",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        168
-      ],
-      "parameters": {}
+        176
+      ]
     },
     {
+      "parameters": {
+        "filters": {
+          "tags": "export",
+          "excludePinnedData": true
+        },
+        "requestOptions": {}
+      },
       "id": "a1000001-0000-0000-0000-000000000003",
       "name": "Get Export Workflows",
       "type": "n8n-nodes-base.n8n",
       "typeVersion": 1,
       "position": [
         224,
-        72
+        80
       ],
-      "parameters": {
-        "filters": {
-          "tags": "export",
-          "excludePinnedData": true,
-          "workflowId": {
-            "__rl": true,
-            "mode": "list",
-            "value": ""
-          }
-        },
-        "requestOptions": {}
-      },
       "credentials": {
         "n8nApi": {
           "id": "KqRF0URXttyyuyYz",
@@ -66,14 +64,6 @@
       }
     },
     {
-      "id": "a1000001-0000-0000-0000-000000000004",
-      "name": "Read Registry",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        448,
-        72
-      ],
       "parameters": {
         "documentId": {
           "__rl": true,
@@ -88,36 +78,36 @@
         },
         "options": {}
       },
+      "id": "a1000001-0000-0000-0000-000000000004",
+      "name": "Read Registry",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        80
+      ],
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "80VJb4L9NWLlKxVM",
           "name": "Google Sheets account"
         }
-      },
-      "alwaysOutputData": true
+      }
     },
     {
+      "parameters": {
+        "jsCode": "const workflows = $('Get Export Workflows').all();\nconst registryRows = $input.all();\nconst existingMap = {};\nfor (const row of registryRows) {\n  const r = row.json;\n  if (r['Workflow ID']) {\n    existingMap[r['Workflow ID']] = {\n      hash: r['Structure Hash'] || '',\n      description: r['Description'] || '',\n      lastUpdated: r['Last Updated'] || ''\n    };\n  }\n}\nconst results = [];\nfor (const item of workflows) {\n  const wf = item.json;\n  const nodes = wf.nodes || [];\n  const connections = wf.connections || {};\n  let triggerType = 'manual';\n  for (const node of nodes) {\n    const t = node.type || '';\n    if (t.includes('scheduleTrigger')) { triggerType = 'schedule'; break; }\n    if (t.includes('webhook') || t.includes('Webhook')) { triggerType = 'webhook'; break; }\n    if (t.includes('slackTrigger')) { triggerType = 'slack'; break; }\n    if (t.includes('executeWorkflowTrigger')) { triggerType = 'sub-workflow'; break; }\n    if (t.includes('manualTrigger')) { triggerType = 'manual'; }\n  }\n  const outputs = new Set();\n  for (const node of nodes) {\n    const t = (node.type || '').toLowerCase();\n    if (t.includes('slack') && !t.includes('trigger')) outputs.add('Slack');\n    if (t.includes('clickup')) outputs.add('ClickUp');\n    if (t.includes('googlesheets')) outputs.add('Google Sheets');\n    if (t.includes('googledrive')) outputs.add('Google Drive');\n    if (t.includes('gmail') || t.includes('emailsend')) outputs.add('Email');\n    if (t.includes('github')) outputs.add('GitHub');\n    if (t.includes('datatable')) outputs.add('n8n DataTable');\n    if (t.includes('executeworkflow') && !t.includes('trigger')) outputs.add('Sub-workflow');\n    if (t.includes('httprequest')) outputs.add('HTTP API');\n  }\n  const subWorkflows = [];\n  for (const node of nodes) {\n    if ((node.type || '').includes('executeWorkflow') && !(node.type || '').includes('Trigger')) {\n      const wfId = node.parameters?.workflowId?.value || node.parameters?.workflowId || '';\n      subWorkflows.push(node.name + ' > ' + wfId);\n    }\n  }\n  let inputSchema = '';\n  for (const node of nodes) {\n    if ((node.type || '').includes('executeWorkflowTrigger')) {\n      const inputs = node.parameters?.workflowInputs?.values || [];\n      inputSchema = inputs.map(i => i.name + ': ' + (i.type || 'string')).join(', ');\n    }\n  }\n  const nodeTypes = nodes.map(n => n.type + ':' + n.name).sort().join('|');\n  const connKeys = Object.entries(connections).map(([k, v]) => {\n    const targets = (v.main || []).flat().map(c => c.node).join(',');\n    return k + '->' + targets;\n  }).sort().join('|');\n  const hashInput = nodeTypes + '::' + connKeys;\n  let hash = 0;\n  for (let i = 0; i < hashInput.length; i++) {\n    hash = ((hash << 5) - hash) + hashInput.charCodeAt(i);\n    hash = hash & hash;\n  }\n  const structureHash = Math.abs(hash).toString(16);\n  const existing = existingMap[wf.id];\n  const needsDescription = !existing || existing.hash !== structureHash;\n  let description = '';\n  if (needsDescription) {\n    description = '[pending LLM]';\n  } else {\n    description = existing.description;\n  }\n  const filename = wf.name.replace(/^\\[(\\d+[a-z]?)\\]\\s*/i, '$1-').replace(/^\\[T\\]\\s*/i, 'tool-').replace(/[^a-zA-Z0-9\\-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.json';\n  const needsGitHubPush = !existing || existing.lastUpdated !== wf.updatedAt;\n  const cleanWf = { ...wf };\n  delete cleanWf.shared;\n  delete cleanWf.activeVersion;\n  const workflowJson = JSON.stringify(cleanWf, null, 2);\n  const nodesSummary = nodes.map(n => {\n    const shortType = (n.type || '').split('.').pop();\n    return n.name + ' (' + shortType + ')';\n  }).join(', ');\n  const connectionsSummary = Object.entries(connections).map(([source, conns]) => {\n    const dests = (conns.main || []).flat().map(c => c.node).join(', ');\n    return source + ' -> ' + dests;\n  }).join('; ');\n  results.push({ json: { workflowId: wf.id, name: wf.name, active: wf.active, triggerType, description, inputSchema, outputDestinations: Array.from(outputs).join(', '), subWorkflowsCalled: subWorkflows.join('; '), tags: (wf.tags || []).map(t => t.name).join(', '), nodeCount: nodes.length, errorHandler: wf.settings?.errorWorkflow || '', structureHash, needsGitHubPush, needsDescription, filename, workflowJson, nodesSummary, connectionsSummary, lastUpdated: wf.updatedAt, lastChecked: new Date().toISOString() } });\n}\nreturn results;"
+      },
       "id": "a1000001-0000-0000-0000-000000000005",
       "name": "Parse & Compare",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         672,
-        72
-      ],
-      "parameters": {
-        "jsCode": "const workflows = $('Get Export Workflows').all();\nconst registryRows = $input.all();\nconst existingMap = {};\nfor (const row of registryRows) {\n  const r = row.json;\n  if (r['Workflow ID']) {\n    existingMap[r['Workflow ID']] = {\n      hash: r['Structure Hash'] || '',\n      description: r['Description'] || '',\n      lastUpdated: r['Last Updated'] || ''\n    };\n  }\n}\nconst results = [];\nfor (const item of workflows) {\n  const wf = item.json;\n  const nodes = wf.nodes || [];\n  const connections = wf.connections || {};\n  let triggerType = 'manual';\n  for (const node of nodes) {\n    const t = node.type || '';\n    if (t.includes('scheduleTrigger')) { triggerType = 'schedule'; break; }\n    if (t.includes('webhook') || t.includes('Webhook')) { triggerType = 'webhook'; break; }\n    if (t.includes('slackTrigger')) { triggerType = 'slack'; break; }\n    if (t.includes('executeWorkflowTrigger')) { triggerType = 'sub-workflow'; break; }\n    if (t.includes('manualTrigger')) { triggerType = 'manual'; }\n  }\n  const outputs = new Set();\n  for (const node of nodes) {\n    const t = (node.type || '').toLowerCase();\n    if (t.includes('slack') && !t.includes('trigger')) outputs.add('Slack');\n    if (t.includes('clickup')) outputs.add('ClickUp');\n    if (t.includes('googlesheets')) outputs.add('Google Sheets');\n    if (t.includes('googledrive')) outputs.add('Google Drive');\n    if (t.includes('gmail') || t.includes('emailsend')) outputs.add('Email');\n    if (t.includes('github')) outputs.add('GitHub');\n    if (t.includes('datatable')) outputs.add('n8n DataTable');\n    if (t.includes('executeworkflow') && !t.includes('trigger')) outputs.add('Sub-workflow');\n    if (t.includes('httprequest')) outputs.add('HTTP API');\n  }\n  const subWorkflows = [];\n  for (const node of nodes) {\n    if ((node.type || '').includes('executeWorkflow') && !(node.type || '').includes('Trigger')) {\n      const wfId = node.parameters?.workflowId?.value || node.parameters?.workflowId || '';\n      subWorkflows.push(node.name + ' > ' + wfId);\n    }\n  }\n  let inputSchema = '';\n  for (const node of nodes) {\n    if ((node.type || '').includes('executeWorkflowTrigger')) {\n      const inputs = node.parameters?.workflowInputs?.values || [];\n      inputSchema = inputs.map(i => i.name + ': ' + (i.type || 'string')).join(', ');\n    }\n  }\n  const nodeTypes = nodes.map(n => n.type + ':' + n.name).sort().join('|');\n  const connKeys = Object.entries(connections).map(([k, v]) => {\n    const targets = (v.main || []).flat().map(c => c.node).join(',');\n    return k + '->' + targets;\n  }).sort().join('|');\n  const hashInput = nodeTypes + '::' + connKeys;\n  let hash = 0;\n  for (let i = 0; i < hashInput.length; i++) {\n    hash = ((hash << 5) - hash) + hashInput.charCodeAt(i);\n    hash = hash & hash;\n  }\n  const structureHash = Math.abs(hash).toString(16);\n  const existing = existingMap[wf.id];\n  const needsDescription = !existing || existing.hash !== structureHash;\n  let description = '';\n  if (needsDescription) {\n    description = '[pending LLM]';\n  } else {\n    description = existing.description;\n  }\n  const filename = wf.name.replace(/^\\[(\\d+[a-z]?)\\]\\s*/i, '$1-').replace(/^\\[T\\]\\s*/i, 'tool-').replace(/[^a-zA-Z0-9\\-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').toLowerCase() + '.json';\n  const needsGitHubPush = !existing || existing.lastUpdated !== wf.updatedAt;\n  const cleanWf = { ...wf };\n  delete cleanWf.shared;\n  delete cleanWf.activeVersion;\n  const workflowJson = JSON.stringify(cleanWf, null, 2);\n  const nodesSummary = nodes.map(n => {\n    const shortType = (n.type || '').split('.').pop();\n    return n.name + ' (' + shortType + ')';\n  }).join(', ');\n  const connectionsSummary = Object.entries(connections).map(([source, conns]) => {\n    const dests = (conns.main || []).flat().map(c => c.node).join(', ');\n    return source + ' -> ' + dests;\n  }).join('; ');\n  results.push({ json: { workflowId: wf.id, name: wf.name, active: wf.active, triggerType, description, inputSchema, outputDestinations: Array.from(outputs).join(', '), subWorkflowsCalled: subWorkflows.join('; '), tags: (wf.tags || []).map(t => t.name).join(', '), nodeCount: nodes.length, errorHandler: wf.settings?.errorWorkflow || '', structureHash, needsGitHubPush, needsDescription, filename, workflowJson, nodesSummary, connectionsSummary, lastUpdated: wf.updatedAt, lastChecked: new Date().toISOString() } });\n}\nreturn results;"
-      }
+        80
+      ]
     },
     {
-      "id": "a1000001-0000-0000-0000-000000000006",
-      "name": "Upsert Registry",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        1472,
-        -24
-      ],
       "parameters": {
         "operation": "appendOrUpdate",
         "documentId": {
@@ -310,6 +300,14 @@
         },
         "options": {}
       },
+      "id": "a1000001-0000-0000-0000-000000000006",
+      "name": "Upsert Registry",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1472,
+        -16
+      ],
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "80VJb4L9NWLlKxVM",
@@ -318,14 +316,6 @@
       }
     },
     {
-      "id": "a1000001-0000-0000-0000-000000000007",
-      "name": "Filter Changed Only",
-      "type": "n8n-nodes-base.filter",
-      "typeVersion": 2.2,
-      "position": [
-        1472,
-        168
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -350,22 +340,33 @@
         },
         "options": {}
       },
+      "id": "a1000001-0000-0000-0000-000000000007",
+      "name": "Filter Changed Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        176
+      ],
       "alwaysOutputData": false
     },
     {
+      "parameters": {
+        "options": {}
+      },
       "id": "a1000001-0000-0000-0000-000000000008",
       "name": "SplitInBatches",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
         1696,
-        168
-      ],
-      "parameters": {
-        "options": {}
-      }
+        176
+      ]
     },
     {
+      "parameters": {
+        "jsCode": "// Direct access to original parsed data (no longer goes through Upsert)\nconst item = $input.first().json;\n\nreturn [{\n  json: {\n    filePath: 'n8n-workflows/' + item.filename,\n    fileContent: item.workflowJson,\n    commitMessage: 'Auto-export: ' + item.name,\n    filename: item.filename\n  }\n}];"
+      },
       "id": "b1000001-0000-0000-0000-000000000001",
       "name": "Prepare Content",
       "type": "n8n-nodes-base.code",
@@ -373,20 +374,9 @@
       "position": [
         1920,
         -96
-      ],
-      "parameters": {
-        "jsCode": "// Direct access to original parsed data (no longer goes through Upsert)\nconst item = $input.first().json;\n\nreturn [{\n  json: {\n    filePath: 'n8n-workflows/' + item.filename,\n    fileContent: item.workflowJson,\n    commitMessage: 'Auto-export: ' + item.name,\n    filename: item.filename\n  }\n}];"
-      }
+      ]
     },
     {
-      "id": "b1000001-0000-0000-0000-000000000002",
-      "name": "Get File SHA",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2144,
-        -96
-      ],
       "parameters": {
         "url": "=https://api.github.com/repos/alex-ahbadvisors/alex-os-automations/contents/{{ $json.filePath }}",
         "authentication": "predefinedCredentialType",
@@ -399,25 +389,25 @@
           }
         }
       },
+      "id": "b1000001-0000-0000-0000-000000000002",
+      "name": "Get File SHA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        -96
+      ],
+      "alwaysOutputData": true,
+      "webhookId": "4fbe9615-4f5a-4427-a58f-9c35404981d5",
       "credentials": {
         "githubOAuth2Api": {
           "id": "VsAQA7Ut5keA6h7X",
           "name": "GitHub account"
         }
       },
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "webhookId": "4fbe9615-4f5a-4427-a58f-9c35404981d5"
+      "onError": "continueRegularOutput"
     },
     {
-      "id": "b1000001-0000-0000-0000-000000000003",
-      "name": "File Exists?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2368,
-        -96
-      ],
       "parameters": {
         "conditions": {
           "options": {
@@ -441,17 +431,17 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "b1000001-0000-0000-0000-000000000003",
+      "name": "File Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        -96
+      ]
     },
     {
-      "id": "b1000001-0000-0000-0000-000000000004",
-      "name": "GitHub Edit File",
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        2592,
-        168
-      ],
       "parameters": {
         "authentication": "oAuth2",
         "resource": "file",
@@ -477,23 +467,23 @@
           }
         }
       },
+      "id": "b1000001-0000-0000-0000-000000000004",
+      "name": "GitHub Edit File",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        2592,
+        176
+      ],
+      "webhookId": "48917b1f-c5e2-4262-b6c8-a9669c84d36e",
       "credentials": {
         "githubOAuth2Api": {
           "id": "VsAQA7Ut5keA6h7X",
           "name": "GitHub account"
         }
-      },
-      "webhookId": "48917b1f-c5e2-4262-b6c8-a9669c84d36e"
+      }
     },
     {
-      "id": "b1000001-0000-0000-0000-000000000005",
-      "name": "GitHub Create File",
-      "type": "n8n-nodes-base.github",
-      "typeVersion": 1.1,
-      "position": [
-        2592,
-        384
-      ],
       "parameters": {
         "authentication": "oAuth2",
         "resource": "file",
@@ -518,23 +508,23 @@
           }
         }
       },
+      "id": "b1000001-0000-0000-0000-000000000005",
+      "name": "GitHub Create File",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        2592,
+        384
+      ],
+      "webhookId": "27c9a355-cc8e-4a71-9eb8-62e88a4ae126",
       "credentials": {
         "githubOAuth2Api": {
           "id": "VsAQA7Ut5keA6h7X",
           "name": "GitHub account"
         }
-      },
-      "webhookId": "27c9a355-cc8e-4a71-9eb8-62e88a4ae126"
+      }
     },
     {
-      "id": "a1000001-0000-0000-0000-000000000012",
-      "name": "Slack Notify Done",
-      "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.3,
-      "position": [
-        2144,
-        96
-      ],
       "parameters": {
         "select": "channel",
         "channelId": {
@@ -548,15 +538,26 @@
           "includeLinkToWorkflow": false
         }
       },
+      "id": "a1000001-0000-0000-0000-000000000012",
+      "name": "Slack Notify Done",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2144,
+        96
+      ],
+      "webhookId": "0a4759b6-4367-4280-bf29-24bd909e3f70",
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
           "name": "Abel N8N Token"
         }
-      },
-      "webhookId": "0a4759b6-4367-4280-bf29-24bd909e3f70"
+      }
     },
     {
+      "parameters": {
+        "jsCode": "const allItems = $('Apply Description').all();\nconst changedItems = $('Filter Changed Only').all();\nconst total = allItems.length;\nconst changed = changedItems.length;\n\nconst lines = [\n  '*n8n Workflow Export Complete*',\n  total + ' workflows tracked | ' + changed + ' pushed to GitHub'\n];\n\nif (changed > 0) {\n  lines.push('');\n  lines.push('*Updated:*');\n  for (const item of changedItems) {\n    const url = 'https://github.com/alex-ahbadvisors/alex-os-automations/blob/main/n8n-workflows/' + item.json.filename;\n    lines.push('\\u2022 <' + url + '|' + item.json.name + '>');\n  }\n}\n\n// --- Weekly housekeeping (names, tool callers, ClickUp prompts) ---\n// Catalog of ClickUp tasks that workflows read as prompts, SOPs or templates.\n// Keep in step with docs/clickup-prompt-catalog.md. stale = flagged every week until fixed.\nconst PROMPT_CATALOG = {\n  '868fjh16h': { name: 'Definitions of meeting types' },\n  '868fk8wwz': { name: 'Create Meeting Notes from Transcript & Metadata' },\n  '868g3hcc1': { name: 'Create Tasks from Meeting Notes' },\n  '868fkyv39': { name: 'How to Decide Whether to Draft a Meeting Follow-Up Email' },\n  '868fkyjfj': { name: 'Internal Email Template' },\n  '868fkypqb': { name: 'Client Email Template' },\n  '868fkyrja': { name: 'Vendor / Partner Email Template' },\n  '868kwth55': { name: 'Networking Thank You' },\n  '868kwthkm': { name: 'Prospect Discovery Recap Email Template' },\n  '868kwthvd': { name: 'Intro & Referral Email Template' },\n  '868gvgnzd': { name: '[MERGED] How to create to-do shell from emails', stale: 'merged into 868ehnmmh' },\n  '868gvk32u': { name: '[MERGED] How to extract tasks from an email', stale: 'merged into 868ehnmmh' },\n  '868gvpep5': { name: '[MERGED] How to draft an acknowledgement email', stale: 'merged into 868g137j8' },\n  '868hqgk20': { name: 'Catalog 3CV Emails Prompt' },\n  '868g3w3y5': { name: '(not found in ClickUp)', stale: 'task missing or no access' },\n};\nconst wfs = $('Get Export Workflows').all().map(i => i.json).filter(w => !w.isArchived);\nconst codeOf = n => { const m = /^\\[([A-Z]+\\d+[a-z]?)\\]/.exec(n || ''); return m ? m[1] : null; };\nconst toolRe = /^\\[Tool \\| ([A-Z])\\]\\s+(.+?)\\s*\\((used by ([^)]*)|unused[^)]*)\\)\\s*$/;\nconst subId = p => { const v = p && p.workflowId; return v && typeof v === 'object' ? String(v.value || '') : String(v || ''); };\nconst hk = [];\n// 1. names\nconst badNames = wfs.filter(w => !codeOf(w.name) && !toolRe.test(w.name)).map(w => w.name);\nif (badNames.length) hk.push('Names without a [X1] or [Tool | X] prefix: ' + badNames.join('; '));\n// 2. tool callers\nconst callers = {};\nfor (const w of wfs) for (const n of (w.nodes || [])) {\n  if (!/executeWorkflow$|toolWorkflow$/.test(n.type || '')) continue;\n  const id = subId(n.parameters); if (!id) continue;\n  (callers[id] = callers[id] || new Set()).add(codeOf(w.name) || w.name);\n}\nfor (const w of wfs) {\n  const m = toolRe.exec(w.name); if (!m) continue;\n  const listed = m[4] !== undefined ? m[4].split(',').map(s => s.trim()).filter(Boolean).sort() : [];\n  const actual = [...(callers[w.id] || [])].sort();\n  if (listed.join() !== actual.join())\n    hk.push(w.name + ': name says ' + (listed.join(', ') || 'unused') + '; actually called by ' + (actual.join(', ') || 'nothing'));\n}\n// 3. ClickUp prompts\nconst seen = {};\nfor (const w of wfs) for (const n of (w.nodes || [])) {\n  if (String((n.parameters || {}).jsCode || '').includes('PROMPT_CATALOG')) continue; // skip this node's own catalog\n  for (const id of (JSON.stringify(n.parameters || {}).match(/\\b86[0-9a-z]{7}\\b/g) || [])) {\n    if (!/[a-z]/.test(id)) continue;\n    (seen[id] = seen[id] || new Set()).add(codeOf(w.name) || w.name);\n  }\n}\nfor (const [id, ws] of Object.entries(seen)) {\n  const c = PROMPT_CATALOG[id], who = [...ws].join(', ');\n  if (!c) hk.push('ClickUp task ' + id + ' read by ' + who + ' is not in the prompt catalog');\n  else if (c.stale) hk.push('ClickUp task ' + id + ' (' + c.name + ') read by ' + who + ': ' + c.stale);\n}\nlines.push('');\nlines.push(hk.length ? '*Housekeeping (' + hk.length + '):*' : '*Housekeeping:* names, tool callers and ClickUp prompts all check out.');\nfor (const h of hk) lines.push('• ' + h);\n\nreturn [{ json: { slackMessage: lines.join('\\n') } }];"
+      },
       "id": "db13c701-e8ed-4092-adf8-804ad6443b2f",
       "name": "Build Summary",
       "type": "n8n-nodes-base.code",
@@ -564,33 +565,22 @@
       "position": [
         1920,
         96
-      ],
-      "parameters": {
-        "jsCode": "const allItems = $('Apply Description').all();\nconst changedItems = $('Filter Changed Only').all();\nconst total = allItems.length;\nconst changed = changedItems.length;\n\nconst lines = [\n  '*n8n Workflow Export Complete*',\n  total + ' workflows tracked | ' + changed + ' pushed to GitHub'\n];\n\nif (changed > 0) {\n  lines.push('');\n  lines.push('*Updated:*');\n  for (const item of changedItems) {\n    const url = 'https://github.com/alex-ahbadvisors/alex-os-automations/blob/main/n8n-workflows/' + item.json.filename;\n    lines.push('\\u2022 <' + url + '|' + item.json.name + '>');\n  }\n}\n\n// --- Weekly housekeeping (names, tool callers, ClickUp prompts) ---\n// Catalog of ClickUp tasks that workflows read as prompts, SOPs or templates.\n// Keep in step with docs/clickup-prompt-catalog.md. stale = flagged every week until fixed.\nconst PROMPT_CATALOG = {\n  '868fjh16h': { name: 'Definitions of meeting types' },\n  '868fk8wwz': { name: 'Create Meeting Notes from Transcript & Metadata' },\n  '868g3hcc1': { name: 'Create Tasks from Meeting Notes' },\n  '868fkyv39': { name: 'How to Decide Whether to Draft a Meeting Follow-Up Email' },\n  '868fkyjfj': { name: 'Internal Email Template' },\n  '868fkypqb': { name: 'Client Email Template' },\n  '868fkyrja': { name: 'Vendor / Partner Email Template' },\n  '868kwth55': { name: 'Networking Thank You' },\n  '868kwthkm': { name: 'Prospect Discovery Recap Email Template' },\n  '868kwthvd': { name: 'Intro & Referral Email Template' },\n  '868gvgnzd': { name: '[MERGED] How to create to-do shell from emails', stale: 'merged into 868ehnmmh' },\n  '868gvk32u': { name: '[MERGED] How to extract tasks from an email', stale: 'merged into 868ehnmmh' },\n  '868gvpep5': { name: '[MERGED] How to draft an acknowledgement email', stale: 'merged into 868g137j8' },\n  '868hqgk20': { name: 'Catalog 3CV Emails Prompt' },\n  '868g3w3y5': { name: '(not found in ClickUp)', stale: 'task missing or no access' },\n};\nconst wfs = $('Get Export Workflows').all().map(i => i.json).filter(w => !w.isArchived);\nconst codeOf = n => { const m = /^\\[([A-Z]+\\d+[a-z]?)\\]/.exec(n || ''); return m ? m[1] : null; };\nconst toolRe = /^\\[Tool \\| ([A-Z])\\]\\s+(.+?)\\s*\\((used by ([^)]*)|unused[^)]*)\\)\\s*$/;\nconst subId = p => { const v = p && p.workflowId; return v && typeof v === 'object' ? String(v.value || '') : String(v || ''); };\nconst hk = [];\n// 1. names\nconst badNames = wfs.filter(w => !codeOf(w.name) && !toolRe.test(w.name)).map(w => w.name);\nif (badNames.length) hk.push('Names without a [X1] or [Tool | X] prefix: ' + badNames.join('; '));\n// 2. tool callers\nconst callers = {};\nfor (const w of wfs) for (const n of (w.nodes || [])) {\n  if (!/executeWorkflow$|toolWorkflow$/.test(n.type || '')) continue;\n  const id = subId(n.parameters); if (!id) continue;\n  (callers[id] = callers[id] || new Set()).add(codeOf(w.name) || w.name);\n}\nfor (const w of wfs) {\n  const m = toolRe.exec(w.name); if (!m) continue;\n  const listed = m[4] !== undefined ? m[4].split(',').map(s => s.trim()).filter(Boolean).sort() : [];\n  const actual = [...(callers[w.id] || [])].sort();\n  if (listed.join() !== actual.join())\n    hk.push(w.name + ': name says ' + (listed.join(', ') || 'unused') + '; actually called by ' + (actual.join(', ') || 'nothing'));\n}\n// 3. ClickUp prompts\nconst seen = {};\nfor (const w of wfs) for (const n of (w.nodes || [])) {\n  if (String((n.parameters || {}).jsCode || '').includes('PROMPT_CATALOG')) continue; // skip this node's own catalog\n  for (const id of (JSON.stringify(n.parameters || {}).match(/\\b86[0-9a-z]{7}\\b/g) || [])) {\n    if (!/[a-z]/.test(id)) continue;\n    (seen[id] = seen[id] || new Set()).add(codeOf(w.name) || w.name);\n  }\n}\nfor (const [id, ws] of Object.entries(seen)) {\n  const c = PROMPT_CATALOG[id], who = [...ws].join(', ');\n  if (!c) hk.push('ClickUp task ' + id + ' read by ' + who + ' is not in the prompt catalog');\n  else if (c.stale) hk.push('ClickUp task ' + id + ' (' + c.name + ') read by ' + who + ': ' + c.stale);\n}\nlines.push('');\nlines.push(hk.length ? '*Housekeeping (' + hk.length + '):*' : '*Housekeeping:* names, tool callers and ClickUp prompts all check out.');\nfor (const h of hk) lines.push('• ' + h);\n\nreturn [{ json: { slackMessage: lines.join('\\n') } }];"
-      }
+      ]
     },
     {
+      "parameters": {
+        "jsCode": "const llmItems = $input.all();\nconst originals = $('Parse & Compare').all();\nconst results = [];\n\nfor (let i = 0; i < llmItems.length; i++) {\n  const original = originals[i]?.json || {};\n  const j = llmItems[i].json;\n  // Anthropic returns content as array: content[0].text\n  let response = '';\n  if (j.text) {\n    response = j.text;\n  } else if (j.output) {\n    response = j.output;\n  } else if (Array.isArray(j.content) && j.content[0]?.text) {\n    response = j.content[0].text;\n  } else if (typeof j.content === 'string') {\n    response = j.content;\n  } else if (j.message) {\n    response = j.message;\n  }\n  response = response.trim();\n  if (response.toUpperCase().startsWith('SKIP') || !response) {\n    results.push({ json: { ...original } });\n  } else {\n    results.push({ json: { ...original, description: response } });\n  }\n}\n\nreturn results;"
+      },
       "id": "4199f79c-695f-43b2-901f-4136fd9ba1c5",
       "name": "Apply Description",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
         1248,
-        72
-      ],
-      "parameters": {
-        "jsCode": "const llmItems = $input.all();\nconst originals = $('Parse & Compare').all();\nconst results = [];\n\nfor (let i = 0; i < llmItems.length; i++) {\n  const original = originals[i]?.json || {};\n  const j = llmItems[i].json;\n  // Anthropic returns content as array: content[0].text\n  let response = '';\n  if (j.text) {\n    response = j.text;\n  } else if (j.output) {\n    response = j.output;\n  } else if (Array.isArray(j.content) && j.content[0]?.text) {\n    response = j.content[0].text;\n  } else if (typeof j.content === 'string') {\n    response = j.content;\n  } else if (j.message) {\n    response = j.message;\n  }\n  response = response.trim();\n  if (response.toUpperCase().startsWith('SKIP') || !response) {\n    results.push({ json: { ...original } });\n  } else {\n    results.push({ json: { ...original, description: response } });\n  }\n}\n\nreturn results;"
-      }
+        80
+      ]
     },
     {
-      "id": "a872aa90-510d-4208-a811-9f39eb6e261f",
-      "name": "Generate Description",
-      "type": "@n8n/n8n-nodes-langchain.anthropic",
-      "typeVersion": 1,
-      "position": [
-        896,
-        72
-      ],
       "parameters": {
         "modelId": {
           "__rl": true,
@@ -607,6 +597,14 @@
         },
         "options": {}
       },
+      "id": "a872aa90-510d-4208-a811-9f39eb6e261f",
+      "name": "Generate Description",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        896,
+        80
+      ],
       "credentials": {
         "anthropicApi": {
           "id": "PdQDpy0E1BohbFDv",
@@ -801,35 +799,40 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v0",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": {
     "node:Weekly Sunday Midnight ET": {
-      "recurrenceRules": []
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "ace0911a-bb42-410e-ba20-ff32645f6ab9",
-  "activeVersionId": "ace0911a-bb42-410e-ba20-ff32645f6ab9",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
