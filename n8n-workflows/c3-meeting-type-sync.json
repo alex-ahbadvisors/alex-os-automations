@@ -1,19 +1,27 @@
 {
+  "id": "vKKJRrxt2dVlpeRY",
   "name": "[C3] Meeting Type Sync",
+  "active": true,
+  "activeVersionId": "7cd6b247-bb10-48f5-b860-cce0babc1f4b",
+  "createdAt": "2026-12-26T16:20:41.475Z",
+  "updatedAt": "2026-12-27T21:43:35.845Z",
+  "isArchived": false,
+  "versionId": "7cd6b247-bb10-48f5-b860-cce0babc1f4b",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
         "content": "## [C3] Meeting Type Sync: PLAN ONLY until Alex flips it\nEvery 15 minutes it reads the [R2a] agenda tasks (ClickUp list 901107582941) and copies each task's **Meeting type** dropdown onto the Google event named by the task's gCal ID: the private extended property `aosMeetingType` = the rule_id (Steerco = STEERCO, Readout = READOUT, Kickoff = KICKOFF, Working session = WORKING, Conference = CONFERENCE, Regular = DEFAULT); clearing the dropdown removes it. Only that key is written, only when it differs, and only for an active Calendar Rules id. Two tasks naming one event: neither is written. The title is never touched. The write fires C2's update trigger, which re-plans the buffers.\n\n**Plan only** (default): n8n variable `Meeting_Type_Sync_Apply` is anything but `true`. Kendra gets a DM with what it would write. **Apply**: set it to `true`.\n\nNeeds `ClickUp_Meeting_Type_Field_Id` (the dropdown's field id); without it C3 does nothing. Optional `Meeting_Type_Option_Map` (JSON, option id or name -> rule_id).\n\nLogic: `n8n/code-nodes/c3-*.js` in alex-os-automations (build script, do not edit here).",
-        "width": 600,
-        "height": 380
+        "height": 380,
+        "width": 600
       },
-      "id": "5dc31a1b-0ab9-5d1f-9269-a566ed3b96f1",
+      "id": "139838b6-ed68-426b-8cfe-60d8ede920e3",
       "name": "About C3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        -160
+        208,
+        16
       ]
     },
     {
@@ -27,13 +35,13 @@
           ]
         }
       },
-      "id": "ef3ed655-e04d-5ac4-86e3-c9ad67346965",
+      "id": "bcfbaeea-4d14-42e3-b016-29dac6191a26",
       "name": "Every 15 Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
       "position": [
-        0,
-        0
+        464,
+        240
       ]
     },
     {
@@ -61,24 +69,24 @@
         },
         "options": {}
       },
-      "id": "a23dc94c-7258-51e2-b869-1229087158d2",
+      "id": "9c0bb1e3-245a-4b8d-abbe-6863b62c3921",
       "name": "Field Id Set?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        220,
-        0
+        688,
+        240
       ]
     },
     {
       "parameters": {},
-      "id": "2017173d-ce2c-52c1-97b5-59dfb66ecad1",
+      "id": "851ed399-5155-4895-b123-e6af6ab59994",
       "name": "Not Set Up Yet",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        440,
-        160
+        912,
+        336
       ]
     },
     {
@@ -109,7 +117,6 @@
               "parameters": {
                 "parameters": [
                   {
-                    "type": "qs",
                     "name": "page",
                     "value": "={{ $pageCount }}"
                   }
@@ -124,24 +131,24 @@
           }
         }
       },
-      "id": "41714b8a-9413-551f-8ef9-463fbd0bdb84",
+      "id": "048b490f-2914-40ab-ac84-134322156f07",
       "name": "Get Agenda Tasks",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        440,
-        0
+        912,
+        144
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
           "name": "ClickUp Alex Oauth"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "executeOnce": true
+      }
     },
     {
       "parameters": {
@@ -153,13 +160,13 @@
         },
         "returnAll": true
       },
-      "id": "8b6f0d72-af1e-565c-88f3-55676d7d9e61",
+      "id": "b062c20b-513c-42d1-bd40-2ddc5fac5b1a",
       "name": "Get Calendar Rules",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        550,
-        160
+        1136,
+        144
       ],
       "executeOnce": true,
       "alwaysOutputData": true,
@@ -169,56 +176,55 @@
     },
     {
       "parameters": {
-        "jsCode": "// [C3] Plan Type Sync (2026-12-25). Read-only.\n// Reads the [R2a] agenda tasks (ClickUp list 901107582941, due from two days ago;\n// [R2a] always sets the due date to the meeting's start minus 24 h, on create and\n// on reschedule) and plans one write per task whose \"Meeting type\" dropdown\n// changed: the private extended property aosMeetingType = <rule_id> on the Google\n// event named by the task's gCal ID field, or '' (removed) when the dropdown was\n// cleared. A task with a problem carries `problem` and is never written:\n//   - an option with no rule_id, or a rule_id that is not active in Calendar Rules\n//   - no gCal ID on the task\n//   - two agenda tasks naming the same event (neither is written)\n// Variables:\n//   ClickUp_Meeting_Type_Field_Id  id of the \"Meeting type\" dropdown (required;\n//                                  without it C3 does nothing)\n//   Meeting_Type_Option_Map        optional JSON {\"<option id or name>\": \"<rule_id>\"};\n//                                  option names below are the default map\n// Workflow static data: c3Seen (the last type seen per task, so a cleared field\n// can be noticed) and c3Done (confirmed on the event: not read again until the\n// task changes).\nconst GCAL_ID_FIELD = 'f776c228-cef3-4405-aad5-0b279e2dcb8f';   // [R2a] \"gCal ID\"\nconst DEFAULT_MAP = { 'steerco': 'STEERCO', 'readout': 'READOUT', 'kickoff': 'KICKOFF',\n  'working session': 'WORKING', 'conference': 'CONFERENCE', 'regular': 'DEFAULT' };\nconst DAY = 86400000;\n\nlet fieldId = '';\ntry { fieldId = String($vars.ClickUp_Meeting_Type_Field_Id || '').trim(); } catch (e) { fieldId = ''; }\nif (!fieldId || fieldId === 'pending') return [];\nlet custom = {};\ntry {\n  const raw = String($vars.Meeting_Type_Option_Map || '').trim();\n  if (raw) custom = JSON.parse(raw);\n} catch (e) { custom = {}; }\nconst map = {};\nfor (const k of Object.keys(DEFAULT_MAP)) map[k] = DEFAULT_MAP[k];\nfor (const k of Object.keys(custom || {})) map[String(k).trim().toLowerCase()] = String(custom[k] || '').trim().toUpperCase();\n\n// Active rule ids from the Calendar Rules table: a value C2 would not recognize is never written.\nlet ruleRows = [];\ntry { ruleRows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}\nconst isTrue = v => ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\nconst activeIds = new Set(ruleRows.filter(r => r && !r.error && isTrue(r.active))\n  .map(r => String(r.rule_id || '').trim().toUpperCase()).filter(Boolean));\nif (!activeIds.size) {\n  return [{ json: { taskId: '(rules)', taskName: 'Calendar Rules table', gcalId: '', ruleId: '',\n    problem: 'the Calendar Rules table could not be read, so no meeting type was synced' } }];\n}\n\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nstore.c3Seen = store.c3Seen || {};\nstore.c3Probed = store.c3Probed || {};\nconst now = Date.now();\nfor (const k of Object.keys(store.c3Probed)) if ((store.c3Probed[k].x || 0) < now) delete store.c3Probed[k];\nfor (const k of Object.keys(store.c3Done)) if ((store.c3Done[k].x || 0) < now) delete store.c3Done[k];\nfor (const k of Object.keys(store.c3Seen)) if ((store.c3Seen[k].x || 0) < now) delete store.c3Seen[k];\n\n// Every page of the HTTP request arrives as its own item: { tasks: [...] }.\nlet pages = [];\ntry { pages = $('Get Agenda Tasks').all().map(i => i.json); } catch (e) {}\nconst tasks = [];\nconst seenIds = {};\nfor (const body of pages) {\n  for (const t of (Array.isArray((body || {}).tasks) ? body.tasks : [])) {\n    if (t && t.id && !seenIds[t.id]) { seenIds[t.id] = true; tasks.push(t); }\n  }\n}\n\nfunction optionOf(field) {\n  const opts = ((field.type_config || {}).options) || [];\n  const v = field.value;\n  if (v === null || v === undefined || v === '') return null;\n  // ClickUp returns a dropdown value as the option's orderindex (number) or its id.\n  const byIdx = opts.find(o => String(o.orderindex) === String(v));\n  const byId = opts.find(o => String(o.id) === String(v));\n  return byId || byIdx || { id: String(v), name: '' };\n}\n\nconst out = [];\nfor (const t of tasks) {\n  try {\n    const fields = Array.isArray(t.custom_fields) ? t.custom_fields : [];\n    const typeField = fields.find(f => f && f.id === fieldId);\n    const gcal = fields.find(f => f && f.id === GCAL_ID_FIELD);\n    const gcalId = String((gcal && gcal.value) || '').trim();\n    const base = { taskId: t.id, taskName: String(t.name || ''), taskUrl: String(t.url || ''), gcalId,\n      version: String(t.date_updated || '') };\n    const opt = typeField ? optionOf(typeField) : null;\n    if (!opt) {\n      // Cleared: remove the saved type. A task C3 has no record of (after a\n      // re-import, static data starts empty) is probed once per task version:\n      // if its event still carries aosMeetingType, that is removed too.\n      const seen = store.c3Seen[t.id];\n      if (!seen || !seen.v) {\n        if (!gcalId) continue;\n        const pr = store.c3Probed[t.id];\n        if (pr && pr.u === base.version && pr.g === gcalId) continue;\n        out.push(Object.assign(base, { ruleId: '', option: '(empty)', clear: true, probe: true }));\n        continue;\n      }\n      const done = store.c3Done[t.id];\n      const g = gcalId || seen.g;\n      if (done && done.v === '' && done.u === base.version && done.g === g) continue;\n      out.push(Object.assign(base, { gcalId: g, ruleId: '', option: '(cleared)', clear: true }));\n      continue;\n    }\n    const ruleId = map[String(opt.id).toLowerCase()] || map[String(opt.name || '').trim().toLowerCase()] || '';\n    Object.assign(base, { option: String(opt.name || opt.id), ruleId });\n    if (!ruleId || !/^[A-Z0-9][A-Z0-9_-]*$/.test(ruleId)) { out.push(Object.assign(base, { problem: 'unknown option' })); continue; }\n    if (!activeIds.has(ruleId)) {\n      out.push(Object.assign(base, { problem: 'maps to ' + ruleId + ', which is not an active row of Calendar Rules' })); continue;\n    }\n    if (!gcalId) { out.push(Object.assign(base, { problem: 'no gCal ID on the task' })); continue; }\n    store.c3Seen[t.id] = { v: ruleId, g: gcalId, x: now + 60 * DAY };\n    const done = store.c3Done[t.id];\n    if (done && done.v === ruleId && done.u === base.version && done.g === gcalId) continue;\n    out.push(base);\n  } catch (e) {\n    out.push({ taskId: String((t && t.id) || ''), taskName: String((t && t.name) || ''), gcalId: '', ruleId: '',\n      problem: 'task could not be read' });\n  }\n}\n// Two agenda tasks naming one event: write neither, tell Kendra.\nconst byEvent = {};\nfor (const x of out) if (!x.problem && x.gcalId) (byEvent[x.gcalId] = byEvent[x.gcalId] || []).push(x);\nfor (const g of Object.keys(byEvent)) {\n  if (byEvent[g].length < 2) continue;\n  for (const x of byEvent[g]) { x.problem = 'two agenda tasks point at the same calendar event'; x.ruleId = ''; }\n}\nreturn out.map(j => ({ json: j }));\n"
+        "jsCode": "// [C3] Plan Type Sync (2026-12-25). Read-only.\n// Reads the [R2a] agenda tasks (ClickUp list 901107582941, due from two days ago;\n// [R2a] always sets the due date to the meeting's start minus 24 h, on create and\n// on reschedule) and plans one write per task whose \"Meeting type\" dropdown\n// changed: the private extended property aosMeetingType = <rule_id> on the Google\n// event named by the task's gCal ID field, or '' (removed) when the dropdown was\n// cleared. A task with a problem carries `problem` and is never written:\n//   - an option with no rule_id, or a rule_id that is not active in Calendar Rules\n//   - no gCal ID on the task\n//   - two agenda tasks naming the same event (neither is written)\n// Variables:\n//   ClickUp_Meeting_Type_Field_Id  id of the \"Meeting type\" dropdown (required;\n//                                  without it C3 does nothing)\n//   Meeting_Type_Option_Map        optional JSON {\"<option id or name>\": \"<rule_id>\"};\n//                                  option names below are the default map\n// Workflow static data: c3Seen (the last type seen per task, so a cleared field\n// can be noticed) and c3Done (confirmed on the event: not read again until the\n// task changes).\nconst GCAL_ID_FIELD = 'f776c228-cef3-4405-aad5-0b279e2dcb8f';   // [R2a] \"gCal ID\"\nconst DEFAULT_MAP = { 'steerco': 'STEERCO', 'readout': 'READOUT', 'kickoff': 'KICKOFF',\n  'working session': 'WORKING', 'conference': 'CONFERENCE', 'regular': 'DEFAULT' };\nconst DAY = 86400000;\n\nlet fieldId = '';\ntry { fieldId = String($vars.ClickUp_Meeting_Type_Field_Id || '').trim(); } catch (e) { fieldId = ''; }\nif (!fieldId || fieldId === 'pending') return [];\nlet custom = {};\ntry {\n  const raw = String($vars.Meeting_Type_Option_Map || '').trim();\n  if (raw) custom = JSON.parse(raw);\n} catch (e) { custom = {}; }\nconst map = {};\nfor (const k of Object.keys(DEFAULT_MAP)) map[k] = DEFAULT_MAP[k];\nfor (const k of Object.keys(custom || {})) map[String(k).trim().toLowerCase()] = String(custom[k] || '').trim().toUpperCase();\n\n// Active rule ids from the Calendar Rules table: a value C2 would not recognise is never written.\nlet ruleRows = [];\ntry { ruleRows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}\nconst isTrue = v => ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\nconst activeIds = new Set(ruleRows.filter(r => r && !r.error && isTrue(r.active))\n  .map(r => String(r.rule_id || '').trim().toUpperCase()).filter(Boolean));\nif (!activeIds.size) {\n  return [{ json: { taskId: '(rules)', taskName: 'Calendar Rules table', gcalId: '', ruleId: '',\n    problem: 'the Calendar Rules table could not be read, so no meeting type was synced' } }];\n}\n\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nstore.c3Seen = store.c3Seen || {};\nstore.c3Probed = store.c3Probed || {};\nconst now = Date.now();\nfor (const k of Object.keys(store.c3Probed)) if ((store.c3Probed[k].x || 0) < now) delete store.c3Probed[k];\nfor (const k of Object.keys(store.c3Done)) if ((store.c3Done[k].x || 0) < now) delete store.c3Done[k];\nfor (const k of Object.keys(store.c3Seen)) if ((store.c3Seen[k].x || 0) < now) delete store.c3Seen[k];\n\n// Every page of the HTTP request arrives as its own item: { tasks: [...] }.\nlet pages = [];\ntry { pages = $('Get Agenda Tasks').all().map(i => i.json); } catch (e) {}\nconst tasks = [];\nconst seenIds = {};\nfor (const body of pages) {\n  for (const t of (Array.isArray((body || {}).tasks) ? body.tasks : [])) {\n    if (t && t.id && !seenIds[t.id]) { seenIds[t.id] = true; tasks.push(t); }\n  }\n}\n\nfunction optionOf(field) {\n  const opts = ((field.type_config || {}).options) || [];\n  const v = field.value;\n  if (v === null || v === undefined || v === '') return null;\n  // ClickUp returns a dropdown value as the option's orderindex (number) or its id.\n  const byIdx = opts.find(o => String(o.orderindex) === String(v));\n  const byId = opts.find(o => String(o.id) === String(v));\n  return byId || byIdx || { id: String(v), name: '' };\n}\n\nconst out = [];\nfor (const t of tasks) {\n  try {\n    const fields = Array.isArray(t.custom_fields) ? t.custom_fields : [];\n    const typeField = fields.find(f => f && f.id === fieldId);\n    const gcal = fields.find(f => f && f.id === GCAL_ID_FIELD);\n    const gcalId = String((gcal && gcal.value) || '').trim();\n    const base = { taskId: t.id, taskName: String(t.name || ''), taskUrl: String(t.url || ''), gcalId,\n      version: String(t.date_updated || '') };\n    const opt = typeField ? optionOf(typeField) : null;\n    if (!opt) {\n      // Cleared: remove the saved type. A task C3 has no record of (after a\n      // re-import, static data starts empty) is probed once per task version:\n      // if its event still carries aosMeetingType, that is removed too.\n      const seen = store.c3Seen[t.id];\n      if (!seen || !seen.v) {\n        if (!gcalId) continue;\n        const pr = store.c3Probed[t.id];\n        if (pr && pr.u === base.version && pr.g === gcalId) continue;\n        out.push(Object.assign(base, { ruleId: '', option: '(empty)', clear: true, probe: true }));\n        continue;\n      }\n      const done = store.c3Done[t.id];\n      const g = gcalId || seen.g;\n      if (done && done.v === '' && done.u === base.version && done.g === g) continue;\n      out.push(Object.assign(base, { gcalId: g, ruleId: '', option: '(cleared)', clear: true }));\n      continue;\n    }\n    const ruleId = map[String(opt.id).toLowerCase()] || map[String(opt.name || '').trim().toLowerCase()] || '';\n    Object.assign(base, { option: String(opt.name || opt.id), ruleId });\n    if (!ruleId || !/^[A-Z0-9][A-Z0-9_-]*$/.test(ruleId)) { out.push(Object.assign(base, { problem: 'unknown option' })); continue; }\n    if (!activeIds.has(ruleId)) {\n      out.push(Object.assign(base, { problem: 'maps to ' + ruleId + ', which is not an active row of Calendar Rules' })); continue;\n    }\n    if (!gcalId) { out.push(Object.assign(base, { problem: 'no gCal ID on the task' })); continue; }\n    store.c3Seen[t.id] = { v: ruleId, g: gcalId, x: now + 60 * DAY };\n    const done = store.c3Done[t.id];\n    if (done && done.v === ruleId && done.u === base.version && done.g === gcalId) continue;\n    out.push(base);\n  } catch (e) {\n    out.push({ taskId: String((t && t.id) || ''), taskName: String((t && t.name) || ''), gcalId: '', ruleId: '',\n      problem: 'task could not be read' });\n  }\n}\n// Two agenda tasks naming one event: write neither, tell Kendra.\nconst byEvent = {};\nfor (const x of out) if (!x.problem && x.gcalId) (byEvent[x.gcalId] = byEvent[x.gcalId] || []).push(x);\nfor (const g of Object.keys(byEvent)) {\n  if (byEvent[g].length < 2) continue;\n  for (const x of byEvent[g]) { x.problem = 'two agenda tasks point at the same calendar event'; x.ruleId = ''; }\n}\nreturn out.map(j => ({ json: j }));\n"
       },
-      "id": "a5127977-9604-5dfa-aa47-42356b622b27",
+      "id": "44eb6f5f-6ac0-4057-a43d-0ec36aa791ca",
       "name": "Plan Type Sync",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
-        0
+        1360,
+        144
       ]
     },
     {
       "parameters": {
-        "method": "GET",
         "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.gcalId || 'none') }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleCalendarOAuth2Api",
         "options": {}
       },
-      "id": "f2ec08ea-8d1e-53ba-8d30-2620bed776ee",
+      "id": "20ec716b-eaf4-4592-af65-ca63dc5f72f3",
       "name": "Get Event",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        880,
-        0
+        1584,
+        144
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleCalendarOAuth2Api": {
           "id": "NWVOUqg1ysw03vVr",
           "name": "AHB Advisors Calendar"
         }
       },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "alwaysOutputData": true,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "jsCode": "// [C3] Decide Type Writes. Pairs each planned task (Plan Type Sync) with the\n// event read for it (Get Event, same order) and decides:\n//   write    the event's aosMeetingType differs: PATCH only that key ('' removes it)\n//   same     already right: nothing to do (remembered, so it is not read again)\n//   skipped  the event is deleted or unreadable, or the task has a problem\n// Plan only unless the n8n variable Meeting_Type_Sync_Apply is exactly \"true\":\n// then the writes go out; otherwise Kendra gets one DM per distinct planned\n// change (not repeated). Problems are DM'd once a day per task.\nlet apply = false;\ntry { apply = String($vars.Meeting_Type_Sync_Apply) === 'true'; } catch (e) { apply = false; }\nlet plans = [];\ntry { plans = $('Plan Type Sync').all().map(i => i.json); } catch (e) {}\nconst reads = $input.all().map(i => i.json || {});\n\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nstore.c3Seen = store.c3Seen || {};\nstore.c3Told = store.c3Told || {};\nstore.c3Probed = store.c3Probed || {};\nconst now = Date.now();\nfor (const k of Object.keys(store.c3Told)) if ((store.c3Told[k] || 0) < now) delete store.c3Told[k];\nconst DAY = 86400000;\n\nconst writes = [], lines = [], problems = [], notes = [];\nplans.forEach((p, idx) => {\n  try {\n    const tell = (why) => {\n      const k = p.taskId + '|' + why + '|' + (p.option || '');\n      if (store.c3Told[k]) return;\n      store.c3Told[k] = now + DAY;\n      problems.push('• ' + (p.taskUrl ? '<' + p.taskUrl + '|' + p.taskName + '>' : p.taskName) + ': ' + why +\n        (why === 'unknown option' ? ' (\"' + p.option + '\")' : ''));\n    };\n    if (p.problem) { tell(p.problem); return; }\n    const ev = reads[idx] || {};\n    const gone = /\\b(404|410)\\b/.test(JSON.stringify(ev.error || '')) || ev.status === 'cancelled';\n    const probed = () => { store.c3Probed[p.taskId] = { u: p.version, g: p.gcalId, x: now + 60 * DAY }; };\n    if (gone) {\n      if (p.probe) { probed(); return; }\n      if (p.clear) { delete store.c3Seen[p.taskId]; return; }   // nothing left to clear\n      tell('the calendar event was deleted'); return;\n    }\n    if (ev.id !== p.gcalId) { tell('the calendar event could not be read'); return; }\n    const have = String((((ev.extendedProperties || {}).private) || {}).aosMeetingType || '');\n    if (p.probe) {\n      probed();\n      if (!have) return;                       // nothing stale on the event\n      const nk = 'probe|' + p.gcalId + '|' + have;\n      if (!store.c3Told[nk]) {\n        store.c3Told[nk] = now + 60 * DAY;\n        notes.push('• ' + String(ev.summary || p.taskName) + ': its ClickUp Meeting type is empty but the event still says ' +\n          have + ' (no record of an earlier sync); ' + (apply ? 'removed.' : 'it would be removed.'));\n      }\n    }\n    if (have === p.ruleId) {\n      store.c3Done[p.taskId] = { v: p.ruleId, u: p.version, g: p.gcalId, x: now + 60 * DAY };\n      if (p.clear) delete store.c3Seen[p.taskId];\n      return;\n    }\n    const line = '• ' + String(ev.summary || p.taskName) + ': ' + (have || '(none)') + ' → ' + (p.ruleId || '(none)');\n    if (apply) {\n      writes.push({ gcalId: p.gcalId, taskId: p.taskId, ruleId: p.ruleId, version: p.version, clear: !!p.clear, line,\n        body: { extendedProperties: { private: { aosMeetingType: p.ruleId } } } });\n    } else {\n      const k = 'plan|' + p.gcalId + '|' + have + '|' + p.ruleId;   // once per distinct change\n      if (!store.c3Told[k]) { store.c3Told[k] = now + 60 * DAY; lines.push(line); }\n    }\n  } catch (e) {\n    problems.push('• ' + String(p.taskName || p.taskId) + ': could not be checked');\n  }\n});\n\nconst parts = [];\nif (lines.length) parts.push(':test_tube: *[C3] Meeting Type Sync, plan only.* Nothing was written. ' +\n  'It would set these meeting types on the calendar:\\n' + lines.join('\\n'));\nif (notes.length) parts.push(':broom: *[C3] Meeting Type Sync* found saved types with an empty ClickUp field:\\n' + notes.join('\\n'));\nif (problems.length) parts.push(':warning: *[C3] Meeting Type Sync* skipped these agenda tasks:\\n' + problems.join('\\n'));\nreturn [{ json: { apply, writes, anyWrites: writes.length > 0, dmText: parts.join('\\n\\n'), anyDm: parts.length > 0 } }];\n"
       },
-      "id": "1953d884-215f-5a5c-a208-5c2561a28abd",
+      "id": "6f02aa79-7c0e-42a9-8dd8-a4b30f9a3cf3",
       "name": "Decide Type Writes",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        0
+        1808,
+        144
       ]
     },
     {
@@ -227,7 +233,7 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose",
+            "typeValidation": "strict",
             "version": 2
           },
           "conditions": [
@@ -246,13 +252,13 @@
         },
         "options": {}
       },
-      "id": "0f28f404-0215-50a6-82c5-6e1f2c0457e7",
+      "id": "14c629b5-464f-41c6-b8b4-294c3c7db0b8",
       "name": "Anything To Tell?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1320,
-        -120
+        2032,
+        48
       ]
     },
     {
@@ -261,7 +267,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
         },
         "text": "={{ $json.dmText }}",
         "otherOptions": {
@@ -269,21 +275,21 @@
           "mrkdwn": true
         }
       },
-      "id": "f7c36653-ba04-55c4-8aca-b398f8e54e66",
+      "id": "03e69cbb-41b6-4a6e-8e15-ade9491f7892",
       "name": "DM Kendra (C3)",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        1540,
-        -120
+        2256,
+        48
       ],
+      "webhookId": "28508a88-7caa-43c4-926d-78ed1041d9fc",
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
           "name": "Abel N8N Token"
         }
-      },
-      "webhookId": "0710dede-7cf5-5c75-b4c0-cc6e28d14722"
+      }
     },
     {
       "parameters": {
@@ -310,13 +316,13 @@
         },
         "options": {}
       },
-      "id": "87c3718f-459a-5132-a5c1-26e4b4267827",
+      "id": "a4b02015-16cc-4c0b-b8d3-16132f12bb4a",
       "name": "Apply Writes?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1320,
-        120
+        2032,
+        240
       ]
     },
     {
@@ -324,13 +330,13 @@
         "fieldToSplitOut": "writes",
         "options": {}
       },
-      "id": "c5d09155-4ae1-5bd3-8bbd-68430f62c7da",
+      "id": "9ed9203b-81c0-48ea-b848-1892be8facab",
       "name": "Split Writes",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        1540,
-        120
+        2256,
+        240
       ]
     },
     {
@@ -339,41 +345,41 @@
         "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events/{{ encodeURIComponent($json.gcalId) }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleCalendarOAuth2Api",
-        "options": {},
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.body) }}"
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
       },
-      "id": "08bb14a9-35ef-5077-890e-d66506a417ea",
+      "id": "7ffa4574-714b-48d4-9938-8c68bbb79ead",
       "name": "Set Meeting Type",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        1760,
-        120
+        2480,
+        240
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "credentials": {
         "googleCalendarOAuth2Api": {
           "id": "NWVOUqg1ysw03vVr",
           "name": "AHB Advisors Calendar"
         }
       },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
       "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "jsCode": "// [C3] Remember Writes: after a successful PATCH, remember the task's value and\n// version so the next run does not read the event again. Items arrive from\n// Set Meeting Type's success output; each is matched to its write by event id.\nlet writes = [];\ntry { writes = $('Split Writes').all().map(i => i.json); } catch (e) {}\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) {}\nstore.c3Done = store.c3Done || {};\nstore.c3Seen = store.c3Seen || {};\nconst now = Date.now();\nconst done = [];\nfor (const it of $input.all()) {\n  const ev = it.json || {};\n  const w = writes.find(x => x.gcalId === ev.id);\n  if (!w) continue;\n  if (String((((ev.extendedProperties || {}).private) || {}).aosMeetingType || '') !== w.ruleId) continue;\n  store.c3Done[w.taskId] = { v: w.ruleId, u: w.version, g: w.gcalId, x: now + 60 * 86400000 };\n  if (w.clear) delete store.c3Seen[w.taskId];\n  done.push(w.taskId);\n}\nreturn [{ json: { remembered: done.length } }];\n"
       },
-      "id": "2aefc782-6112-566d-9f51-ec649d3a90d3",
+      "id": "00da0d01-6e37-4db9-99a4-c9f962d895f7",
       "name": "Remember Writes",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        60
+        2704,
+        144
       ]
     },
     {
@@ -382,7 +388,7 @@
         "channelId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'C0CVBCZTPJT' }}"
+          "value": "={{ $vars.Calendar_Rules_Slack_Target || 'U09M2QMJACF' }}"
         },
         "text": "={{ ':warning: *[C3] Meeting Type Sync* could not set the meeting type:\\n' + ($('Split Writes').item.json.line || '') + '\\nIt tries again in 15 minutes.' }}",
         "otherOptions": {
@@ -390,21 +396,21 @@
           "mrkdwn": true
         }
       },
-      "id": "8d9c454d-abf1-5b21-923b-2979d1736c05",
+      "id": "d7fb091f-8e21-48e1-a532-85a8b1eef3af",
       "name": "DM Kendra (Set Meeting Type Failed)",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        1980,
-        240
+        2704,
+        336
       ],
+      "webhookId": "b807a1ce-42f1-4667-9870-430ba61b08b2",
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
           "name": "Abel N8N Token"
         }
-      },
-      "webhookId": "91214cf5-62fe-54b1-a5a3-d6506cd90895"
+      }
     }
   ],
   "connections": {
@@ -549,15 +555,174 @@
       ]
     }
   },
-  "active": false,
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "timezone": "America/New_York",
-    "saveDataSuccessExecution": "none"
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
   },
-  "tags": [],
-  "pinData": {},
-  "meta": {
-    "templateCredsSetupCompleted": true
-  }
+  "staticData": {
+    "node:Every 15 Minutes": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    },
+    "global": {
+      "c3Done": {},
+      "c3Seen": {},
+      "c3Probed": {
+        "868hbh94v": {
+          "u": "1770150084315",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct3ap9ledp6irji61lmmdhgclo78qjac5hj8tbgdkr66npi60p3ec1i60p58c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h9g84w": {
+          "u": "1789071831190",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34s1o74smcp9gd9kjee1g61nmup1i75n3cqbidhnmonpi60p3ec1h68s58chh60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h9g84p": {
+          "u": "1770150102829",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38rrk61hm2t31d8smodrl6gq6sshlc5gjepj36poj2npi60p3ec1h68s58c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h90jax": {
+          "u": "1789071831190",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38pji6tqnae3adcrnaor9d9hj2ebfd9nm2t3leor6enpi60p3ec1h68rl8chh64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868h8dxcu": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34c9jego72o9oc8oj8t3de0smgcb8elp3aprfd1ommnpi60p3ec1h68r58chi64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868h8dxcq": {
+          "u": "1789071831190",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct3ap9ledp6irji61lmmdhgclo78qjac5hj8tbgdkr66npi60p3ec1h68r58c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h6dvhk": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38rrk61hm2t31d8smodrl6gq6sshlc5gjepj36poj2npi60p3ec1h68ol8c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h6dvhj": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34s1o74smcp9gd9kjee1g61nmup1i75n3cqbidhnmonpi60p3ec1h68ol8chh60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h68hrp": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34c9jego72o9oc8oj8t3de0smgcb8elp3aprfd1ommnpi60p3ec1h64p58chi64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868h68hre": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34s1o74smcp9gd9kjee1g61nmup1i75n3cqbidhnmonpi60p3ec1h64q58chh60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h68hrf": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct3ap9ledp6irji61lmmdhgclo78qjac5hj8tbgdkr66npi60p3ec1h64sl8c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h68hrc": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct3ap9ledp6irji61lmmdhgclo78qjac5hj8tbgdkr66npi60p3ec1h64p58c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h68hra": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct6cpr6ctkjec3ge5r72qjh6or6iq3e68q3gtbdddhj0npi60p3ec1h64ol8c9p6co30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h64v90": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38pji6tqnae3adcrnaor9d9hj2ebfd9nm2t3leor6enpi60p3ec1h64pl8chh64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868h64v8z": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38pji6tqnae3adcrnaor9d9hj2ebfd9nm2t3leor6enpi60p3ec1h68o58chh64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868h647w7": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38rrk61hm2t31d8smodrl6gq6sshlc5gjepj36poj2npi60p3ec1h64q58c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h07pvu": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38rrk61hm2t31d8smodrl6gq6sshlc5gjepj36poj2npi60p3ec1h60rl8c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h06xz9": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34s1o74smcp9gd9kjee1g61nmup1i75n3cqbidhnmonpi60p3ec1h60rl8chh60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868h06xny": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34s1o74smcp9gd9kjee1g61nmup1i75n3cqbidhnmonpi60p3cc9i6col8chh60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868gznt7q": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38pji6tqnae3adcrnaor9d9hj2ebfd9nm2t3leor6enpi60p3ec1h60r58chh64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868gznt7n": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct7apj5egon0t1hd9hm6prc6thm6cpi61hmgrbcdgqn2npi60p3ec1h60r58c9m6co30c2q78pg",
+          "x": 1803487842277
+        },
+        "868gz101q": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct3ap9ledp6irji61lmmdhgclo78qjac5hj8tbgdkr66npi60p3ec1h60ql8c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868gwy13x": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38rrk61hm2t31d8smodrl6gq6sshlc5gjepj36poj2npi60p3cc9i6col8c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868gwtrrj": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct7apj5egon0t1hd9hm6prc6thm6cpi61hmgrbcdgqn2npi60p3cc9i6co58c9m6co30c2q78pg",
+          "x": 1803487842277
+        },
+        "868gwtrrh": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct38pji6tqnae3adcrnaor9d9hj2ebfd9nm2t3leor6enpi60p3cc9i6co58chh64qj0c2q78pg",
+          "x": 1803487842277
+        },
+        "868gwh8ev": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct3ap9ledp6irji61lmmdhgclo78qjac5hj8tbgdkr66npi60p3cc9i68sl8c9p60o30c2q78pg",
+          "x": 1803487842277
+        },
+        "868gwh8et": {
+          "u": "1789071862205",
+          "g": "e9im6r31d5miqs35e9pmurj1dgmn6ubecct34c9jego72o9oc8oj8t3de0smgcb8elp3aprfd1ommnpi60p3cc9i68sl8chi64qj0c2q78pg",
+          "x": 1803487842277
+        }
+      },
+      "c3Told": {}
+    }
+  },
+  "meta": null,
+  "tags": [
+    {
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
+    }
+  ]
 }
