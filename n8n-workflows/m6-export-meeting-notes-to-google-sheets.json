@@ -1,10 +1,10 @@
 {
   "id": "nJjSCB6OcIYSHMel",
-  "name": "[6] Export Meeting Notes to Google Sheets",
+  "name": "[M6] Export Meeting Notes to Google Sheets",
   "active": true,
   "activeVersionId": "0b7bd114-71bf-4785-8eaa-7086a9661943",
   "createdAt": "2025-11-18T18:46:38.183Z",
-  "updatedAt": "2026-12-26T02:36:23.812Z",
+  "updatedAt": "2026-12-27T20:40:25.366Z",
   "isArchived": false,
   "versionId": "0b7bd114-71bf-4785-8eaa-7086a9661943",
   "triggerCount": 1,
@@ -666,7 +666,7 @@
     "timeSavedMode": "fixed",
     "errorWorkflow": "R13PnWNc00iTwmk7",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": true
   },
   "staticData": {
     "node:Schedule Trigger": {
