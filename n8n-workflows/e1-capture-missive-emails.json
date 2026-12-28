@@ -2,11 +2,11 @@
   "id": "BZpys9OcMz0suz0Y",
   "name": "[E1] Capture Missive Emails",
   "active": true,
-  "activeVersionId": "e2600562-2b21-4902-9195-7d6548809283",
+  "activeVersionId": "e4355f39-7ecb-4754-862f-0b39c9282a9d",
   "createdAt": "2025-12-26T15:26:31.241Z",
-  "updatedAt": "2026-12-27T19:41:03.199Z",
+  "updatedAt": "2026-12-28T05:33:57.037Z",
   "isArchived": false,
-  "versionId": "e2600562-2b21-4902-9195-7d6548809283",
+  "versionId": "e4355f39-7ecb-4754-862f-0b39c9282a9d",
   "triggerCount": 1,
   "nodes": [
     {
@@ -59,7 +59,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1760,
+        2208,
         1040
       ],
       "alwaysOutputData": true
@@ -75,7 +75,7 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        1984,
+        2432,
         800
       ]
     },
@@ -109,7 +109,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1472,
+        1920,
         704
       ]
     },
@@ -144,8 +144,8 @@
       "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1,
       "position": [
-        720,
-        1072
+        1176,
+        1080
       ]
     },
     {
@@ -164,7 +164,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        1760,
+        2208,
         608
       ],
       "alwaysOutputData": true,
@@ -356,7 +356,7 @@
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        1760,
+        2208,
         800
       ],
       "alwaysOutputData": true,
@@ -660,7 +660,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        2208,
+        2656,
         800
       ]
     },
@@ -678,7 +678,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1184,
+        1632,
         848
       ]
     },
@@ -1025,7 +1025,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        2432,
+        2880,
         800
       ]
     },
@@ -1034,28 +1034,17 @@
         "workflowId": {
           "__rl": true,
           "value": "DvSBQSUtfhIdjCVR",
-          "mode": "list"
+          "mode": "list",
+          "cachedResultUrl": "/workflow/DvSBQSUtfhIdjCVR",
+          "cachedResultName": "[Tool | S] Fetch Prompt from ClickUp (used by E1)"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
-          "value": {
-            "clickup_id": "868ehnmmh"
-          },
+          "value": {},
           "matchingColumns": [],
+          "schema": [],
           "attemptToConvertTypes": false,
-          "convertFieldsToString": false,
-          "schema": [
-            {
-              "id": "clickup_id",
-              "displayName": "clickup_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "canBeUsedToMatch": true,
-              "options": []
-            }
-          ]
+          "convertFieldsToString": false
         },
         "options": {}
       },
@@ -1064,7 +1053,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        368,
+        592,
         848
       ],
       "retryOnFail": true,
@@ -1082,8 +1071,8 @@
       "type": "n8n-nodes-base.httpRequestTool",
       "typeVersion": 4.3,
       "position": [
-        848,
-        1072
+        1304,
+        1080
       ],
       "id": "a7414ac2-0b32-4007-af51-968e941e89cf",
       "name": "Find_Contacts",
@@ -1104,8 +1093,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        976,
-        1072
+        1432,
+        1080
       ]
     },
     {
@@ -1124,8 +1113,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        592,
-        1072
+        1048,
+        1080
       ],
       "id": "68f343e3-3f36-4918-bf2d-65e5952f54f6",
       "name": "OpenAI Chat Model",
@@ -1146,7 +1135,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3,
       "position": [
-        720,
+        1168,
         848
       ],
       "id": "13b4420f-f3e2-4ccd-b543-9f275f064d82",
@@ -1168,8 +1157,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        1488,
-        1264
+        1928,
+        1272
       ],
       "id": "9e78bf61-9a66-4e48-9708-e611476ee06e",
       "name": "OpenAI Chat Model1",
@@ -1189,7 +1178,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3,
       "position": [
-        1408,
+        1856,
         1040
       ],
       "id": "bfd0e172-4ef3-4af3-8ae8-41a6b904180b",
@@ -1197,23 +1186,10 @@
     },
     {
       "parameters": {
-        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nreturn [{ json: { ...item, content: pickSection(item.content, 'Prompt 1:', 'Prompt 2:') } }];"
-      },
-      "name": "Pick Prompt 1",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "id": "e1-pick-prompt-1",
-      "position": [
-        480,
-        1008
-      ]
-    },
-    {
-      "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "e1-prompt-id",
+              "id": "8071f907-0422-4779-aeb0-8669f7e77028",
               "name": "clickup_id",
               "value": "868ehnmmh",
               "type": "string"
@@ -1222,15 +1198,28 @@
         },
         "options": {}
       },
-      "name": "Set Prompt ID",
       "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "typeVersion": 3.5,
       "position": [
-        256,
-        688
+        368,
+        848
       ],
-      "id": "e1-set-prompt-id",
+      "id": "bcd1024c-654d-4a70-99aa-10cb8a5a887e",
+      "name": "Set Prompt ID",
       "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nreturn [{ json: { ...item, content: pickSection(item.content, 'Prompt 1:', 'Prompt 2:') } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        848
+      ],
+      "id": "30765b29-443c-48e9-852b-a8a5656f8bb6",
+      "name": "Pick Prompt 1"
     }
   ],
   "connections": {
@@ -1510,22 +1499,22 @@
         ]
       ]
     },
-    "Pick Prompt 1": {
+    "Set Prompt ID": {
       "main": [
         [
           {
-            "node": "Email To-Do Agent",
+            "node": "Fetch Email Shell Prompt",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Set Prompt ID": {
+    "Pick Prompt 1": {
       "main": [
         [
           {
-            "node": "Fetch Email Shell Prompt",
+            "node": "Email To-Do Agent",
             "type": "main",
             "index": 0
           }
