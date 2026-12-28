@@ -1,10 +1,10 @@
 {
   "id": "dT1erow5dTdS3R0Z",
-  "name": "Tool: Search Meeting Notes",
+  "name": "[Tool | A] Search Meeting Notes (used by A1)",
   "active": true,
   "activeVersionId": "a026577b-52ce-4c5e-bc12-cd995934e350",
   "createdAt": "2025-10-25T19:08:45.139Z",
-  "updatedAt": "2026-12-24T23:55:54.959Z",
+  "updatedAt": "2026-12-27T22:01:23.231Z",
   "isArchived": false,
   "versionId": "a026577b-52ce-4c5e-bc12-cd995934e350",
   "triggerCount": 0,
@@ -172,7 +172,11 @@
   "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "staticData": null,
   "meta": {
@@ -184,6 +188,12 @@
       "name": "Abel Meeting Assistant",
       "createdAt": "2026-01-01T21:31:31.119Z",
       "updatedAt": "2026-01-01T21:31:31.119Z"
+    },
+    {
+      "id": "p1gDI9QAauVslxUO",
+      "name": "abel",
+      "createdAt": "2026-03-04T23:28:06.468Z",
+      "updatedAt": "2026-03-04T23:28:06.468Z"
     },
     {
       "id": "L1wo431MCPrwlBMG",
