@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-06-01T22:09:10.506Z",
-  "createdAt": "2025-10-24T15:25:40.598Z",
   "id": "BtXrccLHc4cZA0vR",
-  "name": "[3] Create CRM Insights",
-  "active": false,
+  "name": "[M5] Save Meeting Insights to CRM",
+  "active": true,
+  "activeVersionId": "2baa9d03-f24c-4c8b-866b-83470f5d1c84",
+  "createdAt": "2025-10-24T15:25:40.598Z",
+  "updatedAt": "2026-12-27T20:36:59.813Z",
   "isArchived": false,
+  "versionId": "2baa9d03-f24c-4c8b-866b-83470f5d1c84",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -1278,32 +1281,32 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
+    "availableInMCP": true,
     "errorWorkflow": "Ka01FqAuhDXin0Kn",
-    "saveDataSuccessExecution": "none"
+    "saveDataSuccessExecution": "none",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "2baa9d03-f24c-4c8b-866b-83470f5d1c84",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
