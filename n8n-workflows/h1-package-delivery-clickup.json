@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-08-05T16:43:38.270Z",
-  "createdAt": "2026-08-05T16:43:24.869Z",
   "id": "z2f2FWBM8GVCMSzW",
-  "name": "[R6] Package Delivery → ClickUp",
+  "name": "[H1] Package Delivery → ClickUp",
   "active": true,
+  "activeVersionId": "b28aec06-dff6-4d0e-9f91-bb889cd7e6d9",
+  "createdAt": "2026-08-05T16:43:24.869Z",
+  "updatedAt": "2026-12-27T21:53:52.993Z",
   "isArchived": false,
+  "versionId": "b28aec06-dff6-4d0e-9f91-bb889cd7e6d9",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -12,15 +15,15 @@
         "path": "c3d2e1f0-pkg1-4d8a-9e6c-refpackages001",
         "options": {}
       },
-      "id": "04ec0719-fa6d-444f-a02d-c4c296dc7698",
+      "id": "4e05caaf-b960-42be-9b31-bd4468baccfd",
       "name": "Missive Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        0,
+        416,
         0
       ],
-      "webhookId": "c3d2e1f0-pkg1-4d8a-9e6c-refpackages001"
+      "webhookId": "d4b50a69-8c11-4225-a098-85dd93ec8f61"
     },
     {
       "parameters": {
@@ -48,12 +51,12 @@
         },
         "options": {}
       },
-      "id": "f69f8d44-a6b7-4f49-9e1b-01540071b620",
+      "id": "faa85893-0204-424a-a8ae-1572837789b0",
       "name": "Set Trigger Context",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        224,
+        640,
         0
       ]
     },
@@ -64,12 +67,12 @@
         "genericAuthType": "httpBearerAuth",
         "options": {}
       },
-      "id": "01760739-75ce-4f21-b391-9ada10c25178",
+      "id": "a23f9314-2f5e-4d9a-8834-2185bafb4a21",
       "name": "Missive Get First Message",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        448,
+        864,
         0
       ],
       "credentials": {
@@ -93,12 +96,12 @@
         },
         "options": {}
       },
-      "id": "2be806fc-fd79-47df-a113-5dd6128d8005",
+      "id": "88d9ef48-a44e-4094-b24a-78f70b49e76c",
       "name": "Set From",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        672,
+        1088,
         0
       ]
     },
@@ -115,12 +118,12 @@
           "markdownContent": true
         }
       },
-      "id": "3a1432d8-1d0f-4475-b566-de48e36369cb",
+      "id": "40bd414b-9a41-4775-9930-126a28d8a236",
       "name": "Create Package Task",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        896,
+        1312,
         0
       ],
       "credentials": {
@@ -177,25 +180,23 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
-    "errorWorkflow": "R13PnWNc00iTwmk7",
-    "timezone": "America/New_York"
+    "binaryMode": "separate",
+    "errorWorkflow": "R13PnWNc00iTwmk7"
   },
   "staticData": null,
   "meta": null,
-  "versionId": "d17a1d65-931f-41aa-856d-155422eb7ef2",
-  "activeVersionId": "d17a1d65-931f-41aa-856d-155422eb7ef2",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
