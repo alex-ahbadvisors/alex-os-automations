@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-11-25T14:18:17.642Z",
-  "createdAt": "2025-10-31T18:49:30.188Z",
   "id": "iaQCM0N8xRFtZ8Hi",
-  "name": "Index Clickup Lists",
+  "name": "[S3] Refresh ClickUp List Index",
   "active": true,
+  "activeVersionId": "1d3ec809-ca7e-4a3e-9bfa-43f2707f9354",
+  "createdAt": "2025-10-31T18:49:30.188Z",
+  "updatedAt": "2026-12-27T22:12:16.454Z",
   "isArchived": false,
+  "versionId": "1d3ec809-ca7e-4a3e-9bfa-43f2707f9354",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -234,7 +237,8 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "strict",
+            "version": 1
           },
           "conditions": [
             {
@@ -441,37 +445,41 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7"
   },
   "staticData": {
     "node:Schedule Trigger": {
       "recurrenceRules": [
-        4
+        18
+      ],
+      "recurrenceRuleSignatures": [
+        "hours:2"
       ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "e9d234d5-ab76-4279-8c30-2eef54470f42",
-  "activeVersionId": "e9d234d5-ab76-4279-8c30-2eef54470f42",
-  "triggerCount": 1,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
