@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-08-06T05:47:41.058Z",
-  "createdAt": "2026-08-05T02:14:31.620Z",
   "id": "DgKB6EV9bLTFZ1qH",
-  "name": "[R2a] Calendar → ClickUp Agenda",
+  "name": "[C4] Calendar Event → ClickUp Agenda Task",
   "active": true,
+  "activeVersionId": "74e7219c-3788-4f9b-852f-2c0ba3745511",
+  "createdAt": "2026-08-05T02:14:31.620Z",
+  "updatedAt": "2026-12-27T21:45:19.288Z",
   "isArchived": false,
+  "versionId": "74e7219c-3788-4f9b-852f-2c0ba3745511",
+  "triggerCount": 2,
   "nodes": [
     {
       "parameters": {
@@ -554,27 +557,30 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
   },
   "staticData": {
     "node:Calendar Event Created": {
-      "lastTimeChecked": "2026-08-09T04:15:19Z"
+      "lastTimeChecked": "2026-12-24T22:45:07Z"
     },
     "node:Calendar Event Updated": {
-      "lastTimeChecked": "2026-08-09T04:15:28Z"
+      "lastTimeChecked": "2026-12-24T22:45:42Z"
     }
   },
   "meta": null,
-  "versionId": "74e7219c-3788-4f9b-852f-2c0ba3745511",
-  "activeVersionId": "74e7219c-3788-4f9b-852f-2c0ba3745511",
-  "triggerCount": 2,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
