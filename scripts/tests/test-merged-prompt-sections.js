@@ -33,7 +33,14 @@ let pass = 0;
 const t = (name, fn) => { fn(); pass++; console.log('ok  ' + name); };
 
 t('E1 reads 868ehnmmh and passes only Prompt 1 to the agent, without code fences', () => {
-  assert.strictEqual(node(E1, 'Fetch Email Shell Prompt').parameters.workflowInputs.value.clickup_id, '868ehnmmh');
+  // Fetch Prompt's trigger is passthrough, so n8n ignores the call's workflowInputs and sends the
+  // incoming item as is. The ID has to be on that item: Set Prompt ID puts it there.
+  const set = node(E1, 'Set Prompt ID');
+  assert.deepStrictEqual(set.parameters.assignments.assignments.map(a => [a.name, a.value]), [['clickup_id', '868ehnmmh']]);
+  assert.ok(!set.parameters.includeOtherFields, 'Set Prompt ID must send only clickup_id');
+  assert.strictEqual(set.executeOnce, true);
+  assert.strictEqual(E1.connections['Set Prompt ID'].main[0][0].node, 'Fetch Email Shell Prompt');
+  assert.strictEqual(E1.connections['Existing Meeting Note'].main[0][0].node, 'Set Prompt ID');
   assert.strictEqual(E1.connections['Fetch Email Shell Prompt'].main[0][0].node, 'Pick Prompt 1');
   assert.strictEqual(E1.connections['Pick Prompt 1'].main[0][0].node, 'Email To-Do Agent');
   // The tool returns ClickUp's plain text_content, or a cached copy that may be markdown.

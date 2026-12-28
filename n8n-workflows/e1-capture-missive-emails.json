@@ -1207,6 +1207,30 @@
         480,
         1008
       ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1-prompt-id",
+              "name": "clickup_id",
+              "value": "868ehnmmh",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Set Prompt ID",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        688
+      ],
+      "id": "e1-set-prompt-id",
+      "executeOnce": true
     }
   ],
   "connections": {
@@ -1214,7 +1238,7 @@
       "main": [
         [
           {
-            "node": "Fetch Email Shell Prompt",
+            "node": "Set Prompt ID",
             "type": "main",
             "index": 0
           }
@@ -1491,6 +1515,17 @@
         [
           {
             "node": "Email To-Do Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Prompt ID": {
+      "main": [
+        [
+          {
+            "node": "Fetch Email Shell Prompt",
             "type": "main",
             "index": 0
           }
