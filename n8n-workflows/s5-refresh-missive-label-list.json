@@ -4,7 +4,7 @@
   "active": true,
   "activeVersionId": "77a8c9b4-407a-4fc7-a86a-d3bb0b71b1a8",
   "createdAt": "2026-03-03T20:32:57.115Z",
-  "updatedAt": "2026-12-27T22:14:11.702Z",
+  "updatedAt": "2026-12-28T04:24:47.374Z",
   "isArchived": false,
   "versionId": "77a8c9b4-407a-4fc7-a86a-d3bb0b71b1a8",
   "triggerCount": 1,
@@ -402,7 +402,10 @@
   "settings": {
     "executionOrder": "v1",
     "availableInMCP": true,
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner"
   },
   "staticData": {
     "node:Hourly Trigger on 39 minute": {
