@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-09T01:45:04.028Z",
-  "createdAt": "2025-10-24T15:26:09.968Z",
   "id": "b0qRdZcWL16KpRkW",
-  "name": "[5] Draft Follow Up Email",
-  "active": false,
+  "name": "[M4] Draft Meeting Follow-Up Email",
+  "active": true,
+  "activeVersionId": "425f7f0f-c045-43ae-afa7-5a891817f42f",
+  "createdAt": "2025-10-24T15:26:09.968Z",
+  "updatedAt": "2026-12-27T20:31:33.844Z",
   "isArchived": false,
+  "versionId": "425f7f0f-c045-43ae-afa7-5a891817f42f",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -17,7 +20,7 @@
       "typeVersion": 1,
       "position": [
         24864,
-        3832
+        3840
       ],
       "id": "410fb3d3-cd56-4f50-a335-a91c2b786896",
       "name": "Follow Up Email SOP",
@@ -169,8 +172,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        25224,
-        4056
+        25232,
+        4064
       ],
       "id": "039ab58d-46c1-421a-b2f9-2951506dc976",
       "name": "Structured Output Parser"
@@ -229,7 +232,7 @@
       "typeVersion": 2.2,
       "position": [
         25888,
-        3832
+        3840
       ],
       "id": "594e1224-21bd-415b-b2fe-67039c62613c",
       "name": "If HITL?"
@@ -260,7 +263,7 @@
       "typeVersion": 2.3,
       "position": [
         26112,
-        3688
+        3696
       ],
       "id": "b268bac2-35f0-4d84-86de-467c1ec6ac08",
       "name": "Send a message",
@@ -365,7 +368,7 @@
       "typeVersion": 2.3,
       "position": [
         26560,
-        3592
+        3600
       ],
       "id": "92266378-69f5-4d97-a670-e9cfb6b54aef",
       "name": "Remove form",
@@ -417,7 +420,7 @@
       "typeVersion": 3.2,
       "position": [
         26784,
-        3688
+        3696
       ],
       "id": "05d2673f-689c-41ca-a716-47fb59cf9c7d",
       "name": "Merge1",
@@ -783,7 +786,7 @@
       "typeVersion": 3.4,
       "position": [
         27008,
-        4072
+        4080
       ],
       "id": "2a413414-b5cb-401c-8942-854643b0dcc3",
       "name": "Edit Fields1"
@@ -826,7 +829,7 @@
       "typeVersion": 2.2,
       "position": [
         24640,
-        3496
+        3504
       ],
       "id": "966ea455-88c7-411b-a1dc-08efe2a41fb8",
       "name": "If"
@@ -874,7 +877,7 @@
       "typeVersion": 2.2,
       "position": [
         25664,
-        3832
+        3840
       ],
       "id": "b569afa2-f7db-4a52-86f7-bb8560bf5bda",
       "name": "Is Follow Up Needed?"
@@ -941,7 +944,7 @@
       "typeVersion": 3.4,
       "position": [
         23968,
-        3496
+        3504
       ],
       "id": "f0d9513a-e7db-429a-aed9-d1980d022426",
       "name": "Set Organized By Alex",
@@ -976,7 +979,7 @@
       "typeVersion": 2.2,
       "position": [
         23520,
-        3496
+        3504
       ],
       "id": "c112f06d-925c-4c2f-91bc-93a971821307",
       "name": "HasCalendarEventUid"
@@ -1038,7 +1041,7 @@
       "typeVersion": 1.1,
       "position": [
         26336,
-        3688
+        3696
       ],
       "id": "01051cd0-6541-425e-b83f-db75724ddeef",
       "name": "Wait For Response",
@@ -1134,7 +1137,7 @@
       "typeVersion": 3.4,
       "position": [
         26560,
-        3784
+        3792
       ],
       "id": "d15d8962-fa79-454b-9087-77c78ff3966b",
       "name": "Capture HITL Response",
@@ -1362,7 +1365,7 @@
       "typeVersion": 2,
       "position": [
         29952,
-        3732
+        3728
       ]
     },
     {
@@ -1376,7 +1379,7 @@
       "typeVersion": 2,
       "position": [
         25440,
-        3832
+        3840
       ]
     },
     {
@@ -1422,7 +1425,7 @@
       "typeVersion": 2,
       "position": [
         31520,
-        3976
+        3984
       ],
       "id": "4e665329-821e-4386-966d-ba28e2ac5f2e",
       "name": "GPTZero Extract",
@@ -1458,7 +1461,7 @@
       "typeVersion": 2.2,
       "position": [
         31744,
-        3976
+        3984
       ],
       "id": "8945ad59-acf2-4894-81bf-02ff5fdef63a",
       "name": "GPTZero Scoreable?"
@@ -1523,8 +1526,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        25096,
-        4056
+        25104,
+        4064
       ],
       "id": "60e58a9c-481b-44d7-8eb7-390164ac9da4",
       "name": "OpenAI Chat Model1",
@@ -1548,7 +1551,7 @@
       "typeVersion": 3,
       "position": [
         25088,
-        3832
+        3840
       ],
       "id": "5910c813-717a-4315-b0df-6a1654c23384",
       "name": "Decider"
@@ -2405,31 +2408,31 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "da6febf1-e0b4-4d13-a8a8-09766d81c989",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
