@@ -2,11 +2,11 @@
   "id": "keaJKDb9Gjd6nMzg",
   "name": "[E2] Post Email To-Dos to Slack",
   "active": true,
-  "activeVersionId": "2ea82e9b-b548-45fb-b4af-6f5667b4a76e",
+  "activeVersionId": "b4a44f9d-1154-4601-b763-9bcf07ca8214",
   "createdAt": "2025-12-26T23:24:49.541Z",
-  "updatedAt": "2026-12-27T19:55:12.653Z",
+  "updatedAt": "2026-12-28T05:39:49.357Z",
   "isArchived": false,
-  "versionId": "2ea82e9b-b548-45fb-b4af-6f5667b4a76e",
+  "versionId": "b4a44f9d-1154-4601-b763-9bcf07ca8214",
   "triggerCount": 0,
   "nodes": [
     {
@@ -44,8 +44,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        4832,
-        -1488
+        5048,
+        -1480
       ],
       "id": "9a7abc6f-6882-418b-8e9c-674d3e0c80b9",
       "name": "OpenAI Chat Model",
@@ -67,8 +67,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        4752,
-        -1712
+        4976,
+        -1696
       ],
       "id": "694b95e4-f503-421f-b77b-9f84f4b9d5a3",
       "name": "Task Extractor Agent"
@@ -82,8 +82,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5104,
-        -1712
+        5328,
+        -1696
       ],
       "id": "d1f24192-60a3-4638-8ab7-14435353812d",
       "name": "Tasks",
@@ -113,8 +113,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        6896,
-        -1712
+        7120,
+        -1792
       ],
       "id": "d0b25641-acbb-4b47-a453-6a5d19963338",
       "name": "Review message",
@@ -144,7 +144,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4816,
+        4752,
         -2016
       ],
       "id": "6d67d5fe-9962-4c54-9daa-c59b5760187f",
@@ -226,8 +226,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        5104,
-        -2128
+        5040,
+        -2112
       ],
       "id": "eb396f73-3dcb-42ca-927d-20659b79184a",
       "name": "Merge",
@@ -252,8 +252,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        6448,
-        -2080
+        6672,
+        -2064
       ],
       "id": "f4c4882c-db3e-43dd-8ff0-dbddb857c0b1",
       "name": "Send a message",
@@ -273,7 +273,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4816,
+        4752,
         -2208
       ],
       "id": "befff503-436f-4893-a72a-baddd5b5ceab",
@@ -291,8 +291,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        6672,
-        -1712
+        6896,
+        -1792
       ],
       "id": "f5fcb2ba-522c-47eb-a596-01f933a76fa6",
       "name": "Merge1"
@@ -308,7 +308,7 @@
       "typeVersion": 1,
       "position": [
         4528,
-        -1712
+        -1696
       ],
       "id": "5fa20a09-d9dc-4307-97fc-602bd57b1f59",
       "name": "Email To-Dos Prompt",
@@ -504,8 +504,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        6672,
-        -2128
+        6896,
+        -2112
       ],
       "id": "f2038f2e-64f3-4106-b9f9-8e15f5e69e1c",
       "name": "Update Email To Do Note with Slack Thread"
@@ -517,8 +517,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5328,
-        -1520
+        5552,
+        -1632
       ],
       "id": "27fa81a1-6ec3-49df-9104-92b4672389f3",
       "name": "Dedupe Card Input"
@@ -547,8 +547,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        5552,
-        -1520
+        5776,
+        -1632
       ],
       "id": "7a1aed48-be8e-430d-912f-0c11bcf04ffc",
       "name": "Dedupe Card Check",
@@ -564,8 +564,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        5776,
-        -1712
+        6000,
+        -1792
       ],
       "id": "5cb5bf06-ef33-41c1-a6d6-1829cd0ea9d5",
       "name": "Dedupe Card Join"
@@ -577,8 +577,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        6000,
-        -1712
+        6224,
+        -1792
       ],
       "id": "543efb43-e1b8-4c04-96ce-a633d8aaeeb7",
       "name": "Annotate Tasks",
@@ -591,8 +591,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5776,
-        -1520
+        6000,
+        -1584
       ],
       "id": "601e5b55-138b-4c5a-b0c7-c05a47dafcf3",
       "name": "Dedupe Alert Text"
@@ -614,8 +614,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        6000,
-        -1520
+        6224,
+        -1584
       ],
       "id": "0038202a-8d87-499f-9da0-f99205adb0e4",
       "name": "Alert Dedupe Failure",
@@ -637,8 +637,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        6224,
-        -2080
+        6448,
+        -2064
       ],
       "id": "be4ac630-db2d-4509-817b-28fe0e348ea9",
       "name": "Picker Join",
@@ -648,14 +648,14 @@
       "parameters": {
         "jsCode": "// Keep only one section of a merged ClickUp SOP, so the AI sees one prompt, not the whole document.\n// Works on markdown (**Prompt 1: ...**, ## Outputs) and on ClickUp's plain text_content.\nfunction pickSection(text, start, end) {\n  const esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  const lines = String(text || '').split('\\n');\n  const head = s => new RegExp('^[\\\\s*#_>-]*' + esc(s), 'i');\n  const s = start ? lines.findIndex(l => head(start).test(l)) : -1;\n  if (start && s < 0) throw new Error('SOP section \"' + start + '\" not found. Check the headings in the ClickUp SOP.');\n  let e = end ? lines.findIndex((l, i) => i > s && head(end).test(l)) : -1;\n  if (end && e < 0) throw new Error('SOP section end \"' + end + '\" not found. Check the headings in the ClickUp SOP.');\n  if (e < 0) e = lines.length;\n  return lines.slice(s + 1, e).filter(l => !/^\\s*```/.test(l)).join('\\n').trim();\n}\n\nconst item = $input.first().json;\nreturn [{ json: { ...item, markdown_description: pickSection(item.markdown_description, 'Prompt 2:', 'Outputs:') } }];"
       },
-      "name": "Pick Prompt 2",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4640,
-        -1552
+        4752,
+        -1696
       ],
-      "id": "e2-pick-prompt-2"
+      "id": "638154c3-8014-467a-929c-3c4b143c0135",
+      "name": "Pick Prompt 2"
     }
   ],
   "connections": {
