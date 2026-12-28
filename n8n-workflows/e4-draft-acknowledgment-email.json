@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-03-10T00:15:23.905Z",
-  "createdAt": "2025-12-27T18:47:08.979Z",
   "id": "1X3klrjtD144pc3E",
-  "name": "[4] Draft AcK Email (Email To-Do)",
-  "active": false,
+  "name": "[E4] Draft Acknowledgment Email",
+  "active": true,
+  "activeVersionId": "295bcb48-7ca7-4fe8-a67c-49fa8106a36d",
+  "createdAt": "2025-12-27T18:47:08.979Z",
+  "updatedAt": "2026-12-27T19:59:07.298Z",
   "isArchived": false,
+  "versionId": "295bcb48-7ca7-4fe8-a67c-49fa8106a36d",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -139,8 +142,7 @@
           "id": "WiEsUqUCPM9Xds21",
           "name": "ClickUp Alex Oauth"
         }
-      },
-      "disabled": true
+      }
     },
     {
       "parameters": {},
@@ -923,31 +925,30 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "b9d28d90-d337-4485-8871-aaf6800fa54a",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
