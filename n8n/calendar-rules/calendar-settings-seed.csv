@@ -1,18 +1,18 @@
-Key,Setting,Value,Default,Used by,How to write it
-slack_channel,Channel for calendar alerts,C0CVBCZTPJT,C0CVBCZTPJT (#calendar),"C1, C2, C3, C6, C7","A Slack channel ID. In Slack, open the channel name, then About; the ID is at the bottom. Blank means #calendar."
-dropin_keywords,Come-and-go event words,"party, parties, happy hour, reception, mixer, meet & greet, meet and greet, meet-and-greet, cocktail party, cocktail hour, after-party, afterparty, open house, lounge, vip, activation, booth, soiree, soirée, celebration, 🎉, 🥂, 🍸",(same as Value),C7,Words separated by commas. An event whose title has one of these is a drop-in: it only counts as a conflict if less than the minimum stay is free.
-session_keywords,Talk and session words,"keynote, panel, session, talk, fireside, masterclass, workshop, showcase",(same as Value),C7,"Words separated by commas. These events hold their whole time, like a 1:1."
-dropin_min_stay_min,Minimum time at a drop-in (minutes),30,30,C7,A number of minutes.
-hold_title_prefixes,"Titles that are holds, not meetings","A:, Content:, W: Work Block, Work Block, ALEX TIME, Buffer:",(same as Value),C7,"Title starts, separated by commas. An event whose title starts with one of these never raises a conflict."
-day_start,Earliest time offered,10:00 AM,10:00 AM,C6,A time such as 9:30 AM. Used when the meeting type in Calendar Rules has no earliest start.
-day_end,Latest end of a time offered,6:00 PM,6:00 PM,C6,A time such as 5:30 PM. Used when the meeting type has no latest start.
-lead_time_min,"Soonest time offered, from now (minutes)",120,120,C6,A number of minutes. 120 means nothing sooner than two hours from now.
-slot_step_min,Spacing of times offered (minutes),30,30,C6,"15, 30 or 60. 30 offers times on the hour and half hour."
-default_gap_min,Gap around events with no type (minutes),15,15,C6,A number of minutes kept free before and after an event that has no meeting type.
-min_buffer_min,Shortest buffer worth adding (minutes),5,5,"C1, C2, C6",A number of minutes. A buffer squeezed shorter than this is skipped.
-airport_travel_min,Travel to the airport (minutes),"JFK=75, EWR=75, LGA=30","JFK=75, EWR=75, LGA=30","C1, C2, C6","Airport code = minutes, separated by commas."
-airport_travel_other_min,Travel to any other known airport (minutes),45,45,"C1, C2, C6",A number of minutes.
-airport_travel_unknown_min,Travel when the airport can't be read (minutes),75,75,"C1, C2, C6",A number of minutes.
-at_airport_domestic_min,"Time at the airport, domestic (minutes)",90,90,"C1, C2, C6",A number of minutes before a domestic flight.
-at_airport_international_min,"Time at the airport, international (minutes)",150,150,"C1, C2, C6",A number of minutes before an international flight.
-meeting_type_map,Extra ClickUp meeting types,,(blank: the built-in list),C3,"ClickUp option = Calendar Rules ID, separated by commas, for example: Board meeting = STEERCO. Blank uses the built-in list."
+Key,Setting,Value,Default,How to write it,Last changed,Changed by,C1,C2,C3,C4,C5,C6,C7
+slack_channel,Channel for calendar alerts,C0CVBCZTPJT,C0CVBCZTPJT (#calendar),"A Slack channel ID. In Slack, open the channel name, then About; the ID is at the bottom. Blank means #calendar.",,,TRUE,TRUE,TRUE,FALSE,FALSE,TRUE,TRUE
+dropin_keywords,Come-and-go event words,"party, parties, happy hour, reception, mixer, meet & greet, meet and greet, meet-and-greet, cocktail party, cocktail hour, after-party, afterparty, open house, lounge, vip, activation, booth, soiree, soirée, celebration, 🎉, 🥂, 🍸",(same as Value),Words separated by commas. An event whose title has one of these is a drop-in: it only counts as a conflict if less than the minimum stay is free.,,,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE
+session_keywords,Talk and session words,"keynote, panel, session, talk, fireside, masterclass, workshop, showcase",(same as Value),"Words separated by commas. These events hold their whole time, like a 1:1.",,,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE
+dropin_min_stay_min,Minimum time at a drop-in (minutes),30,30,A number of minutes.,,,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE
+hold_title_prefixes,"Titles that are holds, not meetings","A:, Content:, W: Work Block, Work Block, ALEX TIME, Buffer:",(same as Value),"Title starts, separated by commas. An event whose title starts with one of these never raises a conflict.",,,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE
+day_start,Earliest time offered,10:00 AM,10:00 AM,A time such as 9:30 AM. Used when the meeting type in Calendar Rules has no earliest start.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+day_end,Latest end of a time offered,6:00 PM,6:00 PM,A time such as 5:30 PM. Used when the meeting type has no latest start.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+lead_time_min,"Soonest time offered, from now (minutes)",120,120,A number of minutes. 120 means nothing sooner than two hours from now.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+slot_step_min,Spacing of times offered (minutes),30,30,"15, 30 or 60. 30 offers times on the hour and half hour.",,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+default_gap_min,Gap around events with no type (minutes),15,15,A number of minutes kept free before and after an event that has no meeting type.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+min_buffer_min,Shortest buffer worth adding (minutes),5,5,A number of minutes. A buffer squeezed shorter than this is skipped.,,,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE,FALSE
+airport_travel_min,Travel to the airport (minutes),"JFK=75, EWR=75, LGA=30","JFK=75, EWR=75, LGA=30","Airport code = minutes, separated by commas.",,,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE
+airport_travel_other_min,Travel to any other known airport (minutes),45,45,A number of minutes.,,,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE
+airport_travel_unknown_min,Travel when the airport can't be read (minutes),75,75,A number of minutes.,,,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE
+at_airport_domestic_min,"Time at the airport, domestic (minutes)",90,90,A number of minutes before a domestic flight.,,,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE
+at_airport_international_min,"Time at the airport, international (minutes)",150,150,A number of minutes before an international flight.,,,TRUE,TRUE,FALSE,FALSE,FALSE,TRUE,FALSE
+meeting_type_map,Extra ClickUp meeting types,,(blank: the built-in list),"ClickUp option = Calendar Rules ID, separated by commas, for example: Board meeting = STEERCO. Blank uses the built-in list.",,,FALSE,FALSE,TRUE,FALSE,FALSE,FALSE,FALSE
