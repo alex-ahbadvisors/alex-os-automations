@@ -1,10 +1,10 @@
 {
   "id": "wxxNioSdxeaUMCGe",
-  "name": "[8] Daily Brief",
+  "name": "[D1] Daily Brief",
   "active": true,
   "activeVersionId": "1dc1a3fa-d4bd-45f6-a107-d07be11e25ef",
   "createdAt": "2026-03-06T15:50:39.580Z",
-  "updatedAt": "2026-12-26T16:10:58.613Z",
+  "updatedAt": "2026-12-27T22:19:10.416Z",
   "isArchived": false,
   "versionId": "1dc1a3fa-d4bd-45f6-a107-d07be11e25ef",
   "triggerCount": 1,
@@ -780,7 +780,7 @@
       "typeVersion": 1.1,
       "position": [
         17568,
-        9984
+        9888
       ],
       "retryOnFail": true,
       "webhookId": "b5259dc7-c2c4-4614-9c8a-dbbb5301baee",
@@ -1549,8 +1549,9 @@
     "executionOrder": "v1",
     "errorWorkflow": "Ka01FqAuhDXin0Kn",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "binaryMode": "separate"
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": {
     "node:7:45 AM Weekday Trigger": {
