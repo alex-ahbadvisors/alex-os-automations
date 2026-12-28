@@ -508,6 +508,39 @@ EXTRACT_ADDENDUM = (
 EXTRACT_MARK = "ALSO RETURN \"Meeting type\""
 
 
+# 2026-12-28: the writer proposes however many times the engine found.
+WRITER_TEXT = ("=The times to propose ({{ $json.slotCount }} found; DO NOT CHANGE THESE, copy each one exactly, "
+               "time zone included):\n{{ $json.proposedTimesText || '(none found)' }}\n\n"
+               "Original email thread (for recipient name, tone, and to detect if it was addressed to Alex):\n---\n"
+               "{{ $('Flatten Messages').item.json.messagesText }}\n---")
+WRITER_FIXES = [
+    ("proposing EXACTLY the three times from the prior phase. DO NOT CHANGE THE TIMES.",
+     "proposing exactly the times from the prior phase (normally three). DO NOT CHANGE THE TIMES. "
+     "If fewer than three are given, propose only those. If none are given, propose no times and ask "
+     "which two or three times work for them."),
+    ("- Propose exactly the 3 given times as a bulleted list.",
+     "- Propose exactly the given times as a bulleted list, each copied word for word, time zone included "
+     "(on conference days a time reads like \"1:00 PM PT (4:00 PM ET)\")."),
+    ("- The three times in a <ul>, each as <li><strong>...</strong></li>.",
+     "- The times in a <ul>, each as <li><strong>...</strong></li>."),
+]
+
+
+def writer_system(msg):
+    for old, new in WRITER_FIXES:
+        if new in msg:
+            continue
+        if msg.count(old) != 1:
+            sys.exit("R2c writer anchor not found exactly once: %r" % old[:50])
+        msg = msg.replace(old, new)
+    return msg
+
+
+PING_TEXT = ("=<@U09M2QMJACF> - This note was drafted with alex's calendar -- please review and check it did his "
+             "calendar prior to sending. \n\n{{ $('Slot Engine (Code)').item.json.summaryForEA }}\n\n"
+             "{{ $('Flatten Messages').item.json.conversationWebUrl }}")
+
+
 def patch_r2c(wf, src):
     wf = copy.deepcopy(wf)
     by = {n["name"]: n for n in wf["nodes"]}
@@ -539,6 +572,30 @@ def patch_r2c(wf, src):
     wf["connections"]["Get Calendar Rules"] = {"main": [[{"node": "Get Conferences", "type": "main", "index": 0}]]}
     wf["connections"]["Get Conferences"] = {"main": [[{"node": "Slot Engine (Code)", "type": "main", "index": 0}]]}
     by["Slot Engine (Code)"]["parameters"]["jsCode"] = code(src, "r2c-slot-engine.js")
+    # ---- 2026-12-28 pre-CES fixes (Alex: "fix C6 before CES") ----
+    # 1. Read every busy event in the window. The old 100-event cap could drop the
+    #    busiest days (CES week) and offer times that are taken.
+    fbe = by["Find Busy Events"]["parameters"]
+    fbe.pop("limit", None)
+    fbe["returnAll"] = True
+    # 2. The duplicate check read /comments but the marker is written as a post
+    #    (POST /v1/posts), so it never saw it. Read /posts (Missive: GET
+    #    /v1/conversations/:id/posts, newest first, max 10) and keep /comments as a
+    #    fallback field so an older marker still counts.
+    chk = by["Check Existing Draft Marker"]["parameters"]
+    chk["url"] = "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/posts?limit=10"
+    cond = by["Already Drafted?"]["parameters"]["conditions"]["conditions"][0]
+    cond["leftValue"] = ("={{ ([].concat($json.posts || [], $json.comments || []).some(p => "
+                         "String(p.markdown || p.text || p.body || '').includes('[auto-scheduling-draft-created]'))) ? 'dup' : 'new' }}")
+    # 3. The writer was told "exactly three" even when the engine found fewer.
+    wr = by["Write Email Draft"]["parameters"]
+    wr["text"] = WRITER_TEXT
+    opts_w = wr.setdefault("options", {})
+    opts_w["systemMessage"] = writer_system(opts_w.get("systemMessage", "="))
+    # 4. Kendra's ping carries the engine's summary (how many times, which rule,
+    #    "widen the window" when short) and keeps its channel.
+    ping = by["Slack Ping Kendra"]["parameters"]
+    ping["text"] = PING_TEXT
     return wf
 
 
