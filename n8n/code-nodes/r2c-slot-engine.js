@@ -14,6 +14,9 @@
 //     client vs BD days), so C1 never flags a time R2c offered. If fewer than
 //     three times survive, the EA summary says so instead of breaking a rule.
 // Output contract is unchanged for 'Write Email Draft' (proposedTimesText etc.).
+// 2026-12-28: on a day inside an active Conferences row that has a timezone,
+// Alex is there, so the day's window (10-6, or the type's start window) is read
+// in that zone and the time is shown there, with ET alongside.
 
 function safeFirst(nodeName) { try { return $(nodeName).first().json || {}; } catch (e) { return {}; } }
 function safeAll(nodeName) { try { return $(nodeName).all().map(i => i.json); } catch (e) { return []; } }
@@ -137,6 +140,20 @@ const dayRefused = dayKey => {
   return !!(other && di.groups[other]);
 };
 
+// ---- conference days (2026-12-28) ----
+// Minutes the conference zone is behind ET at that moment (180 for Las Vegas).
+function tzBehindEtMin(ms, tz) {
+  const wall = z => {
+    const o = {};
+    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms))) o[q.type] = q.value;
+    return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);
+  };
+  return Math.round((wall(CR_TZ) - wall(tz)) / 60000);
+}
+const confDays = (rules.conferences || []).filter(c => c.timezone);
+const confForDay = dayKey => confDays.find(c => dayKey >= c.start && dayKey <= c.end) || null;
+
 // ---- candidates ----
 const earliestStartMs = nowMs + LEAD_MINUTES * 60000;
 const candidates = [];
@@ -146,8 +163,10 @@ for (let dayMs = dayStartMs(startStr); crDayKey(dayMs) <= endStr; dayMs = daySta
   // C1 flags a type booked outside its allowed days, so those are never offered.
   if (!allowedDays.includes(p.wdName)) continue;
   if (dayRefused(crDayKey(dayMs))) continue;
+  const conf = confForDay(crDayKey(dayMs));
+  const off = conf ? tzBehindEtMin(crMinToMs(dayMs, 12 * 60), conf.timezone) : 0;
   for (let m = earliestMin; m <= latestStartMin; m += STEP) {
-    const s = crMinToMs(dayMs, m);
+    const s = crMinToMs(dayMs, m + off);
     const e = s + durationMinutes * 60000;
     if (s < earliestStartMs) continue;
     if (hardClash(s, e)) continue;
@@ -157,7 +176,7 @@ for (let dayMs = dayStartMs(startStr); crDayKey(dayMs) <= endStr; dayMs = daySta
     let tier = preferred ? 0 : 2;
     if (onSoft && !europeRule) tier += 1;
     const prefStart = preferredStartMin !== null && m === preferredStartMin ? 0 : 1;
-    candidates.push({ s, e, tier, prefStart, day: crDayKey(s), am: crParts(s).h < 12 });
+    candidates.push({ s, e, tier, prefStart, day: crDayKey(dayMs), am: m < 12 * 60, tz: conf && off ? conf.timezone : '' });
   }
 }
 candidates.sort((a, b) => a.tier - b.tier || a.s - b.s);
@@ -188,11 +207,21 @@ if (picked.length < 3) {
 picked.sort((a, b) => a.tier - b.tier || a.s - b.s);
 
 // ---- format (contract unchanged) ----
-const fmtLong = ms => new Intl.DateTimeFormat('en-US', { timeZone: CR_TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(ms));
+const fmtLong = (ms, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz || CR_TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(ms));
+// A conference day prints in the conference zone ("1:00 PM PT (4:00 PM ET)").
+function fmtAt(ms, tz) {
+  if (!tz) return crFmtTime(ms) + ' ET';
+  const local = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
+  const zone = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(ms))
+    .find(q => q.type === 'timeZoneName') || {}).value || tz;
+  const generic = zone.replace(/^([A-Z])[SD]T$/, '$1T');
+  return local + ' ' + generic + ' (' + crFmtTime(ms) + ' ET)';
+}
 const slots = picked.slice(0, 3).map(p => ({
-  Date: fmtLong(p.s),
-  Start: crFmtTime(p.s) + ' ET',
-  End: crFmtTime(p.e) + ' ET',
+  Date: fmtLong(p.s, p.tz),
+  Start: fmtAt(p.s, p.tz),
+  End: fmtAt(p.e, p.tz),
+  timeZone: p.tz || CR_TZ,
   startISO: new Date(p.s).toISOString(),
   endISO: new Date(p.e).toISOString(),
   ruleTier: p.tier

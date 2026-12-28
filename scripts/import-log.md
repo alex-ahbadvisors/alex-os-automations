@@ -334,3 +334,18 @@
 - **Validator**: 0 high, 1 medium (P016 on the fallback `toLocaleString`; both calls pass a timeZone, so it's a false positive).
 - **Tests**: `scripts/tests/test_calendar_rules.py`, new `test_r2d_attendance` (15 checks, synthetic copies of the six flags). Same pre-existing failures as main, minus one (C7 rebuild sync now passes). The remaining 27 are drift between live exports and the build script in C1, C2, C3, C6 and D1, and aren't part of this change.
 - **Go-live**: paste the two Code nodes by hand (Normalize Trigger, Compute Conflicts); steps at the tailnet page `2026-12-28-c7-attendance/`. No new nodes, no wiring.
+## [C6] Scheduling Draft Assistant — rules-aware slots live, CES time zone, duplicate check, busy-event cap — 2026-12-28
+
+- **JSON file**: `n8n-workflows/c6-scheduling-draft-assistant.json` (n8n id `ZsYVxY8HOgBgKD7I`). Built by `scripts/build-calendar-workflows.py` (`patch_r2c`); slot logic in `n8n/code-nodes/r2c-slot-engine.js`.
+- **Why**: Alex, 12/28: "fix C6 before CES". The rules-aware slot engine from #28 was never imported. Live C6 still offered times from the flat 10–6 ET grid and read neither table. The course write-up surfaced this.
+- **Changes**:
+  1. The #28 build goes in as designed: `Get Calendar Rules` and `Get Conferences` between Aggregate Busy Events and Slot Engine, the rules-aware engine, and the extract that knows meeting types.
+  2. Conference days: on a day inside an active Conferences row with a timezone, the 10–6 window (or the type's start window) is read in that zone, and each time prints as "1:00 PM PT (4:00 PM ET)". Before this, a CES reply would have offered 7 AM–3 PM Las Vegas time. A conference in Eastern time prints one zone.
+  3. Find Busy Events reads every event (Return All). The 100-event cap could miss the busiest CES days.
+  4. Duplicate check reads `GET /v1/conversations/:id/posts`, where `Post Draft-Created Marker` writes. It used to read `/comments` (Missive docs, Endpoints: "List conversation posts"), so it never saw its own marker. Old comment markers still count.
+  5. Writer: proposes the times found (`slotCount`). Fewer than three means only those; none means it asks for their availability. It copies each time with its zone.
+  6. Kendra's Slack ping adds the engine's summary (count, rule, "widen the window" when short). Channel unchanged (#scheduling).
+- **Not changed** (after CES): the webhook still has no signature check; slots read only the AHB calendar.
+- **Validator**: 0 high, 2 medium (P006 on the two Missive posts, the same as main).
+- **Tests**: `test_calendar_rules.py` 1653 passed, 21 failed. Main is 1191 passed, 28 failed: the six slot-engine tests that crashed on main now run and pass, C6 rebuild sync passes, and there are no new failures. The new `test_c6_before_ces` adds 21 checks with synthetic events: CES days stay inside 10–6 PT and print PT with ET; there's no PT outside conferences; an Eastern-time conference prints one zone; fully booked days offer nothing; there's no event cap; the duplicate check sees post and comment markers; the writer and ping wording.
+- **Go-live**: import into the existing workflow (Alex's yes, 12/28, "fix C6"). Steps are on the tailnet page `2026-12-28-c6-before-ces/`. After import, set the webhook path back to `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`, check Settings → Error workflow = [S8], then Save and Publish. `Calendar_Rules_Table_Id` and `Conferences_Table_Id` already exist (C1 and C2 use them).
