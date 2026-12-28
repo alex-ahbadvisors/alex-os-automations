@@ -1,10 +1,10 @@
 {
   "id": "aIJC0aF5AtTCOPAp",
-  "name": "Index Clickup Clients",
+  "name": "[S2] Refresh ClickUp Client List",
   "active": true,
   "activeVersionId": "53cd357e-eb9d-4cf8-9876-b75999e248ba",
   "createdAt": "2025-10-24T14:33:22.322Z",
-  "updatedAt": "2026-12-21T21:02:07.953Z",
+  "updatedAt": "2026-12-27T22:11:10.170Z",
   "isArchived": false,
   "versionId": "53cd357e-eb9d-4cf8-9876-b75999e248ba",
   "triggerCount": 1,
@@ -410,7 +410,10 @@
     "executionOrder": "v1",
     "saveDataSuccessExecution": "none",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "R13PnWNc00iTwmk7"
   },
   "staticData": {
     "node:Schedule Trigger": {
