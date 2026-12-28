@@ -2450,7 +2450,7 @@ return [{ json: {
   pm: csTime('pm_time', 0), words: csList('session_keywords', null, 'keynote'),
   air: csNumMap('airport_travel_min', { JFK: 75 }), pairs: csPairs('meeting_type_map'),
   ignored: CS_IGNORED, note: csIgnoredNote() } }];"""
-    rows = [{"Key": "dropin_min_stay_min", "Value": "45 min"}, {"Key": "lead_time_min", "Value": "soon"},
+    rows = [{"key": "dropin_min_stay_min", "value": "45 min"}, {"Key": "lead_time_min", "Value": "soon"},
             {"Key": "day_start", "Value": "9:30 AM"}, {"Key": "day_end", "Value": "17:00"},
             {"Key": "frac_time", "Value": 0.375}, {"Key": "pm_time", "Value": "6pm"},
             {"Key": "session_keywords", "Value": "Keynote, Panel"},
@@ -2496,11 +2496,10 @@ return [{ json: {
     for f, after in where.items():
         wf = load(f)
         sh = [n for n in wf["nodes"] if n["name"] == "Get Calendar Settings"]
-        ok = (len(sh) == 1 and sh[0]["type"] == "n8n-nodes-base.googleSheets"
-              and sh[0]["parameters"]["documentId"]["value"] == BCW.SETTINGS_SHEET_ID
-              and sh[0].get("executeOnce") and sh[0].get("alwaysOutputData") and sh[0].get("onError") == "continueRegularOutput"
-              and "googleSheetsOAuth2Api" in sh[0].get("credentials", {}))
-        check(ok, f + ": reads the Calendar Settings sheet once, and a failed read continues")
+        ok = (len(sh) == 1 and sh[0]["type"] == "n8n-nodes-base.dataTable"
+              and sh[0]["parameters"]["dataTableId"]["value"] == BCW.SETTINGS_TABLE
+              and sh[0].get("executeOnce") and sh[0].get("alwaysOutputData") and sh[0].get("onError") == "continueRegularOutput")
+        check(ok, f + ": reads the Calendar Settings n8n table once, and a failed read continues")
         check(wf["connections"][after]["main"][0][0]["node"] == "Get Calendar Settings", f + ": sheet read follows " + after)
         slack = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.slack"]
         check(slack and all(n["parameters"]["channelId"] == {"__rl": True, "mode": "id", "value": CHANNEL_EXPR} for n in slack),

@@ -44,13 +44,15 @@ INCLUDE_UNTYPED_DM = False
 CLICKUP_CRED = {"clickUpOAuth2Api": {"id": "WiEsUqUCPM9Xds21", "name": "ClickUp Alex Oauth"}}
 AGENDA_LIST = "901107582941"   # [R2a] Calendar -> ClickUp Agenda tasks
 C1_WORKFLOW_VAR = "={{ $vars.Calendar_Rules_C1_Workflow_Id }}"
-# Calendar Settings sheet (2026-12-28, Alex: every setting Kendra may tune lives where
-# she can edit it, not in code). Google Sheet "2026-12-28 Calendar Settings", owned by
+# Calendar Settings (2026-12-28, Alex: every setting Kendra may tune lives where she can
+# edit it, not in code). She edits the Google Sheet; [C8] mirrors it into n8n tables,
+# and the calendar workflows read only the tables. Google Sheet "2026-12-28 Calendar Settings", owned by
 # alex@ahbadvisors.com and read with the Sheets credential D1 and S1 already use.
 SETTINGS_SHEET_ID = "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I"
 SETTINGS_SHEET_GID = 955719046
 SHEETS_CRED = {"googleSheetsOAuth2Api": {"id": "80VJb4L9NWLlKxVM", "name": "Google Sheets account"}}
 SETTINGS_NODE = "Get Calendar Settings"
+SETTINGS_TABLE = "={{ $vars.Calendar_Settings_Table_Id }}"
 SETTINGS_MARK = "Calendar Settings 2026-12-28"
 REPO_SRC = [None]   # set by main(): the code-nodes folder
 # The 2026-12-28 attendance block as #39 shipped it; replaced by the sheet version.
@@ -910,14 +912,15 @@ def patch_r2d(wf):
 
 
 def settings_node(pos, seed):
-    """Reads the Calendar Settings sheet once per run. A failed read continues with
-    no rows, and every setting then keeps its default."""
-    return node(SETTINGS_NODE, "n8n-nodes-base.googleSheets", 4.7, pos, {
-        "documentId": {"__rl": True, "value": SETTINGS_SHEET_ID, "mode": "id"},
-        "sheetName": {"__rl": True, "value": SETTINGS_SHEET_GID, "mode": "id"},
-        "options": {},
-    }, seed=seed, credentials=SHEETS_CRED, executeOnce=True, alwaysOutputData=True,
-        onError="continueRegularOutput", retryOnFail=True, maxTries=3, waitBetweenTries=2000)
+    """Reads the Calendar Settings n8n table once per run (2026-12-28, Alex: the
+    workflows read only n8n tables; [C8] Calendar Sheet Mirror copies the sheet's
+    Settings tab into it). A failed read, or no table yet, continues with no rows,
+    and every setting then keeps its default."""
+    n = rules_table(SETTINGS_NODE, pos)
+    n["parameters"]["dataTableId"]["value"] = SETTINGS_TABLE
+    n["onError"] = "continueRegularOutput"
+    n["id"] = nid(SETTINGS_NODE + "|" + seed)
+    return n
 
 
 def splice_after(wf, src, new_names):
@@ -944,6 +947,11 @@ def patch_settings(wf, after, fresh=None, extra_slack=(), restore_from=None):
                 n["parameters"]["jsCode"] = fb[name]["parameters"]["jsCode"]
     chain = [SETTINGS_NODE] + (["Restore Trigger Items"] if restore_from else [])
     x, y = by[after]["position"]
+    if SETTINGS_NODE in by and by[SETTINGS_NODE]["type"] != "n8n-nodes-base.dataTable":
+        pos = by[SETTINGS_NODE]["position"]
+        wf["nodes"] = [n for n in wf["nodes"] if n["name"] != SETTINGS_NODE]
+        wf["nodes"].append(settings_node(pos, wf.get("name", "")))
+        by = {n["name"]: n for n in wf["nodes"]}
     if SETTINGS_NODE not in by:
         wf["nodes"].append(settings_node([x + 60, y + 180], wf.get("name", "")))
     if restore_from and "Restore Trigger Items" in by:

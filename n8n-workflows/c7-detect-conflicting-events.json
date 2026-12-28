@@ -410,38 +410,28 @@
     },
     {
       "parameters": {
-        "documentId": {
+        "operation": "get",
+        "dataTableId": {
           "__rl": true,
-          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
-          "mode": "id"
+          "mode": "id",
+          "value": "={{ $vars.Calendar_Settings_Table_Id }}"
         },
-        "sheetName": {
-          "__rl": true,
-          "value": 955719046,
-          "mode": "id"
-        },
-        "options": {}
+        "returnAll": true
       },
       "id": "f4dfecc6-fa43-56cc-ae17-6e1f7aebc7d4",
       "name": "Get Calendar Settings",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
       "position": [
         284,
         468
       ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "80VJb4L9NWLlKxVM",
-          "name": "Google Sheets account"
-        }
-      },
       "executeOnce": true,
       "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
