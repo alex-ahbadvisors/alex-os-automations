@@ -1,12 +1,12 @@
 {
   "id": "SrZizs7ze60LVULy",
-  "name": "[tool] Abel Find Existing ClickUp Task",
+  "name": "[Tool | S] Find Existing ClickUp Task (used by E2, E3, M2, M3)",
   "active": true,
-  "activeVersionId": "75cedd81-4cda-4823-abb3-efce29d59251",
+  "activeVersionId": "c1d2723b-478f-42c3-8a16-0039614fd860",
   "createdAt": "2026-11-25T17:47:11.829Z",
-  "updatedAt": "2026-12-24T23:55:21.447Z",
+  "updatedAt": "2026-12-27T22:04:54.790Z",
   "isArchived": false,
-  "versionId": "75cedd81-4cda-4823-abb3-efce29d59251",
+  "versionId": "c1d2723b-478f-42c3-8a16-0039614fd860",
   "triggerCount": 0,
   "nodes": [
     {
@@ -17,7 +17,7 @@
       "typeVersion": 1.1,
       "position": [
         192,
-        -1124
+        -1120
       ],
       "id": "68067568-e7b4-45de-89ff-74b8e2fedd56",
       "name": "Trigger"
@@ -52,7 +52,7 @@
       "typeVersion": 2.2,
       "position": [
         416,
-        -1124
+        -1120
       ],
       "id": "9ed5154f-e312-48d8-b29d-afa6f776a35a",
       "name": "Enabled?"
@@ -87,7 +87,7 @@
       "typeVersion": 4.2,
       "position": [
         640,
-        -1220
+        -1216
       ],
       "id": "c49bc225-74b8-4ade-91b8-3f079dcc6c41",
       "name": "Open Tasks",
@@ -110,7 +110,7 @@
       "typeVersion": 2,
       "position": [
         864,
-        -1220
+        -1216
       ],
       "id": "ea70fd67-f2ec-48a7-81a0-0c67dcb2aee1",
       "name": "Match"
@@ -145,7 +145,7 @@
       "typeVersion": 2.2,
       "position": [
         1088,
-        -1220
+        -1216
       ],
       "id": "98e2db43-f4ad-4455-9684-37178fb42c82",
       "name": "Needs Model?"
@@ -207,7 +207,7 @@
       "typeVersion": 2.2,
       "position": [
         2336,
-        -1220
+        -1216
       ],
       "id": "34a24f57-63a9-4197-8ded-5dd8f45c0775",
       "name": "Log?"
@@ -220,7 +220,7 @@
       "typeVersion": 2,
       "position": [
         2560,
-        -1316
+        -1312
       ],
       "id": "c21c6475-1565-4afc-9322-63ce24a41817",
       "name": "Log Rows"
@@ -329,7 +329,7 @@
       "typeVersion": 1,
       "position": [
         2784,
-        -1316
+        -1312
       ],
       "id": "1a753efa-40c5-4230-9e9a-2dec2dc2314e",
       "name": "Log Decisions",
@@ -357,7 +357,7 @@
       "typeVersion": 2,
       "position": [
         1888,
-        -1096
+        -1088
       ],
       "id": "8db6ddeb-66f8-48ab-8869-79bc39a9ba3e",
       "name": "No Model",
@@ -369,7 +369,7 @@
       "typeVersion": 3.2,
       "position": [
         2112,
-        -1220
+        -1216
       ],
       "id": "0c39f1db-4870-489d-bd9e-9225e7e66b5a",
       "name": "Pre-Log"
@@ -410,7 +410,7 @@
       "typeVersion": 2,
       "position": [
         3008,
-        -1316
+        -1312
       ],
       "id": "0950b0f5-3878-4fe6-ab81-36599204f093",
       "name": "Logged",
@@ -467,7 +467,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        1608,
+        1616,
         -1120
       ],
       "id": "7b257d24-8d53-4162-9341-d11a2b5b2b13",
@@ -704,7 +704,8 @@
   "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "availableInMCP": true
+    "availableInMCP": true,
+    "binaryMode": "separate"
   },
   "staticData": null,
   "meta": null,
