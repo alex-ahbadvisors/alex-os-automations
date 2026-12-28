@@ -1,7 +1,13 @@
 {
   "id": "YKpd3w8Q7usT90mH",
   "name": "[F2] AR — QuickBooks Invoice → ClickUp",
-  "active": false,
+  "active": true,
+  "activeVersionId": "2b8b261f-28b3-43f5-9352-fdafe7943271",
+  "createdAt": "2026-08-05T22:33:30.446Z",
+  "updatedAt": "2026-12-27T21:52:40.780Z",
+  "isArchived": false,
+  "versionId": "2b8b261f-28b3-43f5-9352-fdafe7943271",
+  "triggerCount": 1,
   "nodes": [
     {
       "parameters": {
@@ -13,11 +19,11 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        0,
-        0
+        176,
+        624
       ],
-      "id": "f2ar-missive-rule-webhook",
-      "webhookId": "7c4e9a21-f2ar-4b6d-9e3a-arinvoices2701"
+      "id": "dff304bb-fb8b-422f-aa3d-c3133b5417ee",
+      "webhookId": "1e10bfc2-ba30-4266-b611-6989947e9637"
     },
     {
       "parameters": {},
@@ -25,10 +31,10 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        220
+        176,
+        848
       ],
-      "id": "f2ar-run-backfill"
+      "id": "4a03597b-d26f-4c1d-afe0-def77973cd28"
     },
     {
       "parameters": {
@@ -38,24 +44,24 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
-        220
+        400,
+        848
       ],
-      "id": "f2ar-backfill-list"
+      "id": "44798496-82af-46d2-ac07-a2baeff13617"
     },
     {
       "parameters": {
-        "jsCode": "// Accept a Missive rule webhook or a backfill item. Only the conversation ID is trusted;\n// everything else is re-read from Missive.\nconst j = $json || {};\nconst id = j.conversationId || (j.body && j.body.conversation && j.body.conversation.id) || '';\nreturn { json: { conversationId: String(id), source: j.source || 'missive-rule' } };",
-        "mode": "runOnceForEachItem"
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Accept a Missive rule webhook or a backfill item. Only the conversation ID is trusted;\n// everything else is re-read from Missive.\nconst j = $json || {};\nconst id = j.conversationId || (j.body && j.body.conversation && j.body.conversation.id) || '';\nreturn { json: { conversationId: String(id), source: j.source || 'missive-rule' } };"
       },
       "name": "Normalize Trigger",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
-        100
+        624,
+        736
       ],
-      "id": "f2ar-normalize-trigger"
+      "id": "a65f3807-8f1c-4d23-9675-19872bd6817c"
     },
     {
       "parameters": {
@@ -68,10 +74,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        660,
-        100
+        832,
+        736
       ],
-      "id": "f2ar-missive-get-messages",
+      "id": "2e07fe82-a820-44a2-a0d8-552b1f87c7b5",
       "credentials": {
         "httpBearerAuth": {
           "id": "naMGpImlvunQE8Zi",
@@ -81,23 +87,24 @@
     },
     {
       "parameters": {
-        "jsCode": "// Pick the QuickBooks invoice message and its invoice PDF. Never passes the body on\n// except to the parser.\nconst ctx = $('Normalize Trigger').item.json;\nconst msgs = ($json.messages || []);\nconst SENDERS = ['alex@ahbadvisors.com', 'quickbooks@notification.intuit.com'];\nlet pick = null, pdf = null;\nfor (const m of msgs) {\n  const from = String((m.from_field && m.from_field.address) || '').toLowerCase();\n  const subj = String(m.subject || '');\n  if (!SENDERS.includes(from) || !/invoice/i.test(subj) || /^(re|fwd?)\\s*:/i.test(subj)) continue;\n  const atts = m.attachments || [];\n  const inv = atts.find(a => /^Invoice_\\d+_from_/i.test(a.filename || '')) ||\n              atts.find(a => /\\.pdf$/i.test(a.filename || '') && !/wir|debit|ach/i.test(a.filename || ''));\n  pick = m; pdf = inv || null; break;\n}\nif (!pick) return { json: { ok: false, reason: 'no QuickBooks invoice message', conversationId: ctx.conversationId } };\nreturn { json: {\n  ok: Boolean(pdf && pdf.url), reason: pdf ? '' : 'no invoice PDF',\n  conversationId: ctx.conversationId,\n  conversationUrl: 'https://mail.missiveapp.com/#inbox/conversations/' + ctx.conversationId,\n  subject: pick.subject || '', from: (pick.from_field && pick.from_field.address) || '',\n  sentAt: pick.delivered_at ? new Date(pick.delivered_at * 1000).toISOString() : '',\n  bodyHtml: pick.body || '', pdfUrl: pdf ? pdf.url : '', pdfName: pdf ? pdf.filename : ''\n} };",
-        "mode": "runOnceForEachItem"
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Pick the QuickBooks invoice message and its invoice PDF. Never passes the body on\n// except to the parser.\nconst ctx = $('Normalize Trigger').item.json;\nconst msgs = ($json.messages || []);\nconst SENDERS = ['alex@ahbadvisors.com', 'quickbooks@notification.intuit.com'];\nlet pick = null, pdf = null;\nfor (const m of msgs) {\n  const from = String((m.from_field && m.from_field.address) || '').toLowerCase();\n  const subj = String(m.subject || '');\n  if (!SENDERS.includes(from) || !/invoice/i.test(subj) || /^(re|fwd?)\\s*:/i.test(subj)) continue;\n  const atts = m.attachments || [];\n  const inv = atts.find(a => /^Invoice_\\d+_from_/i.test(a.filename || '')) ||\n              atts.find(a => /\\.pdf$/i.test(a.filename || '') && !/wir|debit|ach/i.test(a.filename || ''));\n  pick = m; pdf = inv || null; break;\n}\nif (!pick) return { json: { ok: false, reason: 'no QuickBooks invoice message', conversationId: ctx.conversationId } };\nreturn { json: {\n  ok: Boolean(pdf && pdf.url), reason: pdf ? '' : 'no invoice PDF',\n  conversationId: ctx.conversationId,\n  conversationUrl: 'https://mail.missiveapp.com/#inbox/conversations/' + ctx.conversationId,\n  subject: pick.subject || '', from: (pick.from_field && pick.from_field.address) || '',\n  sentAt: pick.delivered_at ? new Date(pick.delivered_at * 1000).toISOString() : '',\n  bodyHtml: pick.body || '', pdfUrl: pdf ? pdf.url : '', pdfName: pdf ? pdf.filename : ''\n} };"
       },
       "name": "Pick Invoice Message",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        880,
-        100
+        1056,
+        736
       ],
-      "id": "f2ar-pick-invoice-message"
+      "id": "8440ecea-b983-4772-98b4-2aeb223b72d0"
     },
     {
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -121,10 +128,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1100,
-        100
+        1280,
+        736
       ],
-      "id": "f2ar-has-invoice-pdf"
+      "id": "6f4c89d7-0671-4069-a92e-c89ad325fb36"
     },
     {
       "parameters": {},
@@ -132,10 +139,10 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1320,
-        260
+        1504,
+        896
       ],
-      "id": "f2ar-skip-not-an-invoice"
+      "id": "cdeee323-da54-42de-81bf-4280bd9babe6"
     },
     {
       "parameters": {
@@ -152,10 +159,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        1320,
-        60
+        1504,
+        688
       ],
-      "id": "f2ar-download-invoice-pdf"
+      "id": "150aaf87-a595-4c6f-9492-b2aa17e1be26"
     },
     {
       "parameters": {
@@ -166,30 +173,31 @@
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
       "position": [
-        1540,
-        60
+        1712,
+        688
       ],
-      "id": "f2ar-extract-pdf-text"
+      "id": "15e25429-b985-46b0-959c-4cf615630319"
     },
     {
       "parameters": {
-        "jsCode": "function arToIso(mdy) {\n  const m = String(mdy || '').match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/);\n  if (!m) return '';\n  return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n}\n\nfunction arMoney(s) {\n  if (!s) return null;\n  const n = Number(String(s).replace(/[$,\\s]/g, ''));\n  return Number.isFinite(n) ? n : null;\n}\n\nfunction arStripHtml(html) {\n  return String(html || '')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n')\n    .replace(/<a\\s[^>]*href=\"([^\"]+)\"[^>]*>/gi, ' $1 ')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#36;/g, '$')\n    .replace(/[ \\t]+/g, ' ');\n}\n\nconst AR_SENDERS = ['alex@ahbadvisors.com', 'quickbooks@notification.intuit.com'];\n\nfunction arParseInvoice(input) {\n  const subject = String(input.subject || '').trim();\n  const from = String(input.from || '').toLowerCase().trim();\n  const body = arStripHtml(input.bodyHtml || input.body || '');\n  const pdf = String(input.pdfText || '');\n  const pdfName = String(input.pdfName || '');\n\n  if (/^(re|fwd?|aw)\\s*:/i.test(subject)) return { skip: true, reason: 'reply or forward' };\n  if (!AR_SENDERS.includes(from)) return { skip: true, reason: 'sender is not QuickBooks/AHB' };\n\n  let invoiceNumber = '';\n  let m = subject.match(/invoice\\s*#?\\s*(\\d{3,})/i);\n  if (m) invoiceNumber = m[1];\n  if (!invoiceNumber) { m = pdfName.match(/Invoice_(\\d{3,})_from/i); if (m) invoiceNumber = m[1]; }\n  if (!invoiceNumber) { m = pdf.match(/INVOICE\\s*(?:NO\\.?|#)\\s*(\\d{3,})/i); if (m) invoiceNumber = m[1]; }\n  if (!invoiceNumber) return { skip: true, reason: 'no invoice number' };\n\n  let amount = null;\n  m = body.match(/BALANCE DUE\\s*\\$?\\s*([\\d,]+\\.\\d{2})/i) || pdf.match(/BALANCE DUE\\s*\\$?\\s*([\\d,]+\\.\\d{2})/i)\n    || body.match(/Total\\s*\\$\\s*([\\d,]+\\.\\d{2})/i) || pdf.match(/TOTAL\\s*\\$?\\s*([\\d,]+\\.\\d{2})/i);\n  if (m) amount = arMoney(m[1]);\n\n  let customer = '';\n  m = pdf.match(/BILL TO\\s*\\n?\\s*([^\\n]+)/i);\n  if (m) customer = m[1].trim();\n  if (!customer) { m = body.match(/Dear\\s+([^,\\n]{2,80}),/); if (m) customer = m[1].trim(); }\n\n  let dueDate = '';\n  m = pdf.match(/DUE DATE\\s*:?\\s*(\\d{1,2}\\/\\d{1,2}\\/\\d{4})/i);\n  if (m) dueDate = arToIso(m[1]);\n\n  let invoiceDate = '';\n  m = pdf.match(/(?<!DUE )\\bDATE\\s*:?\\s*(\\d{1,2}\\/\\d{1,2}\\/\\d{4})/i);\n  if (m) invoiceDate = arToIso(m[1]);\n  if (!invoiceDate && input.sentAt) invoiceDate = String(input.sentAt).slice(0, 10);\n\n  let invoiceLink = '';\n  m = body.match(/(https:\\/\\/connect\\.intuit\\.com\\/[^\\s)|\"<>]+)/i);\n  if (m) invoiceLink = m[1];\n\n  const reimbursable = /reimburs/i.test(body) || /reimburs/i.test(pdf);\n\n  return {\n    skip: false,\n    invoiceNumber,\n    amount,\n    customer,\n    dueDate,\n    invoiceDate,\n    invoiceLink,\n    receivableType: reimbursable ? 'reimbursable' : 'fee',\n    missing: ['amount', 'customer', 'dueDate'].filter(k => !({ amount, customer, dueDate })[k]),\n  };\n}\n\nconst c = $('Pick Invoice Message').item.json;\nconst r = arParseInvoice({ subject: c.subject, from: c.from, bodyHtml: c.bodyHtml,\n  pdfText: $json.text || '', pdfName: c.pdfName, sentAt: c.sentAt });\n// The body stops here: only parsed fields go on.\nreturn { json: Object.assign({ conversationId: c.conversationId, conversationUrl: c.conversationUrl,\n  pdfUrl: c.pdfUrl, pdfName: c.pdfName }, r) };",
-        "mode": "runOnceForEachItem"
+        "mode": "runOnceForEachItem",
+        "jsCode": "function arToIso(mdy) {\n  const m = String(mdy || '').match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/);\n  if (!m) return '';\n  return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n}\n\nfunction arMoney(s) {\n  if (!s) return null;\n  const n = Number(String(s).replace(/[$,\\s]/g, ''));\n  return Number.isFinite(n) ? n : null;\n}\n\nfunction arStripHtml(html) {\n  return String(html || '')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n')\n    .replace(/<a\\s[^>]*href=\"([^\"]+)\"[^>]*>/gi, ' $1 ')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#36;/g, '$')\n    .replace(/[ \\t]+/g, ' ');\n}\n\nconst AR_SENDERS = ['alex@ahbadvisors.com', 'quickbooks@notification.intuit.com'];\n\nfunction arParseInvoice(input) {\n  const subject = String(input.subject || '').trim();\n  const from = String(input.from || '').toLowerCase().trim();\n  const body = arStripHtml(input.bodyHtml || input.body || '');\n  const pdf = String(input.pdfText || '');\n  const pdfName = String(input.pdfName || '');\n\n  if (/^(re|fwd?|aw)\\s*:/i.test(subject)) return { skip: true, reason: 'reply or forward' };\n  if (!AR_SENDERS.includes(from)) return { skip: true, reason: 'sender is not QuickBooks/AHB' };\n\n  let invoiceNumber = '';\n  let m = subject.match(/invoice\\s*#?\\s*(\\d{3,})/i);\n  if (m) invoiceNumber = m[1];\n  if (!invoiceNumber) { m = pdfName.match(/Invoice_(\\d{3,})_from/i); if (m) invoiceNumber = m[1]; }\n  if (!invoiceNumber) { m = pdf.match(/INVOICE\\s*(?:NO\\.?|#)\\s*(\\d{3,})/i); if (m) invoiceNumber = m[1]; }\n  if (!invoiceNumber) return { skip: true, reason: 'no invoice number' };\n\n  let amount = null;\n  m = body.match(/BALANCE DUE\\s*\\$?\\s*([\\d,]+\\.\\d{2})/i) || pdf.match(/BALANCE DUE\\s*\\$?\\s*([\\d,]+\\.\\d{2})/i)\n    || body.match(/Total\\s*\\$\\s*([\\d,]+\\.\\d{2})/i) || pdf.match(/TOTAL\\s*\\$?\\s*([\\d,]+\\.\\d{2})/i);\n  if (m) amount = arMoney(m[1]);\n\n  let customer = '';\n  m = pdf.match(/BILL TO\\s*\\n?\\s*([^\\n]+)/i);\n  if (m) customer = m[1].trim();\n  if (!customer) { m = body.match(/Dear\\s+([^,\\n]{2,80}),/); if (m) customer = m[1].trim(); }\n\n  let dueDate = '';\n  m = pdf.match(/DUE DATE\\s*:?\\s*(\\d{1,2}\\/\\d{1,2}\\/\\d{4})/i);\n  if (m) dueDate = arToIso(m[1]);\n\n  let invoiceDate = '';\n  m = pdf.match(/(?<!DUE )\\bDATE\\s*:?\\s*(\\d{1,2}\\/\\d{1,2}\\/\\d{4})/i);\n  if (m) invoiceDate = arToIso(m[1]);\n  if (!invoiceDate && input.sentAt) invoiceDate = String(input.sentAt).slice(0, 10);\n\n  let invoiceLink = '';\n  m = body.match(/(https:\\/\\/connect\\.intuit\\.com\\/[^\\s)|\"<>]+)/i);\n  if (m) invoiceLink = m[1];\n\n  const reimbursable = /reimburs/i.test(body) || /reimburs/i.test(pdf);\n\n  return {\n    skip: false,\n    invoiceNumber,\n    amount,\n    customer,\n    dueDate,\n    invoiceDate,\n    invoiceLink,\n    receivableType: reimbursable ? 'reimbursable' : 'fee',\n    missing: ['amount', 'customer', 'dueDate'].filter(k => !({ amount, customer, dueDate })[k]),\n  };\n}\n\nconst c = $('Pick Invoice Message').item.json;\nconst r = arParseInvoice({ subject: c.subject, from: c.from, bodyHtml: c.bodyHtml,\n  pdfText: $json.text || '', pdfName: c.pdfName, sentAt: c.sentAt });\n// The body stops here: only parsed fields go on.\nreturn { json: Object.assign({ conversationId: c.conversationId, conversationUrl: c.conversationUrl,\n  pdfUrl: c.pdfUrl, pdfName: c.pdfName }, r) };"
       },
       "name": "Parse Invoice",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
-        60
+        1936,
+        688
       ],
-      "id": "f2ar-parse-invoice"
+      "id": "e651e432-5b9f-4cd7-88e5-098383428b91"
     },
     {
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -213,10 +221,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1980,
-        60
+        2160,
+        688
       ],
-      "id": "f2ar-parsed"
+      "id": "c95242b5-2264-42c3-9f55-2ca92776a43a"
     },
     {
       "parameters": {},
@@ -224,10 +232,10 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        2200,
-        220
+        2384,
+        848
       ],
-      "id": "f2ar-skip-unparsed"
+      "id": "e359d4cc-0dd0-41d3-b699-b8e5ce396b76"
     },
     {
       "parameters": {
@@ -240,10 +248,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        2200,
-        20
+        2384,
+        656
       ],
-      "id": "f2ar-lookup-existing-ar-task",
+      "id": "cf098e50-b565-4e28-b980-e654c9e7be92",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -253,23 +261,24 @@
     },
     {
       "parameters": {
-        "jsCode": "// Dedup on the Invoice Number field (exact match; ClickUp's filter is 'contains').\nconst p = $('Parse Invoice').item.json;\nconst tasks = ($json.tasks || []);\nconst FIELD = '67f8b013-6462-401f-aea7-27ff36d0ff3b';\nconst hit = tasks.find(t => (t.custom_fields || []).some(f => f.id === FIELD && String(f.value || '').trim() === p.invoiceNumber));\nreturn { json: Object.assign({}, p, { exists: Boolean(hit), existingTaskId: hit ? hit.id : '' }) };",
-        "mode": "runOnceForEachItem"
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Dedup on the Invoice Number field (exact match; ClickUp's filter is 'contains').\nconst p = $('Parse Invoice').item.json;\nconst tasks = ($json.tasks || []);\nconst FIELD = '67f8b013-6462-401f-aea7-27ff36d0ff3b';\nconst hit = tasks.find(t => (t.custom_fields || []).some(f => f.id === FIELD && String(f.value || '').trim() === p.invoiceNumber));\nreturn { json: Object.assign({}, p, { exists: Boolean(hit), existingTaskId: hit ? hit.id : '' }) };"
       },
       "name": "Decide",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
-        20
+        2592,
+        656
       ],
-      "id": "f2ar-decide"
+      "id": "138ada9e-f22d-4d39-af43-1083cadd8e6a"
     },
     {
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -293,10 +302,10 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2640,
-        20
+        2816,
+        656
       ],
-      "id": "f2ar-new-invoice"
+      "id": "66a2069b-b58c-4250-bc28-212e06ffb02e"
     },
     {
       "parameters": {},
@@ -304,10 +313,10 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        2860,
-        180
+        3040,
+        816
       ],
-      "id": "f2ar-skip-already-tracked"
+      "id": "c145c4c3-7468-459c-98d7-5e17f4fe1a42"
     },
     {
       "parameters": {
@@ -318,18 +327,18 @@
         "list": "901112285837",
         "name": "=[{{ $json.invoiceDate }}] - {{ $json.invoiceNumber }}{{ $json.customer ? ' - ' + $json.customer : '' }}",
         "additionalFields": {
-          "content": "=Invoice {{ $json.invoiceNumber }}{{ $json.customer ? ' for ' + $json.customer : '' }}\nAmount due: {{ $json.amount !== null ? '$' + Number($json.amount).toLocaleString('en-US', { minimumFractionDigits: 2 }) : 'not found, check the PDF' }}\nDue date: {{ $json.dueDate || 'not found, check the PDF' }}\nMissive: {{ $json.conversationUrl }}\n{{ $json.missing.length ? 'Fields not found automatically: ' + $json.missing.join(', ') : '' }}",
-          "customFieldsJson": "={{ JSON.stringify([\n  { id: '67f8b013-6462-401f-aea7-27ff36d0ff3b', value: $json.invoiceNumber },\n  { id: 'e510392e-ddba-4b16-ac65-3a7fb4b76f26', value: '78d07afc-7d0a-4088-bbf2-c7bc7bc66f93' },\n  { id: '75a1570c-c3ed-4e40-9985-9fc50dcbec8e', value: $json.receivableType === 'reimbursable' ? 'a4e6168a-0b29-415e-a7be-d9f902869ecf' : 'fa454e60-f1ec-4c15-b780-fc4947d132a0' }\n].concat($json.amount !== null && $json.amount !== undefined ? [{ id: '70137b89-8b56-46d1-a356-75db21fb8d1b', value: $json.amount }] : [])\n .concat($json.customer ? [{ id: 'f4498975-cab8-49d9-b22a-3455b3b11161', value: $json.customer }] : [])\n .concat($json.dueDate ? [{ id: '2471a30f-cba5-4db7-b223-d9e36889ee91', value: DateTime.fromISO($json.dueDate, { zone: 'America/New_York' }).toMillis() }] : [])\n .concat($json.invoiceLink ? [{ id: 'c0d14f6c-05f4-4dd6-bf7f-c9bd9f885346', value: $json.invoiceLink }] : [])) }}"
+          "customFieldsJson": "={{ JSON.stringify([\n  { id: '67f8b013-6462-401f-aea7-27ff36d0ff3b', value: $json.invoiceNumber },\n  { id: 'e510392e-ddba-4b16-ac65-3a7fb4b76f26', value: '78d07afc-7d0a-4088-bbf2-c7bc7bc66f93' },\n  { id: '75a1570c-c3ed-4e40-9985-9fc50dcbec8e', value: $json.receivableType === 'reimbursable' ? 'a4e6168a-0b29-415e-a7be-d9f902869ecf' : 'fa454e60-f1ec-4c15-b780-fc4947d132a0' }\n].concat($json.amount !== null && $json.amount !== undefined ? [{ id: '70137b89-8b56-46d1-a356-75db21fb8d1b', value: $json.amount }] : [])\n .concat($json.customer ? [{ id: 'f4498975-cab8-49d9-b22a-3455b3b11161', value: $json.customer }] : [])\n .concat($json.dueDate ? [{ id: '2471a30f-cba5-4db7-b223-d9e36889ee91', value: DateTime.fromISO($json.dueDate, { zone: 'America/New_York' }).toMillis() }] : [])\n .concat($json.invoiceLink ? [{ id: 'c0d14f6c-05f4-4dd6-bf7f-c9bd9f885346', value: $json.invoiceLink }] : [])) }}",
+          "content": "=Invoice {{ $json.invoiceNumber }}{{ $json.customer ? ' for ' + $json.customer : '' }}\nAmount due: {{ $json.amount !== null ? '$' + Number($json.amount).toLocaleString('en-US', { minimumFractionDigits: 2 }) : 'not found, check the PDF' }}\nDue date: {{ $json.dueDate || 'not found, check the PDF' }}\nMissive: {{ $json.conversationUrl }}\n{{ $json.missing.length ? 'Fields not found automatically: ' + $json.missing.join(', ') : '' }}"
         }
       },
       "name": "Create AR Task",
       "type": "n8n-nodes-base.clickUp",
       "typeVersion": 1,
       "position": [
-        2860,
-        -20
+        3040,
+        608
       ],
-      "id": "f2ar-create-ar-task",
+      "id": "3082858e-f788-4d04-818b-e48ade39ab6d",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -352,10 +361,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3080,
-        -20
+        3264,
+        608
       ],
-      "id": "f2ar-re-download-pdf"
+      "id": "a5168e49-d147-427a-9f52-c0c2bd358709"
     },
     {
       "parameters": {
@@ -380,10 +389,10 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3300,
-        -20
+        3472,
+        608
       ],
-      "id": "f2ar-attach-pdf-to-task",
+      "id": "c0c8d284-97a8-425e-bf2d-fe42c0ce7e6d",
       "credentials": {
         "clickUpOAuth2Api": {
           "id": "WiEsUqUCPM9Xds21",
@@ -591,17 +600,22 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
-    "errorWorkflow": "R13PnWNc00iTwmk7",
-    "timezone": "America/New_York",
-    "callerPolicy": "workflowsFromSameOwner"
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "binaryMode": "separate"
   },
-  "pinData": {},
+  "staticData": null,
+  "meta": null,
   "tags": [
     {
       "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
