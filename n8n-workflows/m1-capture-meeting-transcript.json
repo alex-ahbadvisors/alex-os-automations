@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-11T21:15:37.881Z",
-  "createdAt": "2025-09-29T18:24:20.615Z",
   "id": "CSUlliGpgb4JDqBE",
-  "name": "[1] Capture Transcript",
+  "name": "[M1] Capture Meeting Transcript",
   "active": true,
+  "activeVersionId": "915110e8-db21-4179-809d-c0aae3f3c4ca",
+  "createdAt": "2025-09-29T18:24:20.615Z",
+  "updatedAt": "2026-12-27T20:20:37.748Z",
   "isArchived": false,
+  "versionId": "915110e8-db21-4179-809d-c0aae3f3c4ca",
+  "triggerCount": 3,
   "nodes": [
     {
       "parameters": {
@@ -2485,40 +2488,42 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate"
   },
   "staticData": {
     "node:New Transcript": {
-      "lastTimeChecked": "2026-12-13T09:00:38Z"
+      "lastTimeChecked": "2026-12-24T20:55:28Z"
     },
     "node:Schedule Trigger": {
       "recurrenceRules": [
-        4
+        16
+      ],
+      "recurrenceRuleSignatures": [
+        "hours:4"
       ]
     }
   },
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "915110e8-db21-4179-809d-c0aae3f3c4ca",
-  "activeVersionId": "915110e8-db21-4179-809d-c0aae3f3c4ca",
-  "triggerCount": 3,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
