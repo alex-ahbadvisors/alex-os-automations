@@ -2,11 +2,11 @@
   "id": "DKrAVjDY2QDLr72W",
   "name": "[S1] Weekly Backup of Workflows to GitHub",
   "active": true,
-  "activeVersionId": "3601d2a4-b868-4192-889f-dea45745fcbd",
+  "activeVersionId": "a9352f78-f074-48f3-9e66-e3bc1bd24156",
   "createdAt": "2026-01-01T21:30:12.307Z",
-  "updatedAt": "2026-12-27T22:46:44.985Z",
+  "updatedAt": "2026-12-28T05:44:27.113Z",
   "isArchived": false,
-  "versionId": "3601d2a4-b868-4192-889f-dea45745fcbd",
+  "versionId": "a9352f78-f074-48f3-9e66-e3bc1bd24156",
   "triggerCount": 1,
   "nodes": [
     {
