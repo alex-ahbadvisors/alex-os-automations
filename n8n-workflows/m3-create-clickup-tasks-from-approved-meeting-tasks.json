@@ -1,10 +1,13 @@
 {
-  "updatedAt": "2026-12-01T23:05:47.369Z",
-  "createdAt": "2025-11-14T04:51:39.045Z",
   "id": "4vgkEkRpSIjG6BEi",
-  "name": "[4] Create Tasks from Slack",
-  "active": false,
+  "name": "[M3] Create ClickUp Tasks from Approved Meeting Tasks",
+  "active": true,
+  "activeVersionId": "2b709a98-af7d-48b8-a58a-01b6ba849ff9",
+  "createdAt": "2025-11-14T04:51:39.045Z",
+  "updatedAt": "2026-12-27T20:24:20.157Z",
   "isArchived": false,
+  "versionId": "2b709a98-af7d-48b8-a58a-01b6ba849ff9",
+  "triggerCount": 0,
   "nodes": [
     {
       "parameters": {
@@ -21,7 +24,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2088,
+        2096,
         1392
       ],
       "id": "c6791ab1-50ba-4eed-9915-1fa574978b3b",
@@ -63,8 +66,8 @@
       "type": "n8n-nodes-base.dataTableTool",
       "typeVersion": 1,
       "position": [
-        3720,
-        972
+        3728,
+        976
       ],
       "id": "3d6217f9-0607-4ab6-9b29-fb803e415dfb",
       "name": "Find_ClickUp_User"
@@ -117,7 +120,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2088,
+        2096,
         2048
       ],
       "id": "0d301cc4-8c2d-409f-93a3-1470e8708bdb",
@@ -138,7 +141,7 @@
       "typeVersion": 3.2,
       "position": [
         7200,
-        616
+        624
       ],
       "id": "fa19b40b-a135-4eab-8800-84b13c9de57f",
       "name": "Finish Link"
@@ -259,7 +262,7 @@
       "typeVersion": 3.4,
       "position": [
         5184,
-        524
+        528
       ],
       "id": "5eaad329-a8df-443d-a6a2-3b3773066cb6",
       "name": "Set Task Defaults",
@@ -298,7 +301,7 @@
       "typeVersion": 2,
       "position": [
         3360,
-        748
+        752
       ],
       "id": "4d480464-c99d-4ef3-a464-8e56c55fedc6",
       "name": "Flatten messages"
@@ -334,7 +337,7 @@
       "typeVersion": 3.4,
       "position": [
         4512,
-        452
+        448
       ],
       "id": "6ebd0f7f-385e-4c2c-8b7f-51d247563802",
       "name": "Tasks"
@@ -375,7 +378,7 @@
       "typeVersion": 4.2,
       "position": [
         2912,
-        600
+        608
       ],
       "id": "47bb03b9-3483-42bc-97f6-755a9577ef61",
       "name": "Slack Msgs",
@@ -398,7 +401,7 @@
       "typeVersion": 1,
       "position": [
         4960,
-        452
+        448
       ],
       "id": "0a023ab9-6da1-46d0-8de5-73d58288773b",
       "name": "Task"
@@ -616,7 +619,7 @@
       "typeVersion": 3.4,
       "position": [
         6976,
-        24
+        32
       ],
       "id": "f36af6a0-c61f-437a-9128-df1de95cf57a",
       "name": "Edit Fields",
@@ -675,7 +678,7 @@
       "typeVersion": 1,
       "position": [
         3136,
-        452
+        448
       ],
       "id": "6a3455ec-f6bd-441f-9bd0-9f6dec488946",
       "name": "Task Owners"
@@ -716,7 +719,7 @@
       "typeVersion": 3.4,
       "position": [
         3360,
-        452
+        448
       ],
       "id": "39870fe3-5415-4f92-9fc8-ccb429b5c1f7",
       "name": "Task Owner Description"
@@ -731,7 +734,7 @@
       "typeVersion": 1,
       "position": [
         3648,
-        452
+        448
       ],
       "id": "f77162fa-1db5-41e0-9a43-7d8bd6219074",
       "name": "All Owners",
@@ -955,7 +958,7 @@
       "typeVersion": 1,
       "position": [
         2240,
-        312
+        320
       ],
       "id": "8714ffaf-9728-432d-9240-58548509f8b7",
       "name": "Clickup List"
@@ -984,7 +987,7 @@
       "typeVersion": 1,
       "position": [
         2240,
-        504
+        512
       ],
       "id": "87e1e5cb-bf2a-491a-a521-b53fbcfbd86e",
       "name": "Meeting Note"
@@ -1000,7 +1003,7 @@
       "typeVersion": 3.2,
       "position": [
         3936,
-        436
+        432
       ],
       "id": "639ec37d-4848-4b68-8419-9699b3c318d7",
       "name": "Start"
@@ -1033,7 +1036,7 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "position": [
         2016,
-        504
+        512
       ]
     },
     {
@@ -1047,7 +1050,7 @@
       "typeVersion": 3.2,
       "position": [
         2688,
-        488
+        496
       ],
       "id": "262bbbc4-2453-4089-8aac-5a5bef8f33e4",
       "name": "MeetingContext"
@@ -1082,7 +1085,7 @@
       "typeVersion": 3.4,
       "position": [
         2464,
-        696
+        704
       ],
       "id": "7fe704bf-8978-48ff-ad56-a79335f6dadc",
       "name": "Set Data",
@@ -1124,7 +1127,7 @@
       "typeVersion": 3.4,
       "position": [
         2464,
-        312
+        320
       ],
       "id": "bf520424-2ffc-4272-92f7-ccea0a8a29d0",
       "name": "Selected List",
@@ -1212,7 +1215,7 @@
       "typeVersion": 3.4,
       "position": [
         3648,
-        260
+        256
       ],
       "id": "05694b50-540f-4d0b-92f1-d70daf689e01",
       "name": "Edit Fields1",
@@ -1528,7 +1531,7 @@
       "typeVersion": 3.2,
       "position": [
         7200,
-        392
+        400
       ],
       "id": "8564dacb-cea2-4887-bfa0-a69c2edbabab",
       "name": "Rejoin"
@@ -1541,7 +1544,7 @@
       "typeVersion": 2,
       "position": [
         7424,
-        408
+        416
       ],
       "id": "3dc3c3b6-b26b-4a14-b9d4-883b826ba26e",
       "name": "Restore Order",
@@ -1555,7 +1558,7 @@
       "typeVersion": 2,
       "position": [
         5632,
-        460
+        464
       ],
       "id": "89b4e7c9-b534-4db0-b07b-4bc6e7e8461f",
       "name": "Ignored Reply Notes"
@@ -1655,7 +1658,7 @@
       "typeVersion": 2,
       "position": [
         2464,
-        504
+        512
       ],
       "id": "dff0b8ee-0340-415c-9c5b-44f222b05308",
       "name": "Meeting Note (pass)",
@@ -1669,7 +1672,7 @@
       "typeVersion": 2,
       "position": [
         4736,
-        452
+        448
       ],
       "id": "53cf9d56-97e3-4391-b993-25480c9cb198",
       "name": "Apply Skips"
@@ -1690,8 +1693,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        3592,
-        972
+        3600,
+        976
       ],
       "id": "2bcd6a0f-c6ef-4cee-843e-068535672164",
       "name": "OpenAI Chat Model2",
@@ -1714,7 +1717,7 @@
       "typeVersion": 3,
       "position": [
         3584,
-        748
+        752
       ],
       "id": "b1107830-a77f-4c24-aad4-76b7f6c5250e",
       "name": "Task Generator Agent v3"
@@ -1734,8 +1737,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        4232,
-        676
+        4240,
+        672
       ],
       "id": "eb3b726a-b144-4189-bd94-64307d520b1f",
       "name": "OpenAI Chat Model3",
@@ -1758,7 +1761,7 @@
       "typeVersion": 3,
       "position": [
         4160,
-        452
+        448
       ],
       "id": "2505e7cb-caac-4db6-83db-fa59cd4609e6",
       "name": "Task Assigner Agent v3"
@@ -2417,31 +2420,31 @@
       ]
     }
   },
+  "nodeGroups": [],
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false,
-    "errorWorkflow": "Ka01FqAuhDXin0Kn"
+    "availableInMCP": true,
+    "errorWorkflow": "Ka01FqAuhDXin0Kn",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed"
   },
   "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "versionId": "7e8edec6-a19d-49f4-9d71-e1476a092b05",
-  "activeVersionId": null,
-  "triggerCount": 0,
   "tags": [
     {
-      "updatedAt": "2026-03-10T00:11:31.515Z",
-      "createdAt": "2026-03-10T00:11:31.515Z",
-      "id": "L1wo431MCPrwlBMG",
-      "name": "export"
+      "id": "erv2iAT6He287ePS",
+      "name": "Abel Meeting Assistant",
+      "createdAt": "2026-01-01T21:31:31.119Z",
+      "updatedAt": "2026-01-01T21:31:31.119Z"
     },
     {
-      "updatedAt": "2026-01-01T21:31:31.119Z",
-      "createdAt": "2026-01-01T21:31:31.119Z",
-      "id": "erv2iAT6He287ePS",
-      "name": "Abel Meeting Assistant"
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "updatedAt": "2026-03-10T00:11:31.515Z"
     }
   ]
 }
