@@ -239,7 +239,9 @@ def build():
 
 
 def main():
-    out = os.path.join(REPO, "n8n-workflows", "c8-calendar-sheet-mirror.json")
+    # An optional path writes elsewhere (the tests build into a temp folder, so a
+    # test run never overwrites the committed export).
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "n8n-workflows", "c8-calendar-sheet-mirror.json")
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(build(), fh, indent=2, ensure_ascii=False)
         fh.write("\n")

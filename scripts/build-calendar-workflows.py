@@ -693,6 +693,8 @@ R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
 R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
 R2D_HOLD_MARK = "R2d hold skip 2026-12-25"
 R2D_ATTEND_MARK = "R2d attendance 2026-12-28"
+R2D_TZ_MARK = "R2d display zone 2026-12-29"
+CLICKUP_WORKSPACE = "9011763462"
 
 
 def patch_r2d(wf):
@@ -908,6 +910,66 @@ def patch_r2d(wf):
             "  (slackLines.length ? slackLines.join('\\n') : '\\u2022 (none)') +\n"
             "  (csIgnoredNote() ? '\\n_' + csIgnoredNote() + '_' : '');\n")
         comp["jsCode"] = "// " + SETTINGS_MARK + "\n" + settings_js + comp["jsCode"]
+    # 2026-12-29 (Alex): print every time where Alex will be. On a day inside an active
+    # Conferences row with a time zone, that zone (CES: Las Vegas); every other day,
+    # Eastern. The event's own zone misled: an invite made in Europe printed a Las
+    # Vegas meeting as "11:45 PM GMT+1". Add-conferences wiring: add_c7_conferences().
+    if R2D_TZ_MARK not in comp["jsCode"]:
+        old = "const trigStartFmt = fmt(trigStart, trigTz);\n"
+        if comp["jsCode"].count(old) != 1:
+            sys.exit("[R2d] Compute Conflicts display-zone anchor not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "// " + R2D_TZ_MARK + ": times print where Alex is. A day inside an active Conferences\n"
+            "// row with a time zone prints in that zone; every other day prints Eastern.\n"
+            "const C7_CONFS = (function () {\n"
+            "  let rows = [];\n"
+            "  try { rows = $('Get Conferences').all().map(i => i.json || {}); } catch (e) { rows = []; }\n"
+            "  const on = v => v === true || v === 1 || ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\n"
+            "  const isDay = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s);\n"
+            "  const okTz = z => { try { new Intl.DateTimeFormat('en-CA', { timeZone: z }); return true; } catch (e) { return false; } };\n"
+            "  return rows.filter(r => r && !r.error && on(r.active))\n"
+            "    .map(r => ({ start: String(r.start_date || '').trim().slice(0, 10), end: String(r.end_date || '').trim().slice(0, 10),\n"
+            "                 tz: String(r.timezone || '').trim() }))\n"
+            "    .filter(c => c.tz && okTz(c.tz) && isDay(c.start) && isDay(c.end) && c.end >= c.start);\n"
+            "})();\n"
+            "function displayTz(dt) {\n"
+            "  try {\n"
+            "    const d = new Date(dt);\n"
+            "    if (!(d.getTime() > 0)) return DISPLAY_TZ;\n"
+            "    const dayIn = z => new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);\n"
+            "    const c = C7_CONFS.find(c => { const k = dayIn(c.tz); return k >= c.start && k <= c.end; });\n"
+            "    return c ? c.tz : DISPLAY_TZ;\n"
+            "  } catch (e) { return DISPLAY_TZ; }\n"
+            "}\n"
+            "const trigStartFmt = fmt(trigStart, displayTz(trigStart));\n")
+        for side in ("start", "end"):
+            val = "(ev.%s && (ev.%s.dateTime || ev.%s.date)) || ''" % (side, side, side)
+            old = "    %sFmt: fmt(%s, tzOf(ev) || trigTz),\n" % (side, val)
+            if comp["jsCode"].count(old) != 1:
+                sys.exit("[R2d] Compute Conflicts %s display-zone anchor not found exactly once; refusing to patch" % side)
+            comp["jsCode"] = comp["jsCode"].replace(old, "    %sFmt: fmt(%s, displayTz(%s)),\n" % (side, val, val))
+        comp["jsCode"] = comp["jsCode"].replace(
+            "// " + R2D_ATTEND_MARK + ": n8n Cloud runs in UTC, so name the zone: the event's own\n"
+            "// (Google's start.timeZone), else the trigger's, else Eastern.\n",
+            "// " + R2D_ATTEND_MARK + ": n8n Cloud runs in UTC, so every time names its zone\n"
+            "// (see " + R2D_TZ_MARK + " below for which zone).\n")
+    # 2026-12-29: the short ClickUp link (/t/<id>) doesn't open for Alex; use the workspace form.
+    sl = by["Notify Slack"]["parameters"]
+    sl["text"] = sl["text"].replace("https://app.clickup.com/t/{{", "https://app.clickup.com/%s/t/{{" % CLICKUP_WORKSPACE)
+    return wf
+
+
+def add_c7_conferences(wf):
+    """C7 reads the Conferences table after the sheet read, for the display zone
+    (2026-12-29). Optional like everywhere else: a failed read means Eastern."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    if "Get Conferences" not in by:
+        x, y = by["Restore Trigger Items"]["position"] if "Restore Trigger Items" in by else by[SETTINGS_NODE]["position"]
+        wf["nodes"].append(conferences_table("Get Conferences", [x, y + 180]))
+    first = ((wf["connections"].get(SETTINGS_NODE, {}).get("main") or [[]])[0] or [{}])[0].get("node")
+    if first != "Get Conferences":
+        splice_after(wf, SETTINGS_NODE, ["Get Conferences"])
     return wf
 
 
@@ -1020,7 +1082,7 @@ def main():
     dump(patch_brief(live("d1-daily-brief.json")), os.path.join(wfdir, "d1-daily-brief.json"))
     if has_c2:
         r2d = patch_r2d(live("c7-detect-conflicting-events.json"))
-        dump(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers"),
+        dump(add_c7_conferences(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers")),
              os.path.join(wfdir, "c7-detect-conflicting-events.json"))
     print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
 

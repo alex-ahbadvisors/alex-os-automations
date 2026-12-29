@@ -376,3 +376,16 @@
 - **Validator**: C8 0 high, 1 medium (P019: first form trigger in the repo; check the form fields show after import).
 - **Tests**: `test_calendar_mirror.py` 36 passed. `test_calendar_rules.py` 1733 passed, 1 failed (D1 rebuild sync, already failing on main).
 - **Go-live** (Alex): create the Calendar Settings table (`key`, `value`, both text) and the variable `Calendar_Settings_Table_Id`; import C8, run the seed once, publish C8 and run Sync now; then import C1–C7 (C1 again). Steps on the tailnet page `2026-12-28-calendar-settings/`.
+
+## [C7] Detect Conflicting Events: times where Alex is, full ClickUp link; rebuild checks ignore S1's backup fields — 2026-12-29
+
+- **JSON files**: `n8n-workflows/c7-detect-conflicting-events.json`, built by `scripts/build-calendar-workflows.py` (`patch_r2d`, `add_c7_conferences`).
+- **Why**: Alex, 12/28. The #calendar post's "Open conflict task in ClickUp" link used the short `/t/<id>` form, which doesn't open for him. Times printed in each event's own zone, so a 2:45 PM PT CES meeting made from a European invite read "11:45 PM GMT+1".
+- **Changes**:
+  1. New `Get Conferences` node (Data Table read of `$vars.Conferences_Table_Id`, once per run, continues on error) between `Get Calendar Settings` and `Restore Trigger Items`.
+  2. Compute Conflicts: every time (task name, task description, Slack post) prints in the zone of an active Conferences row whose dates hold that day, else Eastern. The event's own zone is no longer used. An unreadable table, an inactive row or a bad zone name means Eastern.
+  3. Notify Slack: the link is `https://app.clickup.com/9011763462/t/<id>`.
+  4. Tests: the "committed file matches a fresh rebuild" checks (calendar and C8) compare nodes, parameters, credentials, wiring and the error workflow, ignoring what S1's backup adds (published flag, ids, positions, editor-filled column lists, `columns.value` in map-automatically mode, which n8n's DataTable `addRow.ts` never reads, the default form response mode, trailing newline). The C8 test now builds into a temp folder instead of overwriting the committed export.
+- **Validator**: C7 0 high, 1 medium (P016, the same as main).
+- **Tests**: `test_calendar_rules.py` 1740 passed, 0 failed (the D1 rebuild failure is gone with the new comparison). `test_calendar_mirror.py` 37 passed, 0 failed.
+- **Go-live** (Alex): import C7 over the existing workflow, check Error workflow = [S8], Publish. Nothing else changes.
