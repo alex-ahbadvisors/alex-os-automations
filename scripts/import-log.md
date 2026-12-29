@@ -418,6 +418,7 @@
   7. C7: on a working-away day (no conference), times print in the away zone.
   8. C2: Code nodes only (the shared engine); behavior unchanged.
   9. C8 build keeps the live node ids, positions and webhook ids (`graft_live`), so the Sync now form keeps its address (`67fef0ab-…`).
+  10. C8: the report and its #calendar post sit below every Plan/Upsert lane (`report_last`). n8n runs a fan top to bottom, so the report runs only after every upsert has succeeded; a failed write stops the run (S8) instead of being announced as updated. The first build of this PR had the Away lane below the report (found by Alex's question during import). Test added.
 - **Validator**: C1 and C8 pass; C2 0 high/4 medium, C6 0 high/2 medium, C7 0 high/1 medium, the same as main. `formTrigger 2.2` added to `scripts/n8n-version-overrides.txt` (live in C8).
 - **Tests**: `test_calendar_rules.py` 1797 passed, 0 failed (new `test_away_days`: off days, Paris local and ET hours, bad zone, conference wins, Dubai stretch, stated hours, both dates, C1 off-day and away-hours flags, C7 away zone, prompts). `test_calendar_mirror.py` 42 passed (Away copy, unchanged row, empty tab, unreadable tab).
 - **Go-live** (Alex): create the n8n table **Away** (ten text columns as above) and the variable `Away_Table_Id`; import C8, check the Sync now form URL is unchanged, Publish; import C1, C2, C6 (webhook path back to `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`), C7; Error workflow = [S8] on each; Publish each; Sync now.

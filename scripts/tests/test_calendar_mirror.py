@@ -211,6 +211,12 @@ def test_structure():
         check(C[t]["main"][0][0]["node"] == "Get Calendar Settings", t + " starts the mirror")
     fan = sorted(x["node"] for x in C["Get Away"]["main"][0])
     check(fan == ["Mirror Report", "Plan Away", "Plan Conferences", "Plan Rules", "Plan Settings"], "one branch per table plus the report", str(fan))
+    for built_or_committed, ww in (("committed", w), ("fresh", built)):
+        pos = {n["name"]: n["position"] for n in ww["nodes"]}
+        lanes = [k for k in pos if k.startswith(("Plan ", "Upsert "))]
+        check(all(pos["Mirror Report"][1] > pos[k][1] for k in lanes),
+              built_or_committed + " C8: the report sits below every lane, so it runs after every upsert (n8n v1 runs a fan top to bottom)",
+              str({k: pos[k] for k in lanes + ["Mirror Report"]}))
     for up, key in (("Upsert Calendar Settings", "key"), ("Upsert Calendar Rules", "rule_id"), ("Upsert Conferences", "name")):
         p = by[up]["parameters"]
         check(p["operation"] == "upsert" and p["filters"]["conditions"][0]["keyName"] == key, up + " matches on " + key)
