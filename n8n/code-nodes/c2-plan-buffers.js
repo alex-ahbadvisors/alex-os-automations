@@ -25,6 +25,10 @@ const rules = crNormalizeRules(rows);
 let confRows = [];
 try { confRows = $('Get Conferences').all().map(i => i.json); } catch (e) {}
 crWithConferences(rules, confRows);
+// 2026-12-29: the Away tab, so the post prints times where Alex is.
+let awayRows = [];
+try { awayRows = $('Get Away').all().map(i => i.json); } catch (e) {}
+crWithAway(rules, awayRows);
 let parents = [];
 try { parents = $('Normalize Trigger').all().map(i => i.json); } catch (e) {}
 let existingResponses = [];
@@ -185,9 +189,9 @@ parents.forEach((p, idx) => {
       return;
     }
   }
-  const lines = plan.actions.map(crActionLine).filter(Boolean);
+  const lines = plan.actions.map(a => crActionLine(a, rules)).filter(Boolean);
   if (lines.length) {
-    dm.push('*' + title + '*' + (t ? ', ' + crFmtDay(t.s) + ' ' + crFmtTime(t.s) : '') +
+    dm.push('*' + title + '*' + (t ? ', ' + crFmtWhen(t.s, rules) : '') +
       (cancelled ? ' (meeting deleted)' : '') + '\n' + lines.join('\n') +
       (desired.some(d => d.trimmed) ? '\n   (shortened to avoid another meeting)' : '') +
       desired.reduce((acc, d) => acc.concat(d.notes || []), []).map(n => '\n   :warning: ' + n).join('') +
@@ -199,7 +203,7 @@ parents.forEach((p, idx) => {
     else if (a.op === 'create' || a.op === 'move') body = crBufferBody(p.parentId, a);
     const op = isGone && a.op === 'delete' ? 'purge' : a.op;   // purge: no meeting left to stamp
     actions.push({ op, parentId: p.parentId, side: a.side, bufferId: a.bufferId || '',
-      line: crActionLine(a), body,
+      line: crActionLine(a, rules), body,
       // retire: cleared on the meeting before the delete runs.
       unmarkBody: a.op === 'retire' ? crTagBody({ ['aosBufferMade_' + a.side]: '' }) : null,
       // move / delete: a meeting write afterwards, so C2 runs once more on the

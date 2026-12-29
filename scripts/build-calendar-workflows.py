@@ -1052,6 +1052,49 @@ def add_c7_conferences(wf):
     return wf
 
 
+C7_LOOP = "Each New Event"
+C7_LOOP_ENDS = ("Skip Trigger Event", "No Conflicts", "Notify Slack", "Merge Write Branches")
+C7_TRIG_OLD = "try { trig = $input.item.json || {}; } catch (e) { trig = {}; }"
+C7_TRIG_NEW = ("// 2026-12-29: one event per pass of Each New Event; read the item handed in. The\n"
+               "// old $input.item read failed in this mode and fell back to the first trigger item,\n"
+               "// so a batch (two events in one minute) only ever checked the first.\n"
+               "try { trig = $input.first().json || {}; } catch (e) { trig = {}; }")
+
+
+def add_c7_loop(wf):
+    """2026-12-29: C7 checks every event in a trigger batch. The Google Calendar
+    trigger hands over every event created (or changed) in the last minute; the
+    path after it was written for one. Each New Event (Loop Over Items, batch 1)
+    feeds them through one at a time, and every branch end returns to it."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    nt = by["Normalize Trigger"]["parameters"]
+    if C7_TRIG_NEW not in nt["jsCode"]:
+        if nt["jsCode"].count(C7_TRIG_OLD) != 1:
+            sys.exit("[C7] Normalize Trigger input anchor not found exactly once; refusing to patch")
+        nt["jsCode"] = nt["jsCode"].replace(C7_TRIG_OLD, C7_TRIG_NEW)
+    if C7_LOOP not in by:
+        x, y = by["Normalize Trigger"]["position"]
+        wf["nodes"].append(node(C7_LOOP, "n8n-nodes-base.splitInBatches", 3, [x - 40, y - 200],
+                                {"batchSize": 1, "options": {}}, seed="c7loop"))
+        wf["nodes"].append(node("All Events Checked", "n8n-nodes-base.noOp", 1, [x + 200, y - 360], {}, seed="c7done"))
+    conns = wf["connections"]
+    feeder = [s for s, c in conns.items() if any(x.get("node") == "Normalize Trigger" for o in c.get("main", []) for x in o)]
+    for s in feeder:
+        if s == C7_LOOP:
+            continue
+        for o in conns[s]["main"]:
+            for x in o:
+                if x.get("node") == "Normalize Trigger":
+                    x["node"] = C7_LOOP
+    # splitInBatches v3: output 0 = done, output 1 = loop.
+    conns[C7_LOOP] = {"main": [[{"node": "All Events Checked", "type": "main", "index": 0}],
+                               [{"node": "Normalize Trigger", "type": "main", "index": 0}]]}
+    for end in C7_LOOP_ENDS:
+        conns[end] = {"main": [[{"node": C7_LOOP, "type": "main", "index": 0}]]}
+    return wf
+
+
 def settings_node(pos, seed):
     """Reads the Calendar Settings n8n table once per run (2026-12-28, Alex: the
     workflows read only n8n tables; [C8] Calendar Sheet Mirror copies the sheet's
@@ -1155,15 +1198,16 @@ def main():
              os.path.join(wfdir, "c3-meeting-type-sync.json"))
     if has_c2:
         c2 = build_c2(src)
-        dump(c2 if fresh_mode else patch_settings(live("c2-calendar-buffers.json"), "Get Conferences", fresh=c2),
-             os.path.join(wfdir, "c2-calendar-buffers.json"))
+        c2 = c2 if fresh_mode else patch_settings(live("c2-calendar-buffers.json"), "Get Conferences", fresh=c2)
+        c2 = add_away(c2, SETTINGS_NODE if any(n["name"] == SETTINGS_NODE for n in c2["nodes"]) else "Get Conferences")
+        dump(c2, os.path.join(wfdir, "c2-calendar-buffers.json"))
     r2c = patch_r2c(live("c6-scheduling-draft-assistant.json"), src)
     dump(add_away(patch_settings(r2c, "Get Conferences", extra_slack=("Slack Ping Kendra",)), SETTINGS_NODE),
          os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
     dump(patch_brief(live("d1-daily-brief.json")), os.path.join(wfdir, "d1-daily-brief.json"))
     if has_c2:
         r2d = patch_r2d(live("c7-detect-conflicting-events.json"))
-        dump(add_away(add_c7_conferences(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers")), "Get Conferences"),
+        dump(add_c7_loop(add_away(add_c7_conferences(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers")), "Get Conferences")),
              os.path.join(wfdir, "c7-detect-conflicting-events.json"))
     print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
 

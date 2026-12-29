@@ -446,6 +446,13 @@ function crNormalizeAway(rows, problems) {
     if (!isDay(start) || !isDay(end) || end < start) { bad('has dates that are not YYYY-MM-DD with the end on or after the start'); continue; }
     if (kind !== 'off' && kind !== 'working') { bad('has kind "' + String(r.kind || '') + '" (use off or working)'); continue; }
     const row = { name, start, end, kind, timezone: '', workStart: null, workEnd: null, hoursIn: 'local' };
+    // An off row may name where Alex is (display only, e.g. a travel day abroad).
+    if (kind === 'off' && String(r.timezone || '').trim()) {
+      const tz = String(r.timezone || '').trim();
+      try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); row.timezone = tz; } catch (e) {
+        bad('has timezone "' + tz + '", which is not a time zone name (use one like Europe/Paris)'); continue;
+      }
+    }
     if (kind === 'working') {
       const tz = String(r.timezone || '').trim();
       try { if (!tz) throw new Error('blank'); new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch (e) {
@@ -486,6 +493,34 @@ function crFmtTimeIn(ms, tz) {
   return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
 }
 function crZoneCity(tz) { return String(tz || '').split('/').pop().replace(/_/g, ' '); }
+// 2026-12-29: where Alex is at ms, for display. A conference day (Conferences row
+// with a time zone, judged on that zone's calendar) wins; then an Away row that
+// names a time zone (working, or off with one filled in); else '' (Eastern).
+function crWhereTz(rules, ms) {
+  if (!isFinite(ms)) return '';
+  const dayIn = tz => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms)); } catch (e) { return ''; } };
+  const c = ((rules && rules.conferences) || []).find(x => x.timezone && dayIn(x.timezone) >= x.start && dayIn(x.timezone) <= x.end);
+  if (c) return c.timezone;
+  const dk = crDayKey(ms);
+  const a = ((rules && rules.away) || []).filter(x => x.timezone && dk >= x.start && dk <= x.end);
+  return a.length ? a[0].timezone : '';
+}
+// "Fri 6/11 6:55 AM" on Alex's clock; tz '' means Eastern.
+function crFmtDayIn(ms, tz) {
+  if (!tz) return crFmtDay(ms);
+  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric' }).format(new Date(ms)).replace(',', '');
+}
+// US zones print as ET/CT/MT/PT (as C6 does), others as "<City> time".
+function crZoneLabel(ms, tz) {
+  const z = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(ms))
+    .find(q => q.type === 'timeZoneName') || {}).value || '';
+  if ((tz.startsWith('America/') || tz === 'Pacific/Honolulu') && /^[A-Z]{2,4}$/.test(z)) return z.replace(/^([A-Z])[SD]T$/, '$1T');
+  return crZoneCity(tz) + ' time';
+}
+function crFmtWhen(ms, rules) {
+  const tz = crWhereTz(rules, ms);
+  return crFmtDayIn(ms, tz) + ' ' + (tz ? crFmtTimeIn(ms, tz) + ' ' + crZoneLabel(ms, tz) : crFmtTime(ms));
+}
 
 function crWholeWord(text, phrase) {
   if (!phrase) return false;
@@ -1035,12 +1070,17 @@ function crBufferBody(parentId, a) {
   };
 }
 
-function crActionLine(a) {
+// rules (optional, 2026-12-29): print times where Alex is (crWhereTz), with ET alongside.
+function crActionLine(a, rules) {
+  const tz = isFinite(a.s) ? crWhereTz(rules, a.s) : '';
+  const t = ms => tz ? crFmtTimeIn(ms, tz) : crFmtTime(ms);
   const span = (s, e) => isFinite(s) && isFinite(e)
-    ? crFmtTime(s) + '–' + crFmtTime(e) + ' (' + Math.round((e - s) / 60000) + ' min)' : '(time unknown)';
-  if (a.op === 'create') return '• add ' + a.side + ' buffer ' + crFmtDay(a.s) + ' ' + span(a.s, a.e);
-  if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + crFmtDay(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';
+    ? t(s) + '–' + t(e) + (tz ? ' ' + crZoneLabel(s, tz) : '') + ' (' + Math.round((e - s) / 60000) + ' min' +
+      (tz ? '; ' + crFmtTime(s) + '–' + crFmtTime(e) + ' ET' : '') + ')' : '(time unknown)';
+  const day = ms => crFmtDayIn(ms, tz);
+  if (a.op === 'create') return '• add ' + a.side + ' buffer ' + day(a.s) + ' ' + span(a.s, a.e);
+  if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + day(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';
   if (a.op === 'tag') return (a.notes || []).join('\n');
-  return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? crFmtDay(a.s) + ' ' : '') + span(a.s, a.e);
+  return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? day(a.s) + ' ' : '') + span(a.s, a.e);
 }
 // ===== end calendar-rules-engine =====

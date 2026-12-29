@@ -3,3 +3,4 @@
 # Add a line only after the version is confirmed on the instance, with the date and how, e.g.
 #   n8n-nodes-base.example 1.2   # YYYY-MM-DD, imported <workflow> and the node loaded
 n8n-nodes-base.formTrigger 2.2   # 2026-12-29, live in [C8] since 12/28 (S1 export on main shows 2.2; Sync now ran 12/29 00:05 ET)
+n8n-nodes-base.merge 3.3   # 2026-12-29, [C8] lanes build (All Tabs Done) ran on the instance: copy njqlkhNX1XTpBSKL executions 99789-99792
