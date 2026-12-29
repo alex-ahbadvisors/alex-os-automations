@@ -23,6 +23,34 @@ function safeAll(nodeName) { try { return $(nodeName).all().map(i => i.json); } 
 
 const win = safeFirst('Search Window Fields');
 const extract = (safeFirst('Extract with AI').output) || {};
+// 2026-12-29 (Alex): the other person's time zone, when the thread shows it ("2pm
+// Pacific", "I'm in Austin", a signature city). Used only with quoted evidence and a
+// real region/city zone name; otherwise times read in Alex's zone, as before. It
+// changes how times read, never which times are offered: the hours stay Alex's.
+const CP_TZ_RAW = String(extract['Counterpart time zone'] || '').trim();
+const CP_WHY_RAW = String(extract['Time zone evidence'] || '').trim();
+const CP_TZ = (function () {
+  if (!CP_TZ_RAW || !CP_WHY_RAW || !/^[A-Za-z]+(\/[A-Za-z0-9_+\-]+)+$/.test(CP_TZ_RAW)) return '';
+  try { new Intl.DateTimeFormat('en-US', { timeZone: CP_TZ_RAW }); return CP_TZ_RAW; } catch (e) { return ''; }
+})();
+// The evidence is quoted once: as the reader gave it when it starts with a quote, else wrapped.
+const CP_WHY = CP_TZ ? (function (w) { return /^["\u201c]/.test(w) ? w : '"' + w + '"'; })(CP_WHY_RAW.replace(/\s+/g, ' ').slice(0, 160)) : '';
+// Their working day (Calendar Settings rows; defaults 9:00 AM to 6:00 PM their time).
+// Times inside it, on their weekday, are offered first; Alex's rules still decide
+// which times exist at all.
+const CP_START = csTime('counterpart_day_start', 9 * 60);
+const CP_END = csTime('counterpart_day_end', 18 * 60);
+function cpLocal(ms) {
+  const o = {};
+  for (const q of new Intl.DateTimeFormat('en-US', { timeZone: CP_TZ, weekday: 'short', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23' }).formatToParts(new Date(ms))) o[q.type] = q.value;
+  return { wd: o.weekday, min: (+o.hour % 24) * 60 + (+o.minute) };
+}
+function cpOutside(s, e) {
+  if (!CP_TZ) return false;
+  const a = cpLocal(s), b = cpLocal(e);
+  return ['Sat', 'Sun'].includes(a.wd) || a.wd !== b.wd || a.min < CP_START || b.min > CP_END;
+}
 const rules = crNormalizeRules(safeAll('Get Calendar Rules'));
 // v2: Conferences windows classify CONFERENCE meetings the way C2 does.
 crWithConferences(rules, safeAll('Get Conferences'));
@@ -52,7 +80,8 @@ const typeRule = crRuleByType(rules, meetingType);
 // when they asked for 30 min), before any slot boundary is computed.
 const askedMinutes = durationMinutes;
 if (typeRule && typeRule.minDuration > durationMinutes) durationMinutes = typeRule.minDuration;
-const isEurope = extract['Counterpart in Europe'] === true || String(extract['Counterpart in Europe']).toLowerCase() === 'true';
+const isEurope = extract['Counterpart in Europe'] === true || String(extract['Counterpart in Europe']).toLowerCase() === 'true' ||
+  CP_TZ.startsWith('Europe/');
 const europeRule = isEurope ? crRuleByType(rules, 'europe') : null;
 
 const windowRule = europeRule || typeRule;
@@ -176,8 +205,11 @@ for (let dayMs = dayStartMs(startStr); crDayKey(dayMs) <= endStr; dayMs = daySta
     // tier: lower is offered first
     let tier = preferred ? 0 : 2;
     if (onSoft && !europeRule) tier += 1;
+    // Outside the other person's working day: offered only when nothing inside it is left.
+    const cpOut = cpOutside(s, e);
+    if (cpOut) tier += 4;
     const prefStart = preferredStartMin !== null && m === preferredStartMin ? 0 : 1;
-    candidates.push({ s, e, tier, prefStart, day: crDayKey(dayMs), am: m < 12 * 60, tz: conf && off ? conf.timezone : '' });
+    candidates.push({ s, e, tier, prefStart, day: crDayKey(dayMs), am: m < 12 * 60, tz: conf && off ? conf.timezone : '', cpOut });
   }
 }
 candidates.sort((a, b) => a.tier - b.tier || a.s - b.s);
@@ -209,24 +241,42 @@ picked.sort((a, b) => a.tier - b.tier || a.s - b.s);
 
 // ---- format (contract unchanged) ----
 const fmtLong = (ms, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz || CR_TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(ms));
-// A conference day prints in the conference zone ("1:00 PM PT (4:00 PM ET)").
-function fmtAt(ms, tz) {
-  if (!tz) return crFmtTime(ms) + ' ET';
-  const local = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
+// A time reads in the other person's zone first (when the thread shows it), then
+// Alex's zone that day (the conference's on a conference day) and ET, each once:
+// "11:00 AM PT (2:00 PM ET)", "1:00 PM PT (4:00 PM ET)" on a CES day, "2:00 PM ET".
+// US zones print as ET/CT/MT/PT; others by city ("3:00 PM London time").
+function zoneLabel(ms, tz) {
   const zone = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(ms))
-    .find(q => q.type === 'timeZoneName') || {}).value || tz;
-  const generic = zone.replace(/^([A-Z])[SD]T$/, '$1T');
-  return local + ' ' + generic + ' (' + crFmtTime(ms) + ' ET)';
+    .find(q => q.type === 'timeZoneName') || {}).value || '';
+  if ((tz.startsWith('America/') || tz === 'Pacific/Honolulu') && /^[A-Z]{2,4}$/.test(zone)) return zone.replace(/^([A-Z])[SD]T$/, '$1T');
+  return tz.split('/').pop().replace(/_/g, ' ') + ' time';
 }
-const slots = picked.slice(0, 3).map(p => ({
-  Date: fmtLong(p.s, p.tz),
-  Start: fmtAt(p.s, p.tz),
-  End: fmtAt(p.e, p.tz),
-  timeZone: p.tz || CR_TZ,
-  startISO: new Date(p.s).toISOString(),
-  endISO: new Date(p.e).toISOString(),
-  ruleTier: p.tier
-}));
+function timeIn(ms, tz) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)) +
+    ' ' + zoneLabel(ms, tz);
+}
+function zonesFor(p) {
+  const alexTz = p.tz || CR_TZ;
+  return { first: CP_TZ || alexTz, rest: [alexTz, CR_TZ] };
+}
+function fmtAt(ms, z) {
+  const main = timeIn(ms, z.first);
+  const others = z.rest.map(t => timeIn(ms, t)).filter((s, i, a) => s !== main && a.indexOf(s) === i);
+  return others.length ? main + ' (' + others.join(', ') + ')' : main;
+}
+const slots = picked.slice(0, 3).map(p => {
+  const z = zonesFor(p);
+  return {
+    Date: fmtLong(p.s, z.first),
+    Start: fmtAt(p.s, z),
+    End: fmtAt(p.e, z),
+    timeZone: z.first,
+    alexTimeZone: p.tz || CR_TZ,
+    startISO: new Date(p.s).toISOString(),
+    endISO: new Date(p.e).toISOString(),
+    ruleTier: p.tier
+  };
+});
 const proposedTimesText = slots.map(s => `- ${s.Date}: ${s.Start} to ${s.End}`).join('\n');
 const enoughSlots = slots.length >= 3;
 const ruleNote = typeRule
@@ -238,9 +288,19 @@ const ruleNote = typeRule
     (meetingType === 'intro' && !String(extract['Meeting type'] || '').trim().match(/intro/i) ? '; treated as unknown inbound (no prior reply from Alex or Kendra)' : '')
   : `Type: ${meetingType || 'other'} (no rule row; any weekday 10-6)`;
 
+// Kendra sees why a reply reads in another zone, so she can check it before sending.
+const cpOutCount = picked.slice(0, 3).filter(p => p.cpOut).length;
+const tzNote = CP_TZ
+  ? ' Times shown in ' + zoneLabel(nowMs, CP_TZ) + ' for them: ' + CP_WHY + '.' +
+    (cpOutCount ? ' ' + cpOutCount + ' of them fall outside their working day (' + crFmtTime(crMinToMs(nowMs, CP_START)) +
+      ' to ' + crFmtTime(crMinToMs(nowMs, CP_END)) + ' their time); nothing inside it fits Alex\'s rules.' : '')
+  : (CP_TZ_RAW ? ' Their time zone ("' + CP_TZ_RAW.slice(0, 40) + '") could not be used, so times read in Alex\'s zone.' : '');
+
 return [{
   json: {
     slots,
+    counterpartTimeZone: CP_TZ,
+    counterpartTimeZoneEvidence: CP_WHY,
     proposedTimesText,
     slotCount: slots.length,
     enoughSlots,
@@ -254,7 +314,7 @@ return [{
     searchEndResolved: endStr,
     summaryForEA: (enoughSlots
       ? `${slots.length} available ${durationMinutes}-min slots found between ${startStr} and ${endStr}.`
-      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote + (csIgnoredNote() ? ' ' + csIgnoredNote() : ''),
+      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote + tzNote + (csIgnoredNote() ? ' ' + csIgnoredNote() : ''),
     settingsIgnored: CS_IGNORED
   },
   // 2026-12-28: one result for the one email. The table and sheet reads before this node
