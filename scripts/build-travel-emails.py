@@ -47,6 +47,11 @@ EXTRACT_SCHEMA = {
             "arr_tz": {"type": "string", "description": "IANA zone of the arrival airport"},
             "dep_terminal": {"type": "string"}, "arr_terminal": {"type": "string"},
             "confirmation": {"type": "string", "description": "Airline confirmation or record locator"}}}},
+        "stays": {"type": "array", "items": {"type": "object", "properties": {
+            "hotel": {"type": "string", "description": "Hotel, house or rental name"},
+            "check_in": {"type": "string", "description": "YYYY-MM-DD"}, "check_out": {"type": "string", "description": "YYYY-MM-DD"},
+            "city": {"type": "string"}, "country": {"type": "string"}, "address": {"type": "string"},
+            "confirmation": {"type": "string"}}}},
     },
     "required": ["email_kind", "flights"],
 }
@@ -57,6 +62,8 @@ EXTRACT_PROMPT = (
     "- flights: every flight leg in this email, in order, one entry per leg (a connection is two legs). Use the times "
     "exactly as printed, which are local to each airport. A red-eye arrives on the next day: give that date.\n"
     "- Use the marketing flight number (e.g. DL 8741) even when another airline operates it; put the operator in operated_by.\n"
+    "- stays: every hotel, house or rental stay in this email (check-in and check-out dates, city, country, address, "
+    "confirmation). A receipt or refund is not a new stay: give its email_kind as other, or cancellation if it records one.\n"
     "- Never invent a flight, time or airport. If a field is not in the email, leave it empty.\n\n"
     "Email:\n---\n{{ $json.text }}\n---")
 
@@ -116,8 +123,9 @@ def build():
     N, C = [], {}
     N.append(node("About C9", "n8n-nodes-base.stickyNote", 1, [-60, -420], {
         "content": "## [C9] Travel Emails → Calendar\nEvery 30 min: new flight confirmations from airline and travel-agency "
-                   "senders in Missive become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location "
-                   "\"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip is proposed, active "
+                   "senders in Missive (Amex Travel, Chase Travel and Delta flights, Marriott and Soho House stays read by code; anything "
+                   "else, Airbnb included, by the AI fallback) become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location "
+                   "\"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip or stay (merged when they overlap) is proposed, active "
                    "unticked, for Kendra to confirm. Kendra is told in #calendar.\n\nNever edits or deletes an event: "
                    "changes and cancellations are reported. A flight already on the calendar (any source) is skipped.\n\n"
                    "Logic: `scripts/build-travel-emails.py`, `n8n/code-nodes/c9-*.js` in alex-os-automations.",
@@ -162,18 +170,19 @@ def build():
                   "googleCalendarOAuth2Api", BCW.CAL_CRED, body="={{ JSON.stringify($json.body) }}"))
     N.append(code("Report", [3520, 0], "c9-report.js", each=True, executeOnce=True))
     N.append(if_node("Away Row?", [3740, 0], "={{ !!$json.away }}"))
-    N.append(http("Write Away Row", [3960, -120], "PUT",
-                  "=https://sheets.googleapis.com/v4/spreadsheets/%s/values/{{ encodeURIComponent($json.away.range) }}?valueInputOption=RAW" % SHEET_ID,
+    N.append(code("Away Writes", [3960, -120], "c9-away-writes.js"))
+    N.append(http("Write Away Row", [4180, -120], "PUT",
+                  "=https://sheets.googleapis.com/v4/spreadsheets/%s/values/{{ encodeURIComponent($json.range) }}?valueInputOption=RAW" % SHEET_ID,
                   "googleSheetsOAuth2Api", BCW.SHEETS_CRED,
-                  body="={{ JSON.stringify({ range: $json.away.range, majorDimension: 'ROWS', values: [$json.away.values] }) }}"))
-    N.append(if_node("Anything To Say?", [4180, 0], "={{ $('Report').first().json.say }}"))
-    N.append(node("Post to #calendar", "n8n-nodes-base.slack", 2.3, [4400, -120], {
+                  body="={{ JSON.stringify({ range: $json.range, majorDimension: 'ROWS', values: [$json.values] }) }}"))
+    N.append(if_node("Anything To Say?", [4400, 0], "={{ $('Report').first().json.say }}"))
+    N.append(node("Post to #calendar", "n8n-nodes-base.slack", 2.3, [4620, -120], {
         "select": "channel",
         "channelId": {"__rl": True, "mode": "id", "value": BCW.SLACK_CHANNEL_EXPR},
         "text": "={{ $('Report').first().json.text }}",
         "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
-    }, credentials=BCW.SLACK_CRED, webhookId=nid("slack-webhook")))
-    N.append(code("Mark Done", [4620, 0], "c9-mark-done.js", each=True, executeOnce=True))
+    }, credentials=BCW.SLACK_CRED, webhookId=nid("slack-webhook"), executeOnce=True))
+    N.append(code("Mark Done", [4840, 0], "c9-mark-done.js", each=True, executeOnce=True))
     for a, b in (("Every 30 Min", BCW.SETTINGS_NODE), (BCW.SETTINGS_NODE, "Travel Senders"), ("Travel Senders", "Missive Search"),
                  ("Missive Search", "Read Away Tab"), ("Read Away Tab", "Pick New Messages"), ("Pick New Messages", "Each Travel Email"),
                  ("Missive Get Messages", "Build Extraction Input"), ("Build Extraction Input", "Parse Known Formats"),
@@ -189,7 +198,8 @@ def build():
     link(C, "Each Travel Email", "Missive Get Messages", 1)
     link(C, "Anything To Create?", "Flights To Create", 0)
     link(C, "Anything To Create?", "Report", 1)
-    link(C, "Away Row?", "Write Away Row", 0)
+    link(C, "Away Row?", "Away Writes", 0)
+    link(C, "Away Writes", "Write Away Row")
     link(C, "Away Row?", "Anything To Say?", 1)
     link(C, "Anything To Say?", "Post to #calendar", 0)
     link(C, "Anything To Say?", "Mark Done", 1)

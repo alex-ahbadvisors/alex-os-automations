@@ -8,7 +8,9 @@ const now = Date.now();
 const since = now - C9_LOOKBACK_DAYS * 86400000;
 const seen = {};
 const out = [];
-for (const resp of c9Safe('Missive Search')) {
+const senders = c9Safe('Travel Senders');
+c9Safe('Missive Search').forEach((resp, i) => {
+  const domain = String((senders[i] || {}).domain || '');
   for (const c of (resp && Array.isArray(resp.conversations) ? resp.conversations : [])) {
     if (!c || !c.id || seen[c.id]) continue;
     seen[c.id] = true;
@@ -16,9 +18,12 @@ for (const resp of c9Safe('Missive Search')) {
     if (!(activity >= since)) continue;
     const subject = String(c.latest_message_subject || c.subject || '');
     if (!C9_SUBJECT_RE.test(subject)) continue;
+    if (C9_DOMAIN_SUBJECT[domain] && !C9_DOMAIN_SUBJECT[domain].test(subject)) continue;
+    const authors = Array.isArray(c.authors) ? c.authors.map(a => String((a && a.address) || '').toLowerCase()).filter(Boolean) : [];
+    if (authors.length && !authors.some(c9SenderOk)) continue;
     const key = c.id + ':' + (c.last_activity_at || '');
     if (store.c9Done[key]) continue;
     out.push({ json: { conversationId: c.id, subject, key, url: 'https://mail.missiveapp.com/#inbox/conversations/' + c.id } });
   }
-}
+});
 return out;

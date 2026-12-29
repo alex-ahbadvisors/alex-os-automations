@@ -34,27 +34,63 @@ for (const f of (plan.kind === 'booking' ? (plan.flights || []) : [])) {
       transparency: 'opaque', reminders: { useDefault: true },
       extendedProperties: { private: { aosTravelMsg: tag } } } });
 }
-// One Away row per trip, proposed unticked, unless the sheet (or this run) already has it.
-let away = null, awayNote = '';
+// Away rows: one per trip or stay, proposed unticked. A stay that overlaps the flight trip
+// in the same zone is folded into it. An existing row that covers the dates wins; a row C9
+// proposed that is still unticked is extended; any other overlapping row is left alone and
+// Kendra is told.
+const sheet = c9AwayRows((c9First('Read Away Tab') || {}).values);
+store.c9Proposed = store.c9Proposed || {};
+const writes = [], awayNotes = [];
+const props = [];
 const t = plan.trip;
 if (plan.kind === 'booking' && t && !t.home && (creates.length || skipped.length)) {
-  const sheet = c9AwayRows((c9First('Read Away Tab') || {}).values);
-  store.c9Proposed = store.c9Proposed || {};
-  const tripKey = t.first + '|' + t.last + '|' + t.tz;
-  const covered = c9Covered(sheet.rows, t.first, t.last);
-  if (covered) awayNote = 'Away tab already covers ' + c9Md(t.first) + '–' + c9Md(t.last) + ' ("' + covered.name + '"), so no row proposed.';
-  else if (store.c9Proposed[tripKey]) awayNote = 'An Away row for ' + c9Md(t.first) + '–' + c9Md(t.last) + ' was already proposed.';
-  else {
-    const recent = store.c9LastRow && Date.now() - (store.c9LastRow.at || 0) < 15 * 60000 ? store.c9LastRow.row + 1 : 0;
-    const row = Math.max(sheet.nextRow, recent);
-    const name = 'Trip: ' + t.city + ' ' + c9Md(t.first) + '–' + c9Md(t.last) + ' (from email)';
-    const flights = (plan.flights || []).map(f => f.num + ' ' + f.dep + '-' + f.arr).join(', ');
-    away = { row, tripKey, range: "'Away'!A" + row + ':J' + row,
-      values: [name, t.first, t.last, 'working', t.tz, '', '', '', false,
-        'Proposed by [C9] from ' + flights + (t.oneWay ? '; one-way, so set the end date' : '') +
-        '. Tick active and set kind (off or working) and hours to use it.'] };
+  props.push({ label: 'Trip', place: t.city, first: t.first, last: t.last, tz: t.tz, oneWay: t.oneWay,
+    detail: 'from ' + (plan.flights || []).map(f => f.num + ' ' + f.dep + '-' + f.arr).join(', ') });
+}
+if (plan.stayKind === 'booking') {
+  for (const s of (plan.stays || [])) {
+    if (s.tz === C9_TZ) { awayNotes.push(s.hotel + ' is in the Eastern zone, so no Away row.'); continue; }
+    const same = props.find(p => c9Overlaps(p, s));
+    const det = s.hotel + (s.address ? ', ' + s.address : '') + (s.confirmation ? ', confirmation ' + s.confirmation : '');
+    if (same) { same.first = same.first < s.first ? same.first : s.first; same.last = same.last > s.last ? same.last : s.last; same.detail += '; stay ' + det; same.oneWay = false; continue; }
+    props.push({ label: 'Stay', place: s.hotel, first: s.first, last: s.last, tz: s.tz, detail: 'stay ' + det });
   }
 }
-const say = plan.kind !== 'other' || (plan.flights || []).length > 0 || (plan.unreadable || []).length > 0;
+let nextRow = Math.max(sheet.nextRow, store.c9LastRow && Date.now() - (store.c9LastRow.at || 0) < 15 * 60000 ? store.c9LastRow.row + 1 : 0);
+const span = p => c9Md(p.first) + '–' + c9Md(p.last);
+for (const p of props) {
+  const tripKey = p.first + '|' + p.last + '|' + p.tz;
+  const covered = sheet.rows.find(r => r.name && r.start <= p.first && r.end >= p.last && (!r.tz || r.tz === p.tz));
+  if (covered) { awayNotes.push('Away tab already covers ' + span(p) + ' ("' + covered.name + '"), so no row proposed.'); continue; }
+  if (store.c9Proposed[tripKey]) { awayNotes.push('An Away row for ' + span(p) + ' was already proposed.'); continue; }
+  const near = sheet.rows.find(r => r.name && r.start && r.end && c9Overlaps({ tz: r.tz || p.tz, first: r.start, last: r.end }, p));
+  if (near && !near.active && /\(from email\)\s*$/.test(near.name)) {
+    const first = near.start < p.first ? near.start : p.first, last = near.end > p.last ? near.end : p.last;
+    const v = near.values.slice(0, 10);
+    while (v.length < 10) v.push('');
+    v[0] = near.name.replace(/\d{1,2}\/\d{1,2}–\d{1,2}\/\d{1,2}/, c9Md(first) + '–' + c9Md(last));
+    v[1] = first; v[2] = last; v[8] = false;
+    v[9] = (String(v[9] || '') + ' Extended by [C9]: ' + p.detail + '.').trim();
+    writes.push({ row: near.row, tripKey: first + '|' + last + '|' + p.tz, range: "'Away'!A" + near.row + ':J' + near.row, values: v, extend: true, name: v[0] });
+    continue;
+  }
+  if (near) { awayNotes.push('Away row ' + near.row + ' ("' + near.name + '") overlaps ' + span(p) + '; left as it is, so check its dates.'); continue; }
+  const name = p.label + ': ' + p.place + ' ' + span(p) + ' (from email)';
+  writes.push({ row: nextRow, tripKey, range: "'Away'!A" + nextRow + ':J' + nextRow, name,
+    values: [name, p.first, p.last, 'working', p.tz, '', '', '', false,
+      'Proposed by [C9] ' + p.detail + (p.oneWay ? '; one-way, so set the end date' : '') + '. Tick active and set kind (off or working) and hours to use it.'] });
+  nextRow += 1;
+}
+// A cancelled stay never edits the sheet: Kendra is told which row may no longer apply.
+if (plan.stayKind === 'cancellation') {
+  for (const s of (plan.stays || [])) {
+    const r = sheet.rows.find(x => x.name && ((s.confirmation && x.notes.includes(s.confirmation)) || c9Overlaps({ tz: x.tz || s.tz, first: x.start, last: x.end }, s)));
+    awayNotes.push((s.hotel || 'A stay') + ' ' + c9Md(s.first) + '–' + c9Md(s.last) + ' was cancelled.' +
+      (r ? ' Away row ' + r.row + ' ("' + r.name + '") may no longer apply; C9 left it as it is.' : ' No Away row matches it.'));
+  }
+}
+const away = writes.length ? writes : null, awayNote = awayNotes.join(' ');
+const say = plan.kind !== 'other' || (plan.flights || []).length > 0 || (plan.unreadable || []).length > 0 ||
+  plan.stayKind === 'cancellation' || writes.length > 0 || awayNotes.length > 0;
 return [{ json: { kind: plan.kind, creates, skipped, unreadable: plan.unreadable || [], mentioned: plan.mentioned || [],
-  away, awayNote, say, subject: plan.subject, url: plan.url, key: plan.key } }];
+  away, awayNote, say, stayKind: plan.stayKind, stays: plan.stays || [], subject: plan.subject, url: plan.url, key: plan.key } }];

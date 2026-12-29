@@ -27,6 +27,8 @@ const C9_AIRPORTS = {
   FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],
   AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],
   MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],
+  MEX: ['Mexico City Intl', 'Mexico City', 'America/Mexico_City'], GDL: ['Guadalajara Intl', 'Guadalajara', 'America/Mexico_City'],
+  CUN: ['Cancun Intl', 'Cancun', 'America/Cancun'], SJD: ['Los Cabos Intl', 'Los Cabos', 'America/Mazatlan'],
   SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],
   GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],
   DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],
@@ -34,9 +36,28 @@ const C9_AIRPORTS = {
 };
 // Senders searched every run (Missive "conversations with this domain").
 const C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',
-  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];
+  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com',
+  'chasetravel.com', 'res-marriott.com', 'sohohouse.com', 'airbnb.com'];
+// Per-sender subject rules (2026-12-29): only bookings, changes, cancellations and
+// receipts; never promotions. Marriott Bonvoy promos come from email-marriott.com,
+// which is not searched; Soho House reminders come from each house's own domain.
+const C9_DOMAIN_SUBJECT = {
+  'res-marriott.com': /Reservation (Confirmation|Cancellation)/i,
+  'sohohouse.com': /Booking Confirmation/i,
+  'airbnb.com': /Reservation (confirmed|cancel|change|altered)|receipt|refund/i,
+  'chasetravel.com': /Trip ID|Reservation|Itinerary|Cancel/i
+};
+// Senders whose mail is read; anything else from these domains is ignored.
+function c9SenderOk(address) {
+  const a = String(address || '').toLowerCase();
+  if (/@email-marriott\.com$|marriottbonvoy@/.test(a)) return false;
+  if (/airbnb\.com$/.test(a)) return /^(automated|express)@airbnb\.com$/.test(a);
+  if (/sohohouse\.com$/.test(a)) return /^bedrooms@sohohouse\.com$/.test(a);
+  if (/marriott\.com$/.test(a)) return /@res-marriott\.com$/.test(a);
+  return true;
+}
 // A conversation is a candidate only when its subject looks like a booking or a change.
-const C9_SUBJECT_RE = /\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\b/i;
+const C9_SUBJECT_RE = /\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|refund|flight|cancel(led|ed|lation)?|schedule change|changed?)\b/i;
 const C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days
 const C9_KEEP_DAYS = 120;            // processed-message memory
 
@@ -127,6 +148,23 @@ function c9Trip(flights) {
   const last = back ? c9Day(back.s, C9_TZ) : first;
   return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };
 }
+// Validate stays: dates as YYYY-MM-DD, check-out on or after check-in, a known zone.
+function c9PlanStays(raw) {
+  const stays = [], unreadable = [];
+  for (const s of (Array.isArray(raw) ? raw : [])) {
+    const name = String((s && s.hotel) || '').trim() || 'a stay';
+    const a = String((s && s.check_in) || '').slice(0, 10), b = String((s && s.check_out) || '').slice(0, 10);
+    const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    const tz = c9StayTz(s && s.city, s && s.country, s && s.address);
+    const why = [];
+    if (!ok(a) || !ok(b)) why.push('dates'); else if (b < a) why.push('check-out before check-in');
+    if (!tz) why.push('time zone');
+    if (why.length) { unreadable.push({ flight: name, why: why.join(', ') }); continue; }
+    stays.push({ hotel: name, first: a, last: b, tz, city: c9StayCity(s.city, s.address) || name, address: String(s.address || '').trim(),
+      confirmation: String(s.confirmation || '').trim().slice(0, 24) });
+  }
+  return { stays, unreadable };
+}
 // Away rows from the sheet (values API: header row first).
 function c9AwayRows(values) {
   const rows = Array.isArray(values) ? values : [];
@@ -138,14 +176,18 @@ function c9AwayRows(values) {
   rows.slice(1).forEach((r, i) => {
     const name = String(r[at('name')] || '').trim();
     if (name) lastFilled = i + 2;
-    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });
+    out.push({ row: i + 2, name, start: c9Iso(String(r[at('start_date')] || '').trim()), end: c9Iso(String(r[at('end_date')] || '').trim()),
+      tz: String(r[at('timezone')] || '').trim(), active: /^true$/i.test(String(r[at('active')] || '').trim()), notes: String(r[at('notes')] || ''),
+      values: head.map((_, j) => r[j] == null ? '' : r[j]) });
   });
   return { rows: out, nextRow: lastFilled + 1 };
 }
+function c9Iso(s) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : String(s || '').slice(0, 10); }
 function c9Covered(rows, first, last) {
-  const iso = s => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };
-  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;
+  return rows.find(r => r.name && r.start <= first && r.end >= last) || null;
 }
+// Same zone and overlapping or touching (within a day).
+function c9Overlaps(a, b) { return a.tz === b.tz && a.first <= c9AddDays(b.last, 1) && b.first <= c9AddDays(a.last, 1); }
 
 // ---- Known formats, read by code (2026-12-29). The AI extractor is only a fallback. ----
 // Neither format carries schema.org markup, so both are read from the flattened text.
@@ -256,12 +298,128 @@ function c9ParseDelta(text, subject, sentIso) {
   });
   return flights.length ? { email_kind: 'booking', flights, readBy: 'Delta parser' } : null;
 }
+// ---- Stays (hotels, houses, rentals): an Away row is proposed, never a calendar event ----
+const C9_CITY_TZ = {
+  'london': 'Europe/London', 'paris': 'Europe/Paris', 'cannes': 'Europe/Paris', 'nice': 'Europe/Paris', 'rome': 'Europe/Rome',
+  'milan': 'Europe/Rome', 'madrid': 'Europe/Madrid', 'barcelona': 'Europe/Madrid', 'lisbon': 'Europe/Lisbon',
+  'amsterdam': 'Europe/Amsterdam', 'berlin': 'Europe/Berlin', 'munich': 'Europe/Berlin', 'zurich': 'Europe/Zurich',
+  'dublin': 'Europe/Dublin', 'los angeles': 'America/Los_Angeles', 'west hollywood': 'America/Los_Angeles',
+  'san francisco': 'America/Los_Angeles', 'las vegas': 'America/Los_Angeles', 'miami': 'America/New_York',
+  'miami beach': 'America/New_York', 'chicago': 'America/Chicago', 'austin': 'America/Chicago', 'san antonio': 'America/Chicago',
+  'mexico city': 'America/Mexico_City', 'guadalajara': 'America/Mexico_City', 'tokyo': 'Asia/Tokyo', 'singapore': 'Asia/Singapore',
+  'dubai': 'Asia/Dubai', 'new york': 'America/New_York', 'brooklyn': 'America/New_York'
+};
+const C9_COUNTRY_TZ = { 'united kingdom': 'Europe/London', 'uk': 'Europe/London', 'england': 'Europe/London', 'france': 'Europe/Paris',
+  'italy': 'Europe/Rome', 'spain': 'Europe/Madrid', 'portugal': 'Europe/Lisbon', 'netherlands': 'Europe/Amsterdam',
+  'germany': 'Europe/Berlin', 'switzerland': 'Europe/Zurich', 'ireland': 'Europe/Dublin', 'japan': 'Asia/Tokyo', 'singapore': 'Asia/Singapore',
+  'united arab emirates': 'Asia/Dubai', 'uae': 'Asia/Dubai' };
+const C9_STATE_TZ = { 'california': 'America/Los_Angeles', 'nevada': 'America/Los_Angeles', 'washington': 'America/Los_Angeles',
+  'oregon': 'America/Los_Angeles', 'arizona': 'America/Phoenix', 'colorado': 'America/Denver', 'utah': 'America/Denver',
+  'texas': 'America/Chicago', 'illinois': 'America/Chicago', 'tennessee': 'America/Chicago', 'louisiana': 'America/Chicago',
+  'minnesota': 'America/Chicago', 'florida': 'America/New_York', 'new york': 'America/New_York', 'massachusetts': 'America/New_York',
+  'georgia': 'America/New_York', 'district of columbia': 'America/New_York', 'pennsylvania': 'America/New_York',
+  'new jersey': 'America/New_York', 'connecticut': 'America/New_York', 'north carolina': 'America/New_York' };
+// Zone of a stay from its city, else the US state in its address, else the country; '' if unknown.
+function c9StayTz(city, country, address) {
+  const hay = ' ' + [city, address, country].map(s => String(s || '').toLowerCase()).join(' , ') + ' ';
+  const cities = Object.keys(C9_CITY_TZ).sort((a, b) => b.length - a.length);
+  const c = cities.find(k => new RegExp('[^a-z]' + k.replace(/ /g, '\\s+') + '[^a-z]').test(hay));
+  if (c) return C9_CITY_TZ[c];
+  const states = Object.keys(C9_STATE_TZ).sort((a, b) => b.length - a.length);
+  const st = states.find(k => new RegExp(',\\s*' + k.replace(/ /g, '\\s+') + '\\b').test(hay));
+  if (st) return C9_STATE_TZ[st];
+  const co = Object.keys(C9_COUNTRY_TZ).sort((a, b) => b.length - a.length).find(k => new RegExp('[^a-z]' + k + '[^a-z]').test(hay));
+  return co ? C9_COUNTRY_TZ[co] : '';
+}
+function c9StayCity(city, address) {
+  const hay = ' ' + String(city || '') + ' ' + String(address || '') + ' ';
+  const k = Object.keys(C9_CITY_TZ).sort((a, b) => b.length - a.length).find(x => new RegExp('[^a-z]' + x.replace(/ /g, '\\s+') + '[^a-z]', 'i').test(hay));
+  return k ? c9TitleCase(k) : String(city || '').trim();
+}
+const C9_DATE_LONG = /(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+([A-Z][a-z]+)\s+(\d{1,2}),?\s+(\d{4})/;
+function c9LongDay(s) {
+  const m = C9_DATE_LONG.exec(String(s || ''));
+  if (!m) return '';
+  const mo = c9MonthIdx(m[1]);
+  return mo < 0 ? '' : m[3] + '-' + c9Pad(mo + 1) + '-' + c9Pad(+m[2]);
+}
+
+// Chase Travel flight: "Depart:" (and "Return:") blocks with the date "Sun, Mar 01, 2026",
+// then "07:37 am" GDL, "09:57 am" SFO, a duration, the airline, "DL 7981 | Boeing ...",
+// "operated by AEROMEXICO". "Airline confirmation: CODE" once. Hotels have no known layout.
+function c9ParseChase(text) {
+  const t = String(text || '');
+  if (!/(Depart|Return):/i.test(t)) return null;
+  const conf = (/Airline confirmation:\s*([A-Z0-9]{5,8})\b/i.exec(t) || [])[1] || '';
+  const re = /(Depart|Return):/gi;
+  const marks = [];
+  let m;
+  while ((m = re.exec(t))) marks.push({ at: m.index, end: re.lastIndex });
+  const flights = [];
+  marks.forEach((k, i) => {
+    const seg = t.slice(k.end, i + 1 < marks.length ? marks[i + 1].at : t.length);
+    const d = /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+([A-Z][a-z]+)\s+(\d{1,2}),?\s+(\d{4})/.exec(seg);
+    if (!d) return;
+    const day = d[3] + '-' + c9Pad(c9MonthIdx(d[1]) + 1) + '-' + c9Pad(+d[2]);
+    const after = seg.slice(d.index + d[0].length);
+    const legs = [];
+    const tre = /(\d{1,2}:\d{2}\s*[ap]\.?m\.?)\s*\|?\s*([A-Z]{3})\b/gi;
+    let x;
+    while ((x = tre.exec(after)) && legs.length < 2) legs.push({ t: c9Clock(x[1]), code: x[2].toUpperCase() });
+    if (legs.length < 2) return;
+    const num = /\b([A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})\s*\|/.exec(after);
+    const plus = /\+\s*(\d)\s*day/i.exec(after.slice(0, 200));
+    // An arrival clock earlier than the departure clock on a short hop means the next day.
+    const next = plus ? +plus[1] : 0;
+    flights.push({ airline: ((/\b([A-Z][a-z]+(?:\s[A-Z][a-z]+)*\s(?:Air\s?Lines|Airlines|Airways|Air))\b/.exec(after) || [])[1] || ''),
+      flight_number: num ? num[1] + ' ' + num[2] : '', operated_by: c9TitleCase((/operated by\s+([A-Za-z][A-Za-z .&'-]*?)(?=\s*(?:\n|\||$))/i.exec(after) || [])[1] || ''),
+      dep_iata: legs[0].code, arr_iata: legs[1].code, dep_local: day + 'T' + legs[0].t, arr_local: c9AddDays(day, next) + 'T' + legs[1].t,
+      confirmation: conf });
+  });
+  return flights.length ? { email_kind: 'booking', flights, stays: [], readBy: 'Chase Travel parser' } : null;
+}
+
+// Marriott (any brand): subject "Reservation Confirmation #n for <Hotel>" or
+// "Reservation Cancellation #n for <Hotel>"; "Check-In: | Tuesday, November 19, 2024 | 04:00 PM";
+// "Check-Out: | ..."; the address line before Check-In; "Confirmation Number: n".
+function c9ParseMarriott(text, subject) {
+  const s = String(subject || ''), t = String(text || '');
+  const sm = /Reservation (Confirmation|Cancellation)\s*#?\s*([A-Z0-9]+)?\s*for\s+(.+)$/i.exec(s);
+  if (!sm) return null;
+  const inDay = c9LongDay((/Check-?In:\s*\|?\s*([^|\n]+)/i.exec(t) || [])[1]);
+  const outDay = c9LongDay((/Check-?Out:\s*\|?\s*([^|\n]+)/i.exec(t) || [])[1]);
+  const before = t.slice(0, Math.max(0, t.search(/Check-?In:/i))).split('\n').map(x => x.trim()).filter(Boolean);
+  const address = (before.reverse().find(x => /\d/.test(x) && /(USA|United States|United Kingdom|France|Italy|Spain|Mexico|Japan|,)/.test(x)) || '').replace(/\|/g, ' ').trim();
+  const conf = (/Confirmation Number:\s*\|?\s*([A-Z0-9]+)/i.exec(t) || [])[1] || sm[2] || '';
+  const stay = { hotel: sm[3].trim(), check_in: inDay, check_out: outDay, city: '', country: '', address, confirmation: conf };
+  return { email_kind: /cancel/i.test(sm[1]) ? 'cancellation' : 'booking', flights: [], stays: [stay], readBy: 'Marriott parser' };
+}
+
+// Soho House (bedrooms@sohohouse.com): "Booking confirmation for <House>";
+// "Check in | Saturday, October 10, 2026 after 15:00"; "Check out | ...";
+// "Reservation number | CODE"; "Address" then the address line.
+function c9ParseSoho(text) {
+  const t = String(text || '');
+  const h = /Booking confirmation for\s+([^\n|]+)/i.exec(t);
+  if (!h) return null;
+  const inDay = c9LongDay((/Check in\s*\|?\s*([^\n]+)/i.exec(t) || [])[1]);
+  const outDay = c9LongDay((/Check out\s*\|?\s*([^\n]+)/i.exec(t) || [])[1]);
+  const address = ((/\bAddress\b\s*\|?\s*\n?\s*([^\n]+)/.exec(t) || [])[1] || '').replace(/\+\d[\d\s()-]{6,}.*$/, '').trim();
+  const conf = (/Reservation number\s*\|?\s*([A-Z0-9-]+)/i.exec(t) || [])[1] || '';
+  return { email_kind: 'booking', flights: [], stays: [{ hotel: h[1].trim(), check_in: inDay, check_out: outDay, city: '', country: '',
+    address, confirmation: conf }], readBy: 'Soho House parser' };
+}
+
 // Try the code parsers in order; null means "let the AI read it".
 function c9ParseKnown(text, subject, from, sentIso) {
-  if (/cancel|schedule change|has changed|changed/i.test(String(subject || ''))) return null;
   const f = String(from || '').toLowerCase();
-  if (/americanexpress\.com$/.test(f) || /American Express Travel/i.test(text)) { const a = c9ParseAmex(text); if (a) return a; }
-  if (/delta\.com$/.test(f) || /Trip Details/i.test(String(subject || ''))) { const d = c9ParseDelta(text, subject, sentIso); if (d) return d; }
+  // Marriott's own cancellation subject is a known layout; read it before the change/cancel guard.
+  if (/@res-marriott\.com$/.test(f)) { const mm = c9ParseMarriott(text, subject); if (mm) return mm; }
+  if (/cancel|schedule change|has changed|changed/i.test(String(subject || ''))) return null;
+  if (/^bedrooms@sohohouse\.com$/.test(f)) { const so = c9ParseSoho(text); if (so) return so; }
+  if (/chasetravel\.com$/.test(f)) { const ch = c9ParseChase(text); if (ch) return ch; }
+  if (/americanexpress\.com$/.test(f) || /American Express Travel/i.test(text)) { const a = c9ParseAmex(text); if (a) return Object.assign({ stays: [] }, a); }
+  if (/delta\.com$/.test(f) || /Trip Details/i.test(String(subject || ''))) { const d = c9ParseDelta(text, subject, sentIso); if (d) return Object.assign({ stays: [] }, d); }
   return null;
 }
 // ===== end c9-travel-lib =====

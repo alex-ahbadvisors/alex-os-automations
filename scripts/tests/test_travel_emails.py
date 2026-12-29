@@ -86,8 +86,10 @@ def pipeline(w, kind, flights, events=None, away_values=None, static=None, subje
     dec, st = run(code_of(w, "Decide"), nodes={"Plan Flights": plan, "Read Away Tab": [{"values": values}]},
                   inp=[{"items": events or []}], static=static)
     d = dec[0]
+    d["writes"] = d.get("away") or []
+    d["away"] = d["writes"][0] if len(d["writes"]) == 1 else (None if not d["writes"] else d["writes"])
     created = [{"htmlLink": "https://calendar.google.com/event?eid=test" + str(i), "id": "ev" + str(i)} for i, _ in enumerate(d["creates"])]
-    nodes = {"Decide": dec}
+    nodes = {"Decide": [dict(d, away=d["writes"] or None)]}
     if created:
         nodes["Create Flight Event"] = created
     rep, _ = run(code_of(w, "Report"), nodes=nodes, inp=created or [d])
@@ -347,6 +349,149 @@ def test_ai_only_as_fallback():
     check(plan[0]["readBy"] == "AI" and len(plan[0]["flights"]) == 1, "the AI branch's output is validated the same way", json.dumps(plan[0])[:200])
 
 
+# ---- Second revision (12/29): Chase Travel flights, Marriott and Soho House stays, Airbnb via the AI ----
+def chase_html(blocks, conf="RQ4TZM"):
+    parts = ["<p>Travel Reservation Center</p><p>Flight | $412.50</p><p>%s</p><p>Airline confirmation: %s</p>" % (blocks[0]["window"], conf)]
+    for b in blocks:
+        parts.append("<p>%s (%s)</p><p>%s (%s)</p><p>%s</p><p>%s</p><p>%s</p><p>%s</p><p>%s</p><p>%s</p><p>%s</p><p>%s</p><p>%s | Airbus A321</p>%s"
+                     % (b["dcity"], b["dep"], b["acity"], b["arr"], b["label"], b["date"], b["dt"], b["dep"], b["at"], b["arr"], b["dur"],
+                        b["airline"], b["num"], ("<p>operated by %s</p>" % b["op"]) if b.get("op") else ""))
+    return "".join(parts)
+
+
+CH_OUT = dict(window="Mon, Apr 05, 2027 - Fri, Apr 09, 2027", dcity="New York", dep="JFK", acity="Mexico City", arr="MEX", label="Depart:",
+              date="Mon, Apr 05, 2027", dt="08:10 am", at="11:45 am", dur="5h 35m", airline="Delta Air Lines", num="DL 9611", op="AEROMEXICO")
+CH_BACK = dict(window=CH_OUT["window"], dcity="Mexico City", dep="MEX", acity="New York", arr="JFK", label="Return:", date="Fri, Apr 09, 2027",
+               dt="01:20 pm", at="07:05 pm", dur="4h 45m", airline="Delta Air Lines", num="DL 9612")
+
+
+def marriott_html(kind="Confirmation", hotel="The Test Grand Hotel", nights=("Tuesday, May 18, 2027", "Friday, May 21, 2027"),
+                  address="1200 Example Avenue Austin, Texas 78701 USA", conf="81234567"):
+    return ("<p>Thank you for choosing %s.</p><p>%s</p><p>Check-In: | %s | 04:00 PM</p><p>Check-Out: | %s | 12:00 PM</p>"
+            "<p>Confirmation Number: %s</p><p>Guest: Test Traveler</p>") % (hotel, address, nights[0], nights[1], conf), \
+        "Reservation %s #%s for %s" % (kind, conf, hotel)
+
+
+def soho_html(house="Test Street Townhouse", nights=("Saturday, October 10, 2026 after 15:00 (3:00 PM)", "Saturday, October 17, 2026 before 12:00 (12:00 PM)"),
+              address="12 Example Lane, London, United Kingdom +44 20 0000 0000", code="TSTH-4471"):
+    return ("<p>Booking confirmation for %s</p><p>Check in | %s</p><p>Check out | %s</p><p>Location | %s</p><p>Reservation number | %s</p>"
+            "<p>Guests | Test Traveler</p><p>Address</p><p>%s</p>") % (house, nights[0], nights[1], house, code, address)
+
+
+def decide_for(w, pk_or_ai, subject, text="(synthetic)", away_values=None, static=None):
+    inp = {"key": "k-" + subject[:8], "subject": subject, "url": "u", "text": text}
+    known = pk_or_ai if pk_or_ai.get("parsed") else {"parsed": False, "readBy": "AI"}
+    plan, _ = run(code_of(w, "Plan Flights"), nodes={"Build Extraction Input": [inp], "Parse Known Formats": [known]},
+                  inp=[pk_or_ai if pk_or_ai.get("parsed") else {"output": pk_or_ai["output"]}])
+    dec, st = run(code_of(w, "Decide"), nodes={"Plan Flights": plan, "Read Away Tab": [{"values": [AWAY_HEAD] + (away_values or AWAY_BLANK)}]},
+                  inp=[{"items": []}], static=static)
+    rep, _ = run(code_of(w, "Report"), nodes={"Decide": dec}, inp=[dec[0]])
+    return plan[0], dec[0], rep[0]
+
+
+def test_chase():
+    w = wf()
+    _, pk = run_build_and_parse(w, chase_html([CH_OUT]), "Travel Reservation Center Trip ID # 9988776", "donotreply@chasetravel.com", 1798500000)
+    f = pk.get("flights", [])
+    check(pk.get("readBy") == "Chase Travel parser" and len(f) == 1 and f[0]["flight_number"] == "DL 9611" and f[0]["dep_iata"] == "JFK"
+          and f[0]["arr_iata"] == "MEX" and f[0]["dep_local"] == "2027-04-05T08:10" and f[0]["arr_local"] == "2027-04-05T11:45"
+          and f[0]["operated_by"] == "Aeromexico" and f[0]["confirmation"] == "RQ4TZM" and f[0]["airline"] == "Delta Air Lines",
+          "Chase Travel one-way read by code (lower-case am/pm, operated by)", json.dumps(pk)[:400])
+    _, pk = run_build_and_parse(w, chase_html([CH_OUT, CH_BACK]), "Travel Reservation Center Trip ID # 9988777", "donotreply@chasetravel.com", 1798500000)
+    f = pk.get("flights", [])
+    check(len(f) == 2 and f[1]["dep_iata"] == "MEX" and f[1]["dep_local"] == "2027-04-09T13:20" and f[1]["arr_local"] == "2027-04-09T19:05",
+          "Chase Travel round trip: the Return: block is a second leg", json.dumps(f)[:300])
+    plan, d, _ = decide_for(w, pk, "Travel Reservation Center Trip ID # 9988777")
+    check(len(d["creates"]) == 2 and d["away"] and d["away"][0]["values"][4] == "America/Mexico_City", "Chase trip: flights added and an Away row proposed", json.dumps(d["away"]))
+    _, pk = run_build_and_parse(w, "<p>Travel Reservation Center</p><p>Hotel | $812.00</p><p>The Example Inn, 2 nights</p>",
+                                "Travel Reservation Center Trip ID # 9988778", "donotreply@chasetravel.com", 1798500000)
+    check(pk["parsed"] is False, "a Chase Travel hotel booking goes to the AI fallback")
+
+
+def test_marriott():
+    w = wf()
+    html, subj = marriott_html()
+    _, pk = run_build_and_parse(w, html, subj, "reservations@res-marriott.com", 1798500000)
+    s = (pk.get("stays") or [{}])[0]
+    check(pk.get("readBy") == "Marriott parser" and pk["email_kind"] == "booking" and s.get("hotel") == "The Test Grand Hotel"
+          and s.get("check_in") == "2027-05-18" and s.get("check_out") == "2027-05-21" and s.get("confirmation") == "81234567"
+          and "Austin, Texas" in s.get("address", ""), "Marriott confirmation read by code (multi-night, address, confirmation)", json.dumps(pk)[:400])
+    plan, d, rep = decide_for(w, pk, subj)
+    a = (d["away"] or [{}])[0]
+    check(not d["creates"] and a.get("values", [None] * 5)[:5] == ["Stay: The Test Grand Hotel 5/18–5/21 (from email)", "2027-05-18", "2027-05-21", "working", "America/Chicago"]
+          and a["values"][8] is False and "81234567" in a["values"][9], "a stay proposes an Away row (zone from the state), no calendar event", json.dumps(d["away"]))
+    html, subj = marriott_html(kind="Cancellation")
+    _, pk = run_build_and_parse(w, html, subj, "reservations@res-marriott.com", 1798500000)
+    rows = [["Stay: The Test Grand Hotel 5/18–5/21 (from email)", "2027-05-18", "2027-05-21", "working", "America/Chicago", "", "", "", "FALSE",
+             "Proposed by [C9] stay The Test Grand Hotel, confirmation 81234567."]]
+    _, d, rep = decide_for(w, pk, subj, away_values=rows)
+    check(pk["email_kind"] == "cancellation" and d["away"] is None and "Away row 2" in rep["text"] and "may no longer apply" in rep["text"],
+          "Marriott cancellation: the sheet is not edited, Kendra told which row may no longer apply", rep["text"])
+    _, pk = run_build_and_parse(w, "<p>Earn 3x points this winter</p>", "Your Bonvoy winter offer", "marriottbonvoy@email-marriott.com", 1798500000)
+    check(pk["parsed"] is True and pk["readBy"] == "ignored sender" and not pk["stays"] and not pk["flights"], "a Marriott Bonvoy promo is ignored")
+    since = NOW // 1000 - 3600
+    out, _ = run(code_of(w, "Pick New Messages"), nodes={"Travel Senders": [{"domain": "res-marriott.com"}],
+                 "Missive Search": [{"conversations": [{"id": "p1", "subject": "Your reservation discount awaits", "last_activity_at": since},
+                                                       {"id": "p2", "subject": "Reservation Confirmation #1 for The Test Grand Hotel", "last_activity_at": since,
+                                                        "authors": [{"address": "reservations@res-marriott.com"}]},
+                                                       {"id": "p3", "subject": "Reservation Confirmation #2 for X", "last_activity_at": since,
+                                                        "authors": [{"address": "marriottbonvoy@email-marriott.com"}]}]}]})
+    check([o["conversationId"] for o in out] == ["p2"], "per-sender subject rules and the promo sender are filtered before any reading", out)
+
+
+def test_soho_and_airbnb():
+    w = wf()
+    _, pk = run_build_and_parse(w, soho_html(), "Your Test Street Townhouse Booking Confirmation", "bedrooms@sohohouse.com", 1798500000)
+    s = (pk.get("stays") or [{}])[0]
+    check(pk.get("readBy") == "Soho House parser" and s.get("hotel") == "Test Street Townhouse" and s.get("check_in") == "2026-10-10"
+          and s.get("check_out") == "2026-10-17" and s.get("confirmation") == "TSTH-4471" and s.get("address", "").startswith("12 Example Lane, London")
+          and "+44" not in s.get("address", ""), "Soho House confirmation read by code", json.dumps(pk)[:400])
+    _, d, _ = decide_for(w, pk, "Your Test Street Townhouse Booking Confirmation")
+    check(d["away"] and d["away"][0]["values"][4] == "Europe/London", "Soho House stay: an Away row in London time", json.dumps(d["away"]))
+    since = NOW // 1000 - 3600
+    out, _ = run(code_of(w, "Pick New Messages"), nodes={"Travel Senders": [{"domain": "sohohouse.com"}],
+                 "Missive Search": [{"conversations": [{"id": "s1", "subject": "Your Up Coming Stay", "last_activity_at": since}]}]})
+    check(out == [], "a Soho 'Up Coming Stay' reminder is never picked", out)
+    _, pk = run_build_and_parse(w, "<p>We look forward to welcoming you</p>", "Your Up Coming Stay", "info@teststreettownhouse.com", 1798500000)
+    check(not pk.get("stays"), "a house's own reminder is not read as a stay by code")
+    ai = {"output": {"email_kind": "booking", "flights": [], "stays": [{"hotel": "Sunny Test Flat", "check_in": "2027-06-13", "check_out": "2027-06-20",
+                                                                         "city": "Cannes", "country": "France", "confirmation": "HMTEST1"}]}}
+    _, d, rep = decide_for(w, ai, "Reservation confirmed - Sunny Test Flat")
+    check(d["away"] and d["away"][0]["values"][4] == "Europe/Paris" and "Stay: Sunny Test Flat" in d["away"][0]["values"][0],
+          "an Airbnb confirmation, read by the AI fallback, proposes a stay", json.dumps(d["away"]))
+    for subj, text in (("Your receipt from Airbnb", "8 nights in Cannes. Reservation change: cancellation"),
+                       ("Your refund is on its way", "Refund for Sunny Test Flat")):
+        _, d, rep = decide_for(w, ai, subj, text=text)
+        check(d["away"] is None, "an Airbnb receipt or refund never proposes a stay: " + subj, json.dumps(d["away"]))
+    _, pk = run_build_and_parse(w, "<p>Get 15% off</p>", "Your next trip awaits", "discover@airbnb.com", 1798500000)
+    check(pk["readBy"] == "ignored sender", "Airbnb mail from other senders is ignored")
+
+
+def test_stays_merge_and_ny():
+    w = wf()
+    rt = [leg("DL 9101", "JFK", "CDG", "2027-03-10T18:30", "2027-03-11T07:55"), leg("DL 9102", "CDG", "JFK", "2027-03-20T10:30", "2027-03-20T12:45")]
+    ai = {"output": {"email_kind": "booking", "flights": rt, "stays": [{"hotel": "Hotel Test Paris", "check_in": "2027-03-11", "check_out": "2027-03-18",
+                                                                          "city": "Paris", "country": "France"}]}}
+    _, d, rep = decide_for(w, ai, "Your trip and hotel")
+    check(d["away"] and len(d["away"]) == 1 and d["away"][0]["values"][1:3] == ["2027-03-11", "2027-03-20"] and "Hotel Test Paris" in d["away"][0]["values"][9],
+          "a stay overlapping the flight trip in the same zone is one Away row", json.dumps(d["away"]))
+    prior = [["Trip: Paris 3/11–3/14 (from email)", "2027-03-11", "2027-03-14", "working", "Europe/Paris", "", "", "", "FALSE", "Proposed by [C9] from DL 9101."]]
+    html, subj = marriott_html(hotel="Hotel Test Paris", nights=("Thursday, March 11, 2027", "Thursday, March 18, 2027"),
+                               address="5 Rue Exemple 75001 Paris, France", conf="77700011")
+    _, pk = run_build_and_parse(w, html, subj, "reservations@res-marriott.com", 1798500000)
+    _, d, rep = decide_for(w, pk, subj, away_values=prior)
+    check(d["away"] and d["away"][0].get("extend") and d["away"][0]["row"] == 2 and d["away"][0]["values"][2] == "2027-03-18"
+          and d["away"][0]["values"][0] == "Trip: Paris 3/11–3/18 (from email)" and "extended Away row 2" in rep["text"],
+          "a later stay extends C9's still-unticked row instead of adding one", json.dumps(d["away"]))
+    ticked = [prior[0][:8] + ["TRUE"] + prior[0][9:]]
+    _, d, rep = decide_for(w, pk, subj, away_values=ticked)
+    check(d["away"] is None and "left as it is" in rep["text"], "a ticked (confirmed) row is never edited; Kendra is told", rep["text"])
+    html, subj = marriott_html(hotel="The Test Midtown", address="10 Example Street New York, New York 10019 USA")
+    _, pk = run_build_and_parse(w, html, subj, "reservations@res-marriott.com", 1798500000)
+    _, d, rep = decide_for(w, pk, subj)
+    check(d["away"] is None and "Eastern zone" in rep["text"], "a stay in New York proposes no Away row", rep["text"])
+
+
 def test_structure():
     w = wf()
     by = {n["name"]: n for n in w["nodes"]}
@@ -382,7 +527,8 @@ def test_structure():
 
 def main():
     for t in (test_round_trip, test_one_way_connection_redeye, test_unknown_and_unreadable, test_duplicates_and_cover,
-              test_change_cancel_other, test_pick_and_done, test_amex_parser, test_delta_parser, test_ai_only_as_fallback, test_structure):
+              test_change_cancel_other, test_pick_and_done, test_amex_parser, test_delta_parser, test_ai_only_as_fallback,
+              test_chase, test_marriott, test_soho_and_airbnb, test_stays_merge_and_ny, test_structure):
         try:
             t()
         except Exception as e:
