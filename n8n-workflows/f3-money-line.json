@@ -1,0 +1,221 @@
+{
+  "name": "[F3] Money Line",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## [F3] Money Line\nCalled by [8] Daily Brief (node **Money Line**); the brief prints it on Mondays.\n\nReads the open tasks on **Accounts Receivable** (filed by [F2]) and **AP Accounts Payable** (filed by [F1]) and returns one line: AR open by age (0–30, 31–60, 61–90, 90+), past due and due this week; AP waiting and due in 7 days. AR paid or written off (Invoice Status) is left out. AP to-dos that are not invoices are left out. Read-only, no AI.\n\nLogic: `n8n/code-nodes/f3-money-line.js` and `scripts/build-money-line.py` in alex-os-automations.",
+        "height": 300,
+        "width": 520
+      },
+      "id": "410f7f31-35f7-5617-acaf-20fc71e6c06e",
+      "name": "About F3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "af4c392a-c5d3-50b5-9097-90665a8591c3",
+      "name": "Money Line Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.clickup.com/api/v2/list/901112285837/task",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "include_closed",
+              "value": "false"
+            },
+            {
+              "name": "subtasks",
+              "value": "false"
+            },
+            {
+              "name": "archived",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.last_page === true || (($response.body.tasks || []).length < 100) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20,
+              "requestInterval": 250
+            }
+          }
+        }
+      },
+      "id": "767ac811-3f77-5a31-948d-cdeb3a19e0cb",
+      "name": "Get AR Tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "WiEsUqUCPM9Xds21",
+          "name": "ClickUp Alex Oauth"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "url": "https://api.clickup.com/api/v2/list/901107582230/task",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "include_closed",
+              "value": "false"
+            },
+            {
+              "name": "subtasks",
+              "value": "false"
+            },
+            {
+              "name": "archived",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.last_page === true || (($response.body.tasks || []).length < 100) }}",
+              "limitPagesFetched": true,
+              "maxRequests": 20,
+              "requestInterval": 250
+            }
+          }
+        }
+      },
+      "id": "f8c1c0db-5570-55a1-a553-c7a6fe59cc91",
+      "name": "Get AP Tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "clickUpOAuth2Api": {
+          "id": "WiEsUqUCPM9Xds21",
+          "name": "ClickUp Alex Oauth"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// [F3] Money Line (2026-12-29, Alex): one line for the Monday daily brief.\n// Open AR (invoices AHB sent, filed by [F2]) by age, and AP waiting (invoices to\n// pay, filed by [F1]) with what falls due in the next 7 days. Deterministic, no\n// AI. Reads the ClickUp task pages from 'Get AR Tasks' and 'Get AP Tasks'; a list\n// that can't be read is named, never guessed.\nconst F3_TZ = 'America/New_York';\nconst F3_AR_AMOUNT = '70137b89-8b56-46d1-a356-75db21fb8d1b';     // Amount Due (currency)\nconst F3_AR_DUE = '2471a30f-cba5-4db7-b223-d9e36889ee91';        // Due Date (date)\nconst F3_AR_STATUS = 'e510392e-ddba-4b16-ac65-3a7fb4b76f26';     // Invoice Status (drop-down)\nconst F3_AR_SETTLED = ['b16d9b0e-7381-4934-b70c-795aafbe65d9', '6ecdc899-c406-49ec-a01b-929ce495e470'];  // Payment Received, Write-off\nconst F3_AR_SETTLED_NAMES = ['payment received', 'write-off'];\nconst F3_AP_EXPENSE = 'cab63c89-4cdd-4f13-88f2-af9afceb079e';    // Expense (currency), when someone fills it\n// [F1]'s task name: \"[YYYY-MM-DD] Vendor – 123.45  USD\"\nconst F3_AP_NAME_RE = /^\\[\\d{4}-\\d{2}-\\d{2}\\]\\s.+\\s[–-]\\s*([\\d,]+(?:\\.\\d+)?)\\s+([A-Z]{3})\\s*$/;\n\nfunction f3DayKey(ms) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: F3_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction f3DayNum(key) { const [y, m, d] = key.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }\nconst F3_USD = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });\nfunction f3Money(n) { return '$' + F3_USD.format(Math.round(n)); }\nfunction f3Field(t, id) { return ((t && t.custom_fields) || []).find(f => f && f.id === id) || null; }\nfunction f3Num(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const n = Number(String(v).replace(/[$,\\s]/g, ''));\n  return Number.isFinite(n) ? n : null;\n}\nfunction f3MsKey(v) { const n = f3Num(v); return n !== null && n > 0 ? f3DayKey(n) : ''; }\nfunction f3IsClosed(t) {\n  const type = String(((t && t.status) || {}).type || '').toLowerCase();\n  return type === 'closed' || type === 'done';\n}\n// A drop-down value arrives as an option id, an orderindex, or an object.\nfunction f3OptionId(f) {\n  if (!f) return '';\n  const v = f.value;\n  if (v && typeof v === 'object') return String(v.id || '');\n  const opts = ((f.type_config || {}).options) || [];\n  const byIndex = opts.find(o => String(o.orderindex) === String(v));\n  if (byIndex) return String(byIndex.id);\n  return v === null || v === undefined ? '' : String(v);\n}\nfunction f3OptionName(f) {\n  if (!f) return '';\n  if (f.value && typeof f.value === 'object') return String(f.value.name || '');\n  const id = f3OptionId(f);\n  const o = (((f.type_config || {}).options) || []).find(x => String(x.id) === id);\n  return o ? String(o.name || '') : '';\n}\n\n// Every task from a node's pages, de-duplicated, or null when the list could not be read.\nfunction f3Tasks(pages) {\n  if (!Array.isArray(pages) || !pages.length) return null;\n  const seen = {}, out = [];\n  let read = false;\n  for (const p of pages) {\n    if (!p || p.error || !Array.isArray(p.tasks)) continue;\n    read = true;\n    for (const t of p.tasks) if (t && t.id && !seen[t.id]) { seen[t.id] = true; out.push(t); }\n  }\n  return read ? out : null;\n}\n\nfunction f3Ar(tasks, todayKey) {\n  const today = f3DayNum(todayKey);\n  const r = { n: 0, total: 0, noAmount: 0, buckets: [0, 0, 0, 0], bucketN: [0, 0, 0, 0], over60: 0, over60N: 0,\n    dueWeek: 0, dueWeekN: 0, pastDue: 0, pastDueN: 0, oldest: 0 };\n  for (const t of tasks) {\n    if (f3IsClosed(t)) continue;\n    const st = f3Field(t, F3_AR_STATUS);\n    if (F3_AR_SETTLED.includes(f3OptionId(st)) || F3_AR_SETTLED_NAMES.includes(f3OptionName(st).toLowerCase())) continue;\n    r.n++;\n    const amt = f3Num((f3Field(t, F3_AR_AMOUNT) || {}).value);\n    if (amt === null) r.noAmount++; else r.total += amt;\n    const m = String(t.name || '').match(/^\\[(\\d{4}-\\d{2}-\\d{2})\\]/);\n    const issued = m ? m[1] : f3MsKey(t.date_created);\n    if (issued) {\n      const age = Math.max(0, today - f3DayNum(issued));\n      r.oldest = Math.max(r.oldest, age);\n      const b = age <= 30 ? 0 : age <= 60 ? 1 : age <= 90 ? 2 : 3;\n      r.bucketN[b]++; if (amt !== null) r.buckets[b] += amt;\n      if (age > 60) { r.over60N++; if (amt !== null) r.over60 += amt; }\n    }\n    const due = f3MsKey((f3Field(t, F3_AR_DUE) || {}).value) || f3MsKey(t.due_date);\n    if (due && f3DayNum(due) < today) { r.pastDueN++; if (amt !== null) r.pastDue += amt; }\n    else if (due && f3DayNum(due) <= today + 6) { r.dueWeekN++; if (amt !== null) r.dueWeek += amt; }\n  }\n  return r;\n}\n\nfunction f3Ap(tasks, todayKey) {\n  const today = f3DayNum(todayKey);\n  const r = { n: 0, total: 0, noAmount: 0, other: {}, dueWeek: 0, dueWeekN: 0, overdueN: 0 };\n  for (const t of tasks) {\n    if (f3IsClosed(t)) continue;\n    const name = String(t.name || '').trim();\n    const nm = name.match(F3_AP_NAME_RE);\n    const exp = f3Num((f3Field(t, F3_AP_EXPENSE) || {}).value);\n    if (!nm && exp === null) continue;                 // a to-do on the list, not an invoice\n    r.n++;\n    const cur = nm ? nm[2] : 'USD';\n    const amt = exp !== null ? exp : f3Num(nm[1]);\n    const due = f3MsKey(t.due_date);\n    const soon = due && f3DayNum(due) <= today + 6;\n    if (due && f3DayNum(due) < today) r.overdueN++;\n    if (amt === null) { r.noAmount++; if (soon) r.dueWeekN++; continue; }\n    if (cur !== 'USD') { r.other[cur] = (r.other[cur] || 0) + 1; if (soon) r.dueWeekN++; continue; }\n    r.total += amt;\n    if (soon) { r.dueWeekN++; r.dueWeek += amt; }\n  }\n  return r;\n}\n\nfunction f3Line(arPages, apPages, nowMs) {\n  const todayKey = f3DayKey(nowMs);\n  const arT = f3Tasks(arPages), apT = f3Tasks(apPages);\n  if (!arT && !apT) return { line: 'Money: unavailable (AR and AP lists unreadable).', details: [], todayKey };\n  const parts = [], details = [];\n  if (!arT) parts.push('AR unavailable (list unreadable)');\n  else {\n    const a = f3Ar(arT, todayKey);\n    if (!a.n) parts.push('AR nothing open');\n    else {\n      let s = 'AR ' + f3Money(a.total) + ' open (' + a.n + ')';\n      if (a.over60N) s += ', ' + f3Money(a.over60) + ' over 60 days (' + a.over60N + ')';\n      if (a.pastDueN) s += ', ' + f3Money(a.pastDue) + ' past due (' + a.pastDueN + ')';\n      if (a.dueWeekN) s += ', ' + f3Money(a.dueWeek) + ' due this week (' + a.dueWeekN + ')';\n      parts.push(s);\n      const lbl = ['0–30', '31–60', '61–90', '90+'];\n      details.push('AR by age: ' + lbl.map((l, i) => l + ' ' + f3Money(a.buckets[i]) + ' (' + a.bucketN[i] + ')').join(' · ') +\n        '; oldest ' + a.oldest + ' days' + (a.noAmount ? '; ' + a.noAmount + ' without an amount' : '') + '.');\n    }\n  }\n  if (!apT) parts.push('AP unavailable (list unreadable)');\n  else {\n    const p = f3Ap(apT, todayKey);\n    if (!p.n) parts.push('AP nothing waiting');\n    else {\n      let s = 'AP ' + f3Money(p.total) + ' waiting (' + p.n + ')';\n      if (p.dueWeekN) s += ', ' + f3Money(p.dueWeek) + ' due in 7 days (' + p.dueWeekN + ')';\n      parts.push(s);\n      const extra = [];\n      if (p.overdueN) extra.push(p.overdueN + ' past due');\n      if (p.noAmount) extra.push(p.noAmount + ' without an amount');\n      for (const c of Object.keys(p.other).sort()) extra.push(p.other[c] + ' in ' + c + ' (not in the total)');\n      if (extra.length) details.push('AP: ' + extra.join('; ') + '.');\n    }\n  }\n  return { line: 'Money: ' + parts.join('; ') + '.', details, todayKey };\n}\n\nfunction f3Pages(node) { try { return $(node).all().map(i => i.json); } catch (e) { return []; } }\nconst f3 = f3Line(f3Pages('Get AR Tasks'), f3Pages('Get AP Tasks'), Date.now());\nreturn [{ json: { line: f3.line, details: f3.details, asOf: f3.todayKey } }];\n"
+      },
+      "id": "19521bbe-b193-5ff1-b934-18dce7b61401",
+      "name": "Money Line",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Money Line Request": {
+      "main": [
+        [
+          {
+            "node": "Get AR Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get AR Tasks": {
+      "main": [
+        [
+          {
+            "node": "Get AP Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get AP Tasks": {
+      "main": [
+        [
+          {
+            "node": "Money Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataSuccessExecution": "none"
+  },
+  "tags": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
