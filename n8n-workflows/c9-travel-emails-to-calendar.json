@@ -1,0 +1,857 @@
+{
+  "name": "[C9] Travel Emails → Calendar",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## [C9] Travel Emails → Calendar\nEvery 30 min: new flight confirmations from airline and travel-agency senders in Missive become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location \"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip is proposed, active unticked, for Kendra to confirm. Kendra is told in #calendar.\n\nNever edits or deletes an event: changes and cancellations are reported. A flight already on the calendar (any source) is skipped.\n\nLogic: `scripts/build-travel-emails.py`, `n8n/code-nodes/c9-*.js` in alex-os-automations.",
+        "height": 340,
+        "width": 560
+      },
+      "id": "11bb6282-a073-55cf-a8c4-0ee3a6b13642",
+      "name": "About C9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "0fd8c98c-b249-5997-8e1e-2f49e15a935a",
+      "name": "Every 30 Min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.Calendar_Settings_Table_Id }}"
+        },
+        "returnAll": true
+      },
+      "id": "d455c534-d640-514f-81ba-d8db9a2e9da0",
+      "name": "Get Calendar Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Travel Senders: one item per sender domain searched in Missive.\nreturn C9_DOMAINS.map(domain => ({ json: { domain } }));\n"
+      },
+      "id": "0a31bc50-7fe3-5fdc-bbd0-29c7efb9bbe0",
+      "name": "Travel Senders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://public.missiveapp.com/v1/conversations?all=true&limit=10&domain={{ encodeURIComponent($json.domain) }}",
+        "authentication": "genericCredentialType",
+        "options": {},
+        "genericAuthType": "httpBearerAuth"
+      },
+      "id": "86e98e30-647c-5a99-9ebb-67db9f8f1276",
+      "name": "Missive Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "naMGpImlvunQE8Zi",
+          "name": "Missive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/values/Away!A1:J300",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "id": "57b1a696-fa70-5c74-b1b6-47f3c2b6b3e7",
+      "name": "Read Away Tab",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Pick New Messages: conversations from a travel sender, active in the last few\n// days, whose subject looks like a booking or a change, and not handled yet.\n// A conversation is keyed by id + last activity, so a later email in the same thread\n// (a schedule change) is handled again; the same activity never twice.\nconst store = c9Store();\nstore.c9Done = store.c9Done || {};\nconst now = Date.now();\nconst since = now - C9_LOOKBACK_DAYS * 86400000;\nconst seen = {};\nconst out = [];\nfor (const resp of c9Safe('Missive Search')) {\n  for (const c of (resp && Array.isArray(resp.conversations) ? resp.conversations : [])) {\n    if (!c || !c.id || seen[c.id]) continue;\n    seen[c.id] = true;\n    const activity = Number(c.last_activity_at || 0) * 1000;\n    if (!(activity >= since)) continue;\n    const subject = String(c.latest_message_subject || c.subject || '');\n    if (!C9_SUBJECT_RE.test(subject)) continue;\n    const key = c.id + ':' + (c.last_activity_at || '');\n    if (store.c9Done[key]) continue;\n    out.push({ json: { conversationId: c.id, subject, key, url: 'https://mail.missiveapp.com/#inbox/conversations/' + c.id } });\n  }\n}\nreturn out;\n"
+      },
+      "id": "39e39d53-b989-5611-9bf2-cd2eb0bbba25",
+      "name": "Pick New Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "5fdc5229-5a5d-560a-a56f-c7f75b2580bb",
+      "name": "Each Travel Email",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8cd38c7d-2ee9-5318-880c-2544b613ab7e",
+      "name": "All Emails Checked",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/messages?limit=10",
+        "authentication": "genericCredentialType",
+        "options": {},
+        "genericAuthType": "httpBearerAuth"
+      },
+      "id": "75ca1365-2902-54d0-9f65-edd915e2aa73",
+      "name": "Missive Get Messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "naMGpImlvunQE8Zi",
+          "name": "Missive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Build Extraction Input: the newest message in the thread from a travel sender,\n// as plain text for the extractor.\nconst conv = c9First('Each Travel Email');\nconst msgs = (($input.first() || {}).json || {}).messages || [];\nconst fromTravel = m => {\n  const a = String(((m && m.from_field) || {}).address || '').toLowerCase();\n  return C9_DOMAINS.some(d => a.endsWith('@' + d) || a.endsWith('.' + d));\n};\nconst sorted = msgs.slice().sort((a, b) => Number(b.delivered_at || 0) - Number(a.delivered_at || 0));\nconst m = sorted.find(fromTravel) || sorted[0] || {};\nconst text = ('Subject: ' + String(m.subject || conv.subject || '') + '\\nFrom: ' + String(((m.from_field) || {}).address || '') +\n  '\\nSent: ' + (m.delivered_at ? new Date(Number(m.delivered_at) * 1000).toISOString() : '') + '\\n\\n' +\n  c9StripHtml(m.body || m.preview || '')).slice(0, 15000);\nreturn [{ json: { conversationId: conv.conversationId || '', key: conv.key || '', url: conv.url || '', messageId: m.id || '',\n  subject: String(m.subject || conv.subject || ''), text, hasMessage: !!m.id } }];\n"
+      },
+      "id": "4360c383-717a-5f46-926e-b377d717196b",
+      "name": "Build Extraction Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Read this travel email and return its flights.\n- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a schedule change to flights already booked), cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, receipts without flights).\n- flights: every flight leg in this email, in order, one entry per leg (a connection is two legs). Use the times exactly as printed, which are local to each airport. A red-eye arrives on the next day: give that date.\n- Use the marketing flight number (e.g. DL 8741) even when another airline operates it; put the operator in operated_by.\n- Never invent a flight, time or airport. If a field is not in the email, leave it empty.\n\nEmail:\n---\n{{ $json.text }}\n---",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "id": "e97b6943-14ad-5b11-bf93-92406446ba39",
+      "name": "Extract Flights",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "={{ $vars.Model_Classify }}",
+          "mode": "id"
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "36e454f8-c429-5bb3-8b68-c7391629b153",
+      "name": "Extract Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1940,
+        220
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "FPFFI1NvOtGMoh30",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"email_kind\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"booking\",\n        \"change\",\n        \"cancellation\",\n        \"other\"\n      ],\n      \"description\": \"booking: a new or confirmed itinerary; change: a schedule or seat change to existing flights; cancellation: flights cancelled; other: anything else (marketing, statements, check-in reminders)\"\n    },\n    \"flights\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"airline\": {\n            \"type\": \"string\"\n          },\n          \"flight_number\": {\n            \"type\": \"string\",\n            \"description\": \"Marketing carrier code and number, e.g. DL 8741\"\n          },\n          \"operated_by\": {\n            \"type\": \"string\"\n          },\n          \"dep_iata\": {\n            \"type\": \"string\",\n            \"description\": \"3-letter departure airport code\"\n          },\n          \"arr_iata\": {\n            \"type\": \"string\",\n            \"description\": \"3-letter arrival airport code\"\n          },\n          \"dep_local\": {\n            \"type\": \"string\",\n            \"description\": \"Departure date and time on the departure airport's clock, YYYY-MM-DDTHH:MM\"\n          },\n          \"arr_local\": {\n            \"type\": \"string\",\n            \"description\": \"Arrival date and time on the arrival airport's clock, YYYY-MM-DDTHH:MM (the next day for red-eyes)\"\n          },\n          \"dep_tz\": {\n            \"type\": \"string\",\n            \"description\": \"IANA zone of the departure airport\"\n          },\n          \"arr_tz\": {\n            \"type\": \"string\",\n            \"description\": \"IANA zone of the arrival airport\"\n          },\n          \"dep_terminal\": {\n            \"type\": \"string\"\n          },\n          \"arr_terminal\": {\n            \"type\": \"string\"\n          },\n          \"confirmation\": {\n            \"type\": \"string\",\n            \"description\": \"Airline confirmation or record locator\"\n          }\n        }\n      }\n    }\n  },\n  \"required\": [\n    \"email_kind\",\n    \"flights\"\n  ]\n}"
+      },
+      "id": "59f64abb-5536-547d-9bd1-b43ad225c760",
+      "name": "Flights Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2100,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Plan Flights: check what the extractor read, deterministically. Anything that\n// does not hold together goes to Kendra as \"could not read\", never onto the calendar.\nconst input = c9First('Build Extraction Input');\nlet x = (($input.first() || {}).json || {}).output || {};\nif (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { x = {}; } }\nconst kind = ['booking', 'change', 'cancellation'].includes(String(x.email_kind || '').toLowerCase())\n  ? String(x.email_kind).toLowerCase() : 'other';\nconst plan = c9PlanFlights(x.flights);\nconst trip = kind === 'booking' ? c9Trip(plan.flights) : null;\nconst ss = plan.flights.map(f => f.s), es = plan.flights.map(f => f.e);\nconst now = Date.now();\nconst wMin = ss.length ? Math.min(...ss) - 36 * 3600000 : now;\nconst wMax = es.length ? Math.max(...es) + 36 * 3600000 : now + 60000;\nreturn [{ json: {\n  kind, flights: plan.flights, unreadable: plan.unreadable, trip,\n  mentioned: (Array.isArray(x.flights) ? x.flights : []).map(f => c9NormFlight(f && f.flight_number)).filter(Boolean),\n  windowMin: new Date(wMin).toISOString(), windowMax: new Date(wMax).toISOString(),\n  key: input.key, messageId: input.messageId, subject: input.subject, url: input.url\n} }];\n"
+      },
+      "id": "4ee7f9ca-cdc4-50eb-b7c0-673b6dbf0e8c",
+      "name": "Plan Flights",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events?singleEvents=true&maxResults=250&timeMin={{ encodeURIComponent($json.windowMin) }}&timeMax={{ encodeURIComponent($json.windowMax) }}",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "nodeCredentialType": "googleCalendarOAuth2Api"
+      },
+      "id": "3ac2dc73-66a1-5b8d-bd15-cf73577f227f",
+      "name": "Read Trip Window",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2420,
+        0
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Decide: which flights go on the calendar, which are already there, and whether\n// to propose an Away row. Reads the calendar around the flights (Read Trip Window) and\n// the sheet's Away tab (Read Away Tab).\nconst plan = c9First('Plan Flights');\nconst events = ((($input.first() || {}).json || {}).items || []).filter(e => e && e.status !== 'cancelled');\nconst store = c9Store();\nconst creates = [], skipped = [];\n// Only a booking puts flights on the calendar; a change or cancellation is reported.\nfor (const f of (plan.kind === 'booking' ? (plan.flights || []) : [])) {\n  const tag = (plan.key || '') + '|' + f.num;\n  const re = c9FlightRe(f.num);\n  const dup = events.find(e => {\n    const priv = ((e.extendedProperties || {}).private) || {};\n    if (priv.aosTravelMsg && priv.aosTravelMsg.split('|')[1] === f.num) {\n      const st = new Date((e.start || {}).dateTime || (e.start || {}).date || 0).getTime();\n      return Math.abs(st - f.s) < 36 * 3600000;\n    }\n    if (!re.test(String(e.summary || '') + ' ' + String(e.description || ''))) return false;\n    const st = new Date((e.start || {}).dateTime || (e.start || {}).date || 0).getTime();\n    return Math.abs(st - f.s) < 36 * 3600000;\n  });\n  if (dup) { skipped.push({ num: f.num, why: 'already on the calendar (\"' + String(dup.summary || '').slice(0, 60) + '\")' }); continue; }\n  const desc = [((f.airline ? f.airline + ' ' : '') + f.num + (f.operatedBy ? ', operated by ' + f.operatedBy : '')) + '.',\n    f.dep + (f.depTerminal ? ' Terminal ' + f.depTerminal : '') + ' ' + c9FmtLocal(f.s, f.depTz) + ' to ' +\n      f.arr + (f.arrTerminal ? ' Terminal ' + f.arrTerminal : '') + ' ' + c9FmtLocal(f.e, f.arrTz) + ' (local times).',\n    f.confirmation ? 'Confirmation ' + f.confirmation + '.' : '',\n    'Added by [C9] from the email \"' + String(plan.subject || '').slice(0, 120) + '\".'].filter(Boolean).join('\\n');\n  creates.push({ num: f.num, label: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', s: f.s, e: f.e, dep: f.dep, arr: f.arr,\n    depTz: f.depTz, arrTz: f.arrTz, unknownAirport: !f.knownDep || !f.knownArr,\n    body: { summary: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', location: c9Location(f.dep), description: desc,\n      start: { dateTime: f.depLocal.slice(0, 16) + ':00', timeZone: f.depTz },\n      end: { dateTime: f.arrLocal.slice(0, 16) + ':00', timeZone: f.arrTz },\n      transparency: 'opaque', reminders: { useDefault: true },\n      extendedProperties: { private: { aosTravelMsg: tag } } } });\n}\n// One Away row per trip, proposed unticked, unless the sheet (or this run) already has it.\nlet away = null, awayNote = '';\nconst t = plan.trip;\nif (plan.kind === 'booking' && t && !t.home && (creates.length || skipped.length)) {\n  const sheet = c9AwayRows((c9First('Read Away Tab') || {}).values);\n  store.c9Proposed = store.c9Proposed || {};\n  const tripKey = t.first + '|' + t.last + '|' + t.tz;\n  const covered = c9Covered(sheet.rows, t.first, t.last);\n  if (covered) awayNote = 'Away tab already covers ' + c9Md(t.first) + '–' + c9Md(t.last) + ' (\"' + covered.name + '\"), so no row proposed.';\n  else if (store.c9Proposed[tripKey]) awayNote = 'An Away row for ' + c9Md(t.first) + '–' + c9Md(t.last) + ' was already proposed.';\n  else {\n    const recent = store.c9LastRow && Date.now() - (store.c9LastRow.at || 0) < 15 * 60000 ? store.c9LastRow.row + 1 : 0;\n    const row = Math.max(sheet.nextRow, recent);\n    const name = 'Trip: ' + t.city + ' ' + c9Md(t.first) + '–' + c9Md(t.last) + ' (from email)';\n    const flights = (plan.flights || []).map(f => f.num + ' ' + f.dep + '-' + f.arr).join(', ');\n    away = { row, tripKey, range: \"'Away'!A\" + row + ':J' + row,\n      values: [name, t.first, t.last, 'working', t.tz, '', '', '', false,\n        'Proposed by [C9] from ' + flights + (t.oneWay ? '; one-way, so set the end date' : '') +\n        '. Tick active and set kind (off or working) and hours to use it.'] };\n  }\n}\nconst say = plan.kind !== 'other' || (plan.flights || []).length > 0 || (plan.unreadable || []).length > 0;\nreturn [{ json: { kind: plan.kind, creates, skipped, unreadable: plan.unreadable || [], mentioned: plan.mentioned || [],\n  away, awayNote, say, subject: plan.subject, url: plan.url, key: plan.key } }];\n"
+      },
+      "id": "1efb1dbe-b581-53ae-b8b7-c08bfbab7e9f",
+      "name": "Decide",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c193a74-717a-521a-823d-6de195c047a8",
+              "leftValue": "={{ ($json.creates || []).length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "69004a5b-b265-5096-b2fe-bf64e96f0ad5",
+      "name": "Anything To Create?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Flights To Create: one item per flight to add.\nreturn (c9First('Decide').creates || []).map(c => ({ json: c }));\n"
+      },
+      "id": "233d88bf-1133-5647-ab1f-2f31e88f6193",
+      "name": "Flights To Create",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/calendar/v3/calendars/alex%40ahbadvisors.com/events?sendUpdates=none",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "ea0e02a2-1dc0-5846-b941-93971e18a2f2",
+      "name": "Create Flight Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3300,
+        -120
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "NWVOUqg1ysw03vVr",
+          "name": "AHB Advisors Calendar"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Report: Kendra's #calendar post, and the Away row to write.\nconst d = c9First('Decide');\nlet made = [];\ntry { if ($('Create Flight Event').isExecuted) made = $('Create Flight Event').all().map(i => i.json || {}); } catch (e) { made = []; }\nconst link = (c, i) => {\n  const ev = made[i] || {};\n  return ev.htmlLink ? '<' + ev.htmlLink + '|' + c.label + '>' : c.label;\n};\nconst lines = [];\nconst head = '<@U09M2QMJACF> :airplane: *[C9] Travel email:* <' + (d.url || '') + '|' + String(d.subject || '(no subject)').slice(0, 90) + '>';\nif (d.kind === 'change' || d.kind === 'cancellation') {\n  const which = (d.mentioned || []).join(', ') || 'a flight';\n  lines.push(head, (d.kind === 'cancellation' ? 'The airline says ' + which + ' was cancelled.' : 'The airline says ' + which + ' changed.') +\n    ' C9 never edits or deletes an event, so please check the calendar and update it by hand.');\n} else {\n  lines.push(head);\n  (d.creates || []).forEach((c, i) => {\n    lines.push('• added ' + link(c, i) + ': ' + c9FmtLocal(c.s, c.depTz) + ' ' + c.dep + ' → ' + c9FmtLocal(c.e, c.arrTz) + ' ' + c.arr +\n      (c.unknownAirport ? ' (airport not in C9\\'s list: check the time zone)' : ''));\n  });\n  for (const s of (d.skipped || [])) lines.push('• skipped ' + s.num + ': ' + s.why);\n  if (d.away) lines.push('• proposed Away row ' + d.away.row + ': *' + d.away.values[0] + '* (' + d.away.values[4] + '), active unticked. ' +\n    'Tick it and set kind and hours: <https://docs.google.com/spreadsheets/d/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/edit#gid=1469024209|Away tab>');\n  else if (d.awayNote) lines.push('• ' + d.awayNote);\n}\nfor (const u of (d.unreadable || [])) lines.push('• could not read ' + u.flight + ' (' + u.why + '), so it was not added. Please add it by hand.');\nif (d.kind === 'other' && !(d.creates || []).length && !(d.unreadable || []).length) lines.push('No flights found in it.');\n// Runs once per item with Execute Once on, so it returns one item.\nreturn { json: { say: !!d.say, text: lines.join('\\n'), away: d.away || null } };\n"
+      },
+      "id": "64125963-2786-53ea-aa37-2dbc064ba0b0",
+      "name": "Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4c433f56-ff64-5bf1-bdd7-d90fc833cb18",
+              "leftValue": "={{ !!$json.away }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ca785fc7-acff-56e0-ae64-73d00e3ee190",
+      "name": "Away Row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/values/{{ encodeURIComponent($json.away.range) }}?valueInputOption=RAW",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ range: $json.away.range, majorDimension: 'ROWS', values: [$json.away.values] }) }}"
+      },
+      "id": "6d158191-9481-56f1-99bc-57e3396d0fa5",
+      "name": "Write Away Row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3960,
+        -120
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ec8943a6-2ef2-5fe1-a3c6-9cac01e37589",
+              "leftValue": "={{ $('Report').first().json.say }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a5db2332-39c2-52b4-9f15-cba5fdb4cea6",
+      "name": "Anything To Say?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ (() => { try { if (!$('Get Calendar Settings').isExecuted) return ''; const r = $('Get Calendar Settings').all().map(i => i.json || {}).find(x => String(x.Key || x.key || '').trim().toLowerCase() === 'slack_channel'); const v = String((r && (r.Value || r.value)) || '').trim(); return /^[CG][A-Z0-9]{8,}$/.test(v) ? v : ''; } catch (e) { return ''; } })() || 'C0CVBCZTPJT' }}"
+        },
+        "text": "={{ $('Report').first().json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "6e817007-cbe1-5a1e-92d9-fc54551896a2",
+      "name": "Post to #calendar",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4400,
+        -120
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "5806c173-3007-578a-94d8-75ca5bb52f6a"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ===== c9-travel-lib (2026-12-29) =====\n// [C9] Travel Emails -> Calendar. Shared by every Code node in C9.\n// A flight confirmation that reaches alex@ahbadvisors.com becomes a calendar event in\n// Google's own \"events from Gmail\" format, so C2 reads it as a flight (airport buffers):\n//   title    \"Flight to Paris (DL 8741)\"\n//   location \"Kennedy Intl JFK\"\n// and one Away-tab row per trip is proposed, active unticked, for Kendra to confirm.\n// Never edits or deletes an event; a change or cancellation is reported to Kendra.\n\nconst C9_TZ = 'America/New_York';\nconst C9_CALENDAR = 'alex@ahbadvisors.com';\n// Airport -> [short name as Google prints it, city, IANA zone]. Unknown airports still\n// work: the extractor's zone is used and the location is the bare code.\nconst C9_AIRPORTS = {\n  JFK: ['Kennedy Intl', 'New York', 'America/New_York'], EWR: ['Newark Liberty Intl', 'Newark', 'America/New_York'],\n  LGA: ['LaGuardia', 'New York', 'America/New_York'], BOS: ['Logan Intl', 'Boston', 'America/New_York'],\n  DCA: ['Reagan National', 'Washington', 'America/New_York'], IAD: ['Dulles Intl', 'Washington', 'America/New_York'],\n  ATL: ['Hartsfield-Jackson Atlanta Intl', 'Atlanta', 'America/New_York'], MIA: ['Miami Intl', 'Miami', 'America/New_York'],\n  ORD: [\"O'Hare Intl\", 'Chicago', 'America/Chicago'], AUS: ['Austin-Bergstrom Intl', 'Austin', 'America/Chicago'],\n  SAT: ['San Antonio Intl', 'San Antonio', 'America/Chicago'], DFW: ['Dallas/Fort Worth Intl', 'Dallas', 'America/Chicago'],\n  DEN: ['Denver Intl', 'Denver', 'America/Denver'], PHX: ['Sky Harbor Intl', 'Phoenix', 'America/Phoenix'],\n  LAS: ['Harry Reid Intl', 'Las Vegas', 'America/Los_Angeles'], LAX: ['Los Angeles Intl', 'Los Angeles', 'America/Los_Angeles'],\n  SFO: ['San Francisco Intl', 'San Francisco', 'America/Los_Angeles'], SEA: ['Seattle-Tacoma Intl', 'Seattle', 'America/Los_Angeles'],\n  CDG: ['Charles de Gaulle', 'Paris', 'Europe/Paris'], ORY: ['Orly', 'Paris', 'Europe/Paris'], NCE: [\"Nice Cote d'Azur\", 'Nice', 'Europe/Paris'],\n  LHR: ['Heathrow', 'London', 'Europe/London'], LGW: ['Gatwick', 'London', 'Europe/London'], DUB: ['Dublin', 'Dublin', 'Europe/Dublin'],\n  MAD: ['Madrid-Barajas', 'Madrid', 'Europe/Madrid'], BCN: ['Barcelona-El Prat', 'Barcelona', 'Europe/Madrid'],\n  FCO: ['Rome Fiumicino', 'Rome', 'Europe/Rome'], MXP: ['Milan Malpensa', 'Milan', 'Europe/Rome'],\n  AMS: ['Amsterdam Schiphol', 'Amsterdam', 'Europe/Amsterdam'], FRA: ['Frankfurt', 'Frankfurt', 'Europe/Berlin'],\n  MUC: ['Munich', 'Munich', 'Europe/Berlin'], ZRH: ['Zurich', 'Zurich', 'Europe/Zurich'], LIS: ['Lisbon', 'Lisbon', 'Europe/Lisbon'],\n  SCL: ['Santiago Intl', 'Santiago', 'America/Santiago'], PUQ: ['Punta Arenas', 'Punta Arenas', 'America/Punta_Arenas'],\n  GRU: ['Sao Paulo Guarulhos', 'Sao Paulo', 'America/Sao_Paulo'], EZE: ['Ezeiza Intl', 'Buenos Aires', 'America/Argentina/Buenos_Aires'],\n  DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],\n  HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']\n};\n// Senders searched every run (Missive \"conversations with this domain\").\nconst C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',\n  'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com'];\n// A conversation is a candidate only when its subject looks like a booking or a change.\nconst C9_SUBJECT_RE = /\\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|flight|cancel(led|ed|lation)?|schedule change|changed?)\\b/i;\nconst C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days\nconst C9_KEEP_DAYS = 120;            // processed-message memory\n\nfunction c9Valid(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }\n// \"YYYY-MM-DDTHH:MM\" on a zone's wall clock -> epoch ms (DST-correct).\nfunction c9WallToMs(local, tz) {\n  const m = /^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}):(\\d{2})/.exec(String(local || ''));\n  if (!m || !c9Valid(tz)) return NaN;\n  const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess))) o[q.type] = q.value;\n    const shown = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n    guess += asUtc - shown;\n  }\n  return guess;\n}\nfunction c9Day(ms, tz) {\n  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || C9_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));\n}\nfunction c9Md(day) { const p = String(day).split('-'); return (+p[1]) + '/' + (+p[2]); }\nfunction c9FmtLocal(ms, tz) {\n  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'numeric', day: 'numeric', hour: 'numeric',\n    minute: '2-digit', hour12: true }).format(new Date(ms)).replace(',', '');\n}\n// \"DL8741\", \"dl 8741\", \"DL 08741\" -> \"DL 8741\"; anything else -> ''.\nfunction c9NormFlight(s) {\n  const m = /^\\s*([A-Z0-9]{2})\\s*0*(\\d{1,4})\\s*$/i.exec(String(s || ''));\n  return m && /[A-Z]/i.test(m[1]) ? m[1].toUpperCase() + ' ' + m[2] : '';\n}\nfunction c9FlightRe(f) {\n  const [code, num] = f.split(' ');\n  return new RegExp('\\\\b' + code + '\\\\s?0*' + num + '\\\\b', 'i');\n}\nfunction c9Airport(code) { return C9_AIRPORTS[String(code || '').toUpperCase()] || null; }\nfunction c9Location(code) { const a = c9Airport(code); return a ? a[0] + ' ' + code.toUpperCase() : code.toUpperCase(); }\nfunction c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (fallback || code.toUpperCase()); }\nfunction c9StripHtml(html) {\n  return String(html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d)>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/[ \\t]+/g, ' ').replace(/\\n\\s*\\n+/g, '\\n').trim();\n}\nfunction c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }\nfunction c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }\n\n// Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.\nfunction c9PlanFlights(raw) {\n  const flights = [], unreadable = [];\n  for (const f of (Array.isArray(raw) ? raw : [])) {\n    const num = c9NormFlight(f && f.flight_number);\n    const dep = String((f && f.dep_iata) || '').trim().toUpperCase(), arr = String((f && f.arr_iata) || '').trim().toUpperCase();\n    const why = [];\n    if (!num) why.push('flight number');\n    if (!/^[A-Z]{3}$/.test(dep) || !/^[A-Z]{3}$/.test(arr)) why.push('airport codes');\n    const depTz = (c9Airport(dep) || [])[2] || (c9Valid(f && f.dep_tz) ? f.dep_tz : '');\n    const arrTz = (c9Airport(arr) || [])[2] || (c9Valid(f && f.arr_tz) ? f.arr_tz : '');\n    if (!depTz || !arrTz) why.push('time zones');\n    const s = c9WallToMs(f && f.dep_local, depTz), e = c9WallToMs(f && f.arr_local, arrTz);\n    if (!isFinite(s) || !isFinite(e)) why.push('times');\n    else if (e <= s) why.push('arrival not after departure');\n    else if (e - s > 30 * 3600000) why.push('flight longer than 30 hours');\n    if (why.length) { unreadable.push({ flight: num || String((f && f.flight_number) || '?'), why: why.join(', ') }); continue; }\n    flights.push({ num, dep, arr, depTz, arrTz, s, e, depLocal: f.dep_local, arrLocal: f.arr_local,\n      airline: String(f.airline || '').trim(), operatedBy: String(f.operated_by || '').trim(),\n      confirmation: String(f.confirmation || '').trim().slice(0, 12), depTerminal: String(f.dep_terminal || '').trim(),\n      arrTerminal: String(f.arr_terminal || '').trim(), knownDep: !!c9Airport(dep), knownArr: !!c9Airport(arr) });\n  }\n  flights.sort((a, b) => a.s - b.s);\n  return { flights, unreadable };\n}\n// The trip: where Alex lands on the first leg out of the New York area, until the last\n// leg home. Days are Alex's ET calendar days (the Away tab's convention).\nfunction c9Trip(flights) {\n  if (!flights.length) return null;\n  const outbound = flights[0];\n  const destTz = outbound.arrTz;\n  if (destTz === C9_TZ) {\n    const away = flights.find(f => f.arrTz !== C9_TZ);\n    if (!away) return { home: true };\n  }\n  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;\n  const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();\n  const first = c9Day(leg.e, C9_TZ);\n  const last = back ? c9Day(back.s, C9_TZ) : first;\n  return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };\n}\n// Away rows from the sheet (values API: header row first).\nfunction c9AwayRows(values) {\n  const rows = Array.isArray(values) ? values : [];\n  if (!rows.length) return { rows: [], nextRow: 2 };\n  const head = rows[0].map(h => String(h || '').trim());\n  const at = k => head.indexOf(k);\n  const out = [];\n  let lastFilled = 1;\n  rows.slice(1).forEach((r, i) => {\n    const name = String(r[at('name')] || '').trim();\n    if (name) lastFilled = i + 2;\n    out.push({ row: i + 2, name, start: String(r[at('start_date')] || '').trim(), end: String(r[at('end_date')] || '').trim() });\n  });\n  return { rows: out, nextRow: lastFilled + 1 };\n}\nfunction c9Covered(rows, first, last) {\n  const iso = s => { const m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };\n  return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;\n}\n// ===== end c9-travel-lib =====\n\n// [C9] Mark Done: remember this email (and a proposed Away row) so it is handled once.\nconst store = c9Store();\nconst d = c9First('Decide');\nconst now = Date.now();\nstore.c9Done = store.c9Done || {};\nif (d.key) store.c9Done[d.key] = now;\nfor (const k of Object.keys(store.c9Done)) if (now - store.c9Done[k] > C9_KEEP_DAYS * 86400000) delete store.c9Done[k];\nif (d.away) {\n  store.c9Proposed = store.c9Proposed || {};\n  store.c9Proposed[d.away.tripKey] = now;\n  store.c9LastRow = { row: d.away.row, at: now };\n}\nreturn { json: { done: d.key || '' } };\n"
+      },
+      "id": "1b6ae362-bbf1-5e14-b709-d8690bdaa8bf",
+      "name": "Mark Done",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Every 30 Min": {
+      "main": [
+        [
+          {
+            "node": "Get Calendar Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Calendar Settings": {
+      "main": [
+        [
+          {
+            "node": "Travel Senders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travel Senders": {
+      "main": [
+        [
+          {
+            "node": "Missive Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missive Search": {
+      "main": [
+        [
+          {
+            "node": "Read Away Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Away Tab": {
+      "main": [
+        [
+          {
+            "node": "Pick New Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick New Messages": {
+      "main": [
+        [
+          {
+            "node": "Each Travel Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Missive Get Messages": {
+      "main": [
+        [
+          {
+            "node": "Build Extraction Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Extraction Input": {
+      "main": [
+        [
+          {
+            "node": "Extract Flights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Flights": {
+      "main": [
+        [
+          {
+            "node": "Plan Flights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Flights": {
+      "main": [
+        [
+          {
+            "node": "Read Trip Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Trip Window": {
+      "main": [
+        [
+          {
+            "node": "Decide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide": {
+      "main": [
+        [
+          {
+            "node": "Anything To Create?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flights To Create": {
+      "main": [
+        [
+          {
+            "node": "Create Flight Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Flight Event": {
+      "main": [
+        [
+          {
+            "node": "Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report": {
+      "main": [
+        [
+          {
+            "node": "Away Row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Away Row": {
+      "main": [
+        [
+          {
+            "node": "Anything To Say?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to #calendar": {
+      "main": [
+        [
+          {
+            "node": "Mark Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Done": {
+      "main": [
+        [
+          {
+            "node": "Each Travel Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Each Travel Email": {
+      "main": [
+        [
+          {
+            "node": "All Emails Checked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Missive Get Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything To Create?": {
+      "main": [
+        [
+          {
+            "node": "Flights To Create",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Away Row?": {
+      "main": [
+        [
+          {
+            "node": "Write Away Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Anything To Say?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything To Say?": {
+      "main": [
+        [
+          {
+            "node": "Post to #calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Flights",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flights Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract Flights",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "errorWorkflow": "R13PnWNc00iTwmk7",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+}

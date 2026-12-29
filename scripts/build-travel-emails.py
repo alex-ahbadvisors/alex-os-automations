@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Build [C9] Travel Emails -> Calendar (2026-12-29).
+
+Every 30 minutes C9 asks Missive for recent conversations from airline and travel-agency
+senders, reads each new flight confirmation with an AI extractor, checks the result
+deterministically, and puts each flight on Alex's AHB calendar in Google's own format
+("Flight to Paris (DL 8741)", location "Kennedy Intl JFK"), so [C2] reads it as a
+flight. It proposes one Away-tab row per trip (active unticked) and tells Kendra in
+#calendar. It never edits or deletes an event; changes and cancellations are reported.
+
+Run from the repo root. Optional argument: write to another path (the tests do).
+Logic: n8n/code-nodes/c9-*.js (c9-travel-lib.js is prepended to every Code node).
+"""
+import importlib.util
+import json
+import os
+import sys
+import uuid
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+_spec = importlib.util.spec_from_file_location("bcw", os.path.join(HERE, "build-calendar-workflows.py"))
+BCW = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(BCW)
+
+OUT = os.path.join(REPO, "n8n-workflows", "c9-travel-emails-to-calendar.json")
+SRC = os.path.join(REPO, "n8n", "code-nodes")
+MISSIVE_CRED = {"httpBearerAuth": {"id": "naMGpImlvunQE8Zi", "name": "Missive"}}
+OPENAI_CRED = {"openAiApi": {"id": "FPFFI1NvOtGMoh30", "name": "OpenAi account 3"}}
+S8 = "R13PnWNc00iTwmk7"
+CAL_ID = "alex%40ahbadvisors.com"
+SHEET_ID = BCW.SETTINGS_SHEET_ID
+EXTRACT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "email_kind": {"type": "string", "enum": ["booking", "change", "cancellation", "other"],
+                       "description": "booking: a new or confirmed itinerary; change: a schedule or seat change to existing flights; cancellation: flights cancelled; other: anything else (marketing, statements, check-in reminders)"},
+        "flights": {"type": "array", "items": {"type": "object", "properties": {
+            "airline": {"type": "string"},
+            "flight_number": {"type": "string", "description": "Marketing carrier code and number, e.g. DL 8741"},
+            "operated_by": {"type": "string"},
+            "dep_iata": {"type": "string", "description": "3-letter departure airport code"},
+            "arr_iata": {"type": "string", "description": "3-letter arrival airport code"},
+            "dep_local": {"type": "string", "description": "Departure date and time on the departure airport's clock, YYYY-MM-DDTHH:MM"},
+            "arr_local": {"type": "string", "description": "Arrival date and time on the arrival airport's clock, YYYY-MM-DDTHH:MM (the next day for red-eyes)"},
+            "dep_tz": {"type": "string", "description": "IANA zone of the departure airport"},
+            "arr_tz": {"type": "string", "description": "IANA zone of the arrival airport"},
+            "dep_terminal": {"type": "string"}, "arr_terminal": {"type": "string"},
+            "confirmation": {"type": "string", "description": "Airline confirmation or record locator"}}}},
+    },
+    "required": ["email_kind", "flights"],
+}
+EXTRACT_PROMPT = (
+    "=Read this travel email and return its flights.\n"
+    "- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a schedule change to flights already booked), "
+    "cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, receipts without flights).\n"
+    "- flights: every flight leg in this email, in order, one entry per leg (a connection is two legs). Use the times "
+    "exactly as printed, which are local to each airport. A red-eye arrives on the next day: give that date.\n"
+    "- Use the marketing flight number (e.g. DL 8741) even when another airline operates it; put the operator in operated_by.\n"
+    "- Never invent a flight, time or airport. If a field is not in the email, leave it empty.\n\n"
+    "Email:\n---\n{{ $json.text }}\n---")
+
+
+def nid(seed):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "aos-c9-travel/" + seed))
+
+
+def node(name, ntype, version, pos, params, **extra):
+    n = {"parameters": params, "id": nid(name), "name": name, "type": ntype, "typeVersion": version, "position": pos}
+    n.update(extra)
+    return n
+
+
+def read(name):
+    with open(os.path.join(SRC, name), encoding="utf-8") as fh:
+        return fh.read().rstrip("\n") + "\n"
+
+
+def code(name, pos, fname, each=False, **extra):
+    p = {"jsCode": read("c9-travel-lib.js") + "\n" + read(fname)}
+    if each:
+        # Two exclusive IF branches meet here; per-item mode with Execute Once runs it once.
+        p = {"mode": "runOnceForEachItem", "jsCode": p["jsCode"]}
+    return node(name, "n8n-nodes-base.code", 2, pos, p, **extra)
+
+
+def http(name, pos, method, url, cred_type, cred, body=None, **extra):
+    p = {"method": method, "url": url, "authentication": "predefinedCredentialType" if cred_type != "httpBearerAuth" else "genericCredentialType",
+         "options": {}}
+    if cred_type == "httpBearerAuth":
+        p["genericAuthType"] = "httpBearerAuth"
+    else:
+        p["nodeCredentialType"] = cred_type
+    if body:
+        p.update({"sendBody": True, "specifyBody": "json", "jsonBody": body})
+    return node(name, "n8n-nodes-base.httpRequest", 4.3, pos, p, credentials=cred,
+                retryOnFail=True, maxTries=3, waitBetweenTries=2000, **extra)
+
+
+def if_node(name, pos, expr):
+    return node(name, "n8n-nodes-base.if", 2.2, pos, {
+        "conditions": {"options": {"caseSensitive": True, "leftValue": "", "typeValidation": "loose", "version": 2},
+                       "conditions": [{"id": nid(name + "|cond"), "leftValue": expr, "rightValue": True,
+                                       "operator": {"type": "boolean", "operation": "true", "singleValue": True}}],
+                       "combinator": "and"}, "options": {}})
+
+
+def link(C, a, b, out=0, inp=0, kind="main"):
+    outs = C.setdefault(a, {}).setdefault(kind, [])
+    while len(outs) <= out:
+        outs.append([])
+    outs[out].append({"node": b, "type": kind, "index": inp})
+
+
+def build():
+    N, C = [], {}
+    N.append(node("About C9", "n8n-nodes-base.stickyNote", 1, [-60, -420], {
+        "content": "## [C9] Travel Emails → Calendar\nEvery 30 min: new flight confirmations from airline and travel-agency "
+                   "senders in Missive become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location "
+                   "\"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip is proposed, active "
+                   "unticked, for Kendra to confirm. Kendra is told in #calendar.\n\nNever edits or deletes an event: "
+                   "changes and cancellations are reported. A flight already on the calendar (any source) is skipped.\n\n"
+                   "Logic: `scripts/build-travel-emails.py`, `n8n/code-nodes/c9-*.js` in alex-os-automations.",
+        "height": 340, "width": 560}))
+    N.append(node("Every 30 Min", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 0],
+                  {"rule": {"interval": [{"field": "minutes", "minutesInterval": 30}]}}))
+    N.append(BCW.settings_node([220, 0], "c9"))
+    N.append(code("Travel Senders", [440, 0], "c9-senders.js"))
+    N.append(http("Missive Search", [660, 0], "GET",
+                  "=https://public.missiveapp.com/v1/conversations?all=true&limit=10&domain={{ encodeURIComponent($json.domain) }}",
+                  "httpBearerAuth", MISSIVE_CRED, onError="continueRegularOutput"))
+    N.append(http("Read Away Tab", [880, 0], "GET",
+                  "https://sheets.googleapis.com/v4/spreadsheets/%s/values/Away!A1:J300" % SHEET_ID,
+                  "googleSheetsOAuth2Api", BCW.SHEETS_CRED, executeOnce=True, alwaysOutputData=True, onError="continueRegularOutput"))
+    N.append(code("Pick New Messages", [1100, 0], "c9-pick-new.js"))
+    N.append(node("Each Travel Email", "n8n-nodes-base.splitInBatches", 3, [1320, 0], {"batchSize": 1, "options": {}}))
+    N.append(node("All Emails Checked", "n8n-nodes-base.noOp", 1, [1540, -200], {}))
+    N.append(http("Missive Get Messages", [1540, 0], "GET",
+                  "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/messages?limit=10",
+                  "httpBearerAuth", MISSIVE_CRED))
+    N.append(code("Build Extraction Input", [1760, 0], "c9-build-input.js"))
+    N.append(node("Extract Flights", "@n8n/n8n-langchain.agent".replace("n8n-langchain", "n8n-nodes-langchain"), 2.2, [1980, 0],
+                  {"promptType": "define", "text": EXTRACT_PROMPT, "hasOutputParser": True, "options": {}},
+                  retryOnFail=True, maxTries=2))
+    N.append(node("Extract Model", "@n8n/n8n-nodes-langchain.lmChatOpenAi", 1.2, [1940, 220],
+                  {"model": {"__rl": True, "value": "={{ $vars.Model_Classify }}", "mode": "id"}, "options": {"timeout": 120000}},
+                  credentials=OPENAI_CRED))
+    N.append(node("Flights Parser", "@n8n/n8n-nodes-langchain.outputParserStructured", 1.2, [2100, 220],
+                  {"schemaType": "manual", "inputSchema": json.dumps(EXTRACT_SCHEMA, indent=2)}))
+    N.append(code("Plan Flights", [2200, 0], "c9-plan.js"))
+    N.append(http("Read Trip Window", [2420, 0], "GET",
+                  "=https://www.googleapis.com/calendar/v3/calendars/%s/events?singleEvents=true&maxResults=250"
+                  "&timeMin={{ encodeURIComponent($json.windowMin) }}&timeMax={{ encodeURIComponent($json.windowMax) }}" % CAL_ID,
+                  "googleCalendarOAuth2Api", BCW.CAL_CRED, alwaysOutputData=True))
+    N.append(code("Decide", [2640, 0], "c9-decide.js"))
+    N.append(if_node("Anything To Create?", [2860, 0], "={{ ($json.creates || []).length > 0 }}"))
+    N.append(code("Flights To Create", [3080, -120], "c9-to-create.js"))
+    N.append(http("Create Flight Event", [3300, -120], "POST",
+                  "https://www.googleapis.com/calendar/v3/calendars/%s/events?sendUpdates=none" % CAL_ID,
+                  "googleCalendarOAuth2Api", BCW.CAL_CRED, body="={{ JSON.stringify($json.body) }}"))
+    N.append(code("Report", [3520, 0], "c9-report.js", each=True, executeOnce=True))
+    N.append(if_node("Away Row?", [3740, 0], "={{ !!$json.away }}"))
+    N.append(http("Write Away Row", [3960, -120], "PUT",
+                  "=https://sheets.googleapis.com/v4/spreadsheets/%s/values/{{ encodeURIComponent($json.away.range) }}?valueInputOption=RAW" % SHEET_ID,
+                  "googleSheetsOAuth2Api", BCW.SHEETS_CRED,
+                  body="={{ JSON.stringify({ range: $json.away.range, majorDimension: 'ROWS', values: [$json.away.values] }) }}"))
+    N.append(if_node("Anything To Say?", [4180, 0], "={{ $('Report').first().json.say }}"))
+    N.append(node("Post to #calendar", "n8n-nodes-base.slack", 2.3, [4400, -120], {
+        "select": "channel",
+        "channelId": {"__rl": True, "mode": "id", "value": BCW.SLACK_CHANNEL_EXPR},
+        "text": "={{ $('Report').first().json.text }}",
+        "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
+    }, credentials=BCW.SLACK_CRED, webhookId=nid("slack-webhook")))
+    N.append(code("Mark Done", [4620, 0], "c9-mark-done.js", each=True, executeOnce=True))
+    for a, b in (("Every 30 Min", BCW.SETTINGS_NODE), (BCW.SETTINGS_NODE, "Travel Senders"), ("Travel Senders", "Missive Search"),
+                 ("Missive Search", "Read Away Tab"), ("Read Away Tab", "Pick New Messages"), ("Pick New Messages", "Each Travel Email"),
+                 ("Missive Get Messages", "Build Extraction Input"), ("Build Extraction Input", "Extract Flights"),
+                 ("Extract Flights", "Plan Flights"), ("Plan Flights", "Read Trip Window"), ("Read Trip Window", "Decide"),
+                 ("Decide", "Anything To Create?"), ("Flights To Create", "Create Flight Event"), ("Create Flight Event", "Report"),
+                 ("Report", "Away Row?"), ("Write Away Row", "Anything To Say?"), ("Post to #calendar", "Mark Done"),
+                 ("Mark Done", "Each Travel Email")):
+        link(C, a, b)
+    link(C, "Each Travel Email", "All Emails Checked", 0)
+    link(C, "Each Travel Email", "Missive Get Messages", 1)
+    link(C, "Anything To Create?", "Flights To Create", 0)
+    link(C, "Anything To Create?", "Report", 1)
+    link(C, "Away Row?", "Write Away Row", 0)
+    link(C, "Away Row?", "Anything To Say?", 1)
+    link(C, "Anything To Say?", "Post to #calendar", 0)
+    link(C, "Anything To Say?", "Mark Done", 1)
+    link(C, "Extract Model", "Extract Flights", kind="ai_languageModel")
+    link(C, "Flights Parser", "Extract Flights", kind="ai_outputParser")
+    return {"name": "[C9] Travel Emails → Calendar", "nodes": N, "connections": C, "active": False,
+            "settings": {"executionOrder": "v1", "timezone": "America/New_York", "errorWorkflow": S8,
+                         "callerPolicy": "workflowsFromSameOwner"},
+            "pinData": {}}
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else OUT
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(build(), fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+    print("wrote", out)
+
+
+if __name__ == "__main__":
+    main()
