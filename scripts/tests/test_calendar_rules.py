@@ -125,6 +125,31 @@ def test_seed():
     check(max(pr.values()) == pr["WORK-BLOCK"], "work block gives way first")
 
 
+# S1's weekly backup rewrites the committed exports with what n8n holds: the
+# published flag, version ids, node positions, column lists the editor fills in,
+# defaults it drops, no trailing newline. None of that changes what runs, so the
+# rebuild checks compare what does: nodes (type, version, parameters, credentials),
+# wiring, and the error workflow (2026-12-29).
+def canon(wf):
+    def params(n):
+        p = json.loads(json.dumps(n.get("parameters", {})))
+        cols = p.get("columns")
+        if isinstance(cols, dict):
+            cols.pop("schema", None)
+            # Map-automatically mode never reads columns.value (n8n's DataTable
+            # addRow.ts), so the defaults the editor writes there change nothing.
+            if cols.get("mappingMode") == "autoMapInputData":
+                cols["value"] = {}
+        if n.get("type") == "n8n-nodes-base.formTrigger" and p.get("responseMode") == "onReceived":
+            p.pop("responseMode")
+        return p
+    nodes = sorted((n["name"], n["type"], n.get("typeVersion"), json.dumps(params(n), sort_keys=True),
+                    json.dumps(n.get("credentials", {}), sort_keys=True)) for n in wf["nodes"])
+    return {"name": wf.get("name"), "nodes": nodes,
+            "connections": json.dumps(wf.get("connections", {}), sort_keys=True),
+            "errorWorkflow": (wf.get("settings") or {}).get("errorWorkflow")}
+
+
 def test_build_in_sync():
     tmp = tempfile.mkdtemp()
     try:
@@ -132,8 +157,10 @@ def test_build_in_sync():
                             "--src", REPO, "--base", REPO, "--out", tmp], capture_output=True, text=True)
         check(r.returncode == 0, "build script runs", r.stderr[-500:])
         for f in ("c1-calendar-rule-check.json", "c6-scheduling-draft-assistant.json", "d1-daily-brief.json") + C2_FILES + C3_FILES:
-            same = filecmp.cmp(os.path.join(tmp, "n8n-workflows", f), os.path.join(WF, f), shallow=False)
-            check(same, "committed %s matches a fresh rebuild (idempotent, code nodes in sync)" % f)
+            with open(os.path.join(tmp, "n8n-workflows", f), encoding="utf-8") as fh:
+                built = json.load(fh)
+            same = canon(built) == canon(load(f))
+            check(same, "committed %s matches a fresh rebuild (code nodes and wiring in sync)" % f)
     finally:
         shutil.rmtree(tmp)
 
@@ -2340,9 +2367,36 @@ def test_r2d_attendance():
     s1 = cev("s1", "Keynote: Retail Media", d2, "10:00", "11:00")
     s2 = cev("s2", "Panel: CTV Measurement", d2, "10:30", "11:30")
     check(conflicts_for(s1, [s2])["conflictCount"] == 1, "R2d: two sessions conflict (pick one)")
-    # Times print in the event's own zone, with the zone named.
+    # Times print where Alex is (2026-12-29): Eastern, unless the day is inside an
+    # active Conferences row with a time zone. The event's own zone is not used.
     j = conflicts_for(bk, [call])
-    check("Thu, Jan 7, 7:30 AM PST" in j["slackSummary"], "R2d: times print in the event's own time zone", j["slackSummary"])
+    check("Thu, Jan 7, 10:30 AM EST" in j["slackSummary"], "R2d: with no conference, times print in Eastern", j["slackSummary"])
+    ces = [{"name": "CES 2027", "start_date": "2027-01-05", "end_date": "2027-01-08", "timezone": TZ, "active": "TRUE"}]
+    def conflicts_conf(trig, others, confs):
+        ctx = {"trigId": trig["id"], "trigTitle": trig["summary"], "trigStartRaw": trig["start"]["dateTime"],
+               "trigEndRaw": trig["end"]["dateTime"], "processTrigger": True}
+        out, _ = run(comp, nodes={"Normalize Trigger": [ctx], "Get Conferences": confs}, inp=[trig] + others)
+        return out[0]["json"]
+    j = conflicts_conf(bk, [call], ces)
+    check("Thu, Jan 7, 7:30 AM PST" in j["slackSummary"] and "8:00 AM PST" in j["slackSummary"]
+          and "Thu, Jan 7, 7:30 AM PST" in j["taskName"], "R2d: on a conference day, times print in the conference's zone", j["slackSummary"])
+    paris = cev("pa", "2:45pm PT Meeting with a partner", d1, "14:45", "15:15")
+    paris["start"]["timeZone"] = paris["end"]["timeZone"] = "Europe/Paris"
+    hold = cev("ho", "Coffee | Alex + Partner", d1, "14:45", "15:15")
+    j = conflicts_conf(paris, [hold], ces)
+    check("Wed, Jan 6, 2:45 PM PST" in j["slackSummary"] and "GMT" not in j["slackSummary"],
+          "R2d: an invite made abroad prints in the conference's zone, not its own", j["slackSummary"])
+    check("Wed, Jan 6, 5:45 PM EST" in conflicts_conf(paris, [hold], [dict(ces[0], active="FALSE")])["slackSummary"],
+          "R2d: an inactive conference row is ignored (Eastern)")
+    check("5:45 PM EST" in conflicts_conf(paris, [hold], [{"error": "table missing"}])["slackSummary"],
+          "R2d: an unreadable Conferences table means Eastern")
+    nl = [n for n in r2d["nodes"] if n["name"] == "Notify Slack"][0]["parameters"]["text"]
+    check("https://app.clickup.com/9011763462/t/{{ $json.id }}" in nl and "app.clickup.com/t/" not in nl,
+          "R2d: the Slack link uses the workspace form of the ClickUp URL")
+    gc = [n for n in r2d["nodes"] if n["name"] == "Get Conferences"]
+    check(len(gc) == 1 and gc[0]["type"] == "n8n-nodes-base.dataTable" and gc[0].get("onError") == "continueRegularOutput"
+          and gc[0].get("executeOnce") is True and "Conferences_Table_Id" in json.dumps(gc[0]["parameters"]),
+          "R2d: C7 reads the Conferences table once, and a failed read never stops it")
     # An event with no time zone prints in Eastern, named.
     e1 = ev("e1", "Client call", "2027-01-11T10:00:00-05:00", "2027-01-11T10:30:00-05:00")
     e2 = ev("e2", "Other call", "2027-01-11T10:15:00-05:00", "2027-01-11T10:45:00-05:00")
@@ -2508,7 +2562,8 @@ return [{ json: {
         check("U09M2QMJACF' }}" not in blob and "C08HH2DTVK6" not in blob, f + ": no DM or #scheduling fallback")
     if HAS_C2:
         r2d = load("c7-detect-conflicting-events.json")
-        check(r2d["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Restore Trigger Items"
+        check(r2d["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Get Conferences"
+              and r2d["connections"]["Get Conferences"]["main"][0][0]["node"] == "Restore Trigger Items"
               and r2d["connections"]["Restore Trigger Items"]["main"][0][0]["node"] == "Normalize Trigger"
               and "return $('Merge Triggers').all().map(it => ({ json: it.json, pairedItem: { item: 0 } }));" in code_of(r2d, "Restore Trigger Items"),
               "C7 hands the trigger items on unchanged after the sheet read")

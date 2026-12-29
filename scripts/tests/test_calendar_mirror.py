@@ -6,6 +6,8 @@ Run: python3 scripts/tests/test_calendar_mirror.py
 import json
 import os
 import subprocess
+import shutil
+import tempfile
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -148,12 +150,48 @@ def test_seed():
     check(out[0]["refuse"] is True, "seed refuses when a tab already has rows")
 
 
+# S1's weekly backup rewrites the committed exports with what n8n holds: the
+# published flag, version ids, node positions, column lists the editor fills in,
+# defaults it drops, no trailing newline. None of that changes what runs, so the
+# rebuild checks compare what does: nodes (type, version, parameters, credentials),
+# wiring, and the error workflow (2026-12-29).
+def canon(wf):
+    def params(n):
+        p = json.loads(json.dumps(n.get("parameters", {})))
+        cols = p.get("columns")
+        if isinstance(cols, dict):
+            cols.pop("schema", None)
+            # Map-automatically mode never reads columns.value (n8n's DataTable
+            # addRow.ts), so the defaults the editor writes there change nothing.
+            if cols.get("mappingMode") == "autoMapInputData":
+                cols["value"] = {}
+        if n.get("type") == "n8n-nodes-base.formTrigger" and p.get("responseMode") == "onReceived":
+            p.pop("responseMode")
+        return p
+    nodes = sorted((n["name"], n["type"], n.get("typeVersion"), json.dumps(params(n), sort_keys=True),
+                    json.dumps(n.get("credentials", {}), sort_keys=True)) for n in wf["nodes"])
+    return {"name": wf.get("name"), "nodes": nodes,
+            "connections": json.dumps(wf.get("connections", {}), sort_keys=True),
+            "errorWorkflow": (wf.get("settings") or {}).get("errorWorkflow")}
+
+
 def test_structure():
     w = wf()
     C = w["connections"]
     by = {n["name"]: n for n in w["nodes"]}
-    check(w["active"] is False and w["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7" and w["settings"].get("timezone") == "America/New_York",
-          "C8 ships inactive, with S8 and Eastern time")
+    tmp = tempfile.mkdtemp()
+    try:
+        built_path = os.path.join(tmp, "c8.json")
+        r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build-calendar-mirror.py"), built_path],
+                           capture_output=True, text=True)
+        with open(built_path, encoding="utf-8") as fh:
+            built = json.load(fh)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    check(built["active"] is False and built["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7"
+          and built["settings"].get("timezone") == "America/New_York",
+          "C8 builds inactive, with S8 and Eastern time")
+    check(w["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7", "committed C8 reports errors to S8")
     check(by["Every Day 6 AM"]["parameters"]["rule"]["interval"][0]["expression"] == "0 6 * * *", "runs once a day at 6 AM")
     for t in ("Every Day 6 AM", "Sync Now Form"):
         check(C[t]["main"][0][0]["node"] == "Get Calendar Settings", t + " starts the mirror")
@@ -167,10 +205,8 @@ def test_structure():
         if n["type"] == "n8n-nodes-base.code":
             p = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(0,'utf8'))"], input=n["parameters"]["jsCode"], capture_output=True, text=True)
             check(p.returncode == 0, n["name"] + " parses", p.stderr[-200:])
-    r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build-calendar-mirror.py")], capture_output=True, text=True)
-    with open(WF, encoding="utf-8") as fh:
-        again = fh.read()
-    check(r.returncode == 0 and json.loads(again) == w, "rebuild is idempotent")
+    check(r.returncode == 0 and canon(built) == canon(w),
+          "committed C8 matches a fresh build (ignoring what S1's backup adds)")
 
 
 def main():
