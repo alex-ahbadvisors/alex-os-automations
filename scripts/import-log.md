@@ -389,3 +389,17 @@
 - **Validator**: C7 0 high, 1 medium (P016, the same as main).
 - **Tests**: `test_calendar_rules.py` 1740 passed, 0 failed (the D1 rebuild failure is gone with the new comparison). `test_calendar_mirror.py` 37 passed, 0 failed.
 - **Go-live** (Alex): import C7 over the existing workflow, check Error workflow = [S8], Publish. Nothing else changes.
+
+## [C6] Scheduling Draft Assistant: replies read in the other person's time zone — 2026-12-29
+
+- **JSON files**: `n8n-workflows/c6-scheduling-draft-assistant.json`, built by `scripts/build-calendar-workflows.py` (`patch_r2c`); engine `n8n/code-nodes/r2c-slot-engine.js`; two new rows in `n8n/calendar-rules/calendar-settings-seed.csv` and on the sheet's Settings tab.
+- **Why**: Alex, 12/28: "can it ascertain from the email what time zone we need to be talking about as we're scheduling?" C6 printed every time in ET (or the conference zone), so someone in San Francisco or London had to convert.
+- **Changes**:
+  1. Extract with AI returns two more fields: `Counterpart time zone` (IANA name) and `Time zone evidence` (the words quoted from the thread). It fills them only from a stated zone, a stated location or the signature city; never from a name, company, domain or phone number.
+  2. Slot Engine: the zone is used only with evidence and a real region/city zone name. Times read in their zone first, then Alex's zone that day and ET, each once: "9:00 AM PT (12:00 PM ET)"; on a CES day "4:00 PM ET (1:00 PM PT)". US zones print as ET/CT/MT/PT, others by city ("2:00 PM London time"). The date line is their date.
+  3. Times inside their working day (`counterpart_day_start` / `counterpart_day_end`, default 9:00 AM to 6:00 PM their time, weekdays) are offered first. Alex's rules still decide which times exist; when nothing fits their day, Alex's times are offered and the summary says how many fall outside. A European zone also picks the EUROPE window, as the Europe flag does.
+  4. Kendra's #calendar summary names the zone and the evidence ("Times shown in PT for them: "based in SF" (signature)."), or says a zone could not be used.
+  5. Writer: a time with two or three zones is copied exactly; the first is the recipient's.
+- **Validator**: C6 0 high, 2 medium (P006, the same as main).
+- **Tests**: `test_calendar_rules.py` 1765 passed, 0 failed (new `test_c6_counterpart_zone`, synthetic threads). `test_calendar_mirror.py` 37 passed.
+- **Go-live** (Alex): import C6 over the existing workflow, check Error workflow = [S8] and the webhook path `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`, Publish. Then Sync now, so the two new Settings rows reach n8n (until then the defaults apply).

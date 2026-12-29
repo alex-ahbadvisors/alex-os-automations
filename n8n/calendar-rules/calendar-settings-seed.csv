@@ -6,6 +6,8 @@ dropin_min_stay_min,Minimum time at a drop-in (minutes),30,30,A number of minute
 hold_title_prefixes,"Titles that are holds, not meetings","A:, Content:, W: Work Block, Work Block, ALEX TIME, Buffer:",(same as Value),"Title starts, separated by commas. An event whose title starts with one of these never raises a conflict.",,,FALSE,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE
 day_start,Earliest time offered,10:00 AM,10:00 AM,A time such as 9:30 AM. Used when the meeting type in Calendar Rules has no earliest start.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
 day_end,Latest end of a time offered,6:00 PM,6:00 PM,A time such as 5:30 PM. Used when the meeting type has no latest start.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+counterpart_day_start,"Their earliest time, when the email shows their time zone",9:00 AM,9:00 AM,A time such as 8:30 AM in the other person's own time zone. C6 offers times inside their working day first.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
+counterpart_day_end,"Their latest end of a time, when the email shows their time zone",6:00 PM,6:00 PM,A time such as 5:30 PM in the other person's own time zone.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
 lead_time_min,"Soonest time offered, from now (minutes)",120,120,A number of minutes. 120 means nothing sooner than two hours from now.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
 slot_step_min,Spacing of times offered (minutes),30,30,"15, 30 or 60. 30 offers times on the hour and half hour.",,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE
 default_gap_min,Gap around events with no type (minutes),15,15,A number of minutes kept free before and after an event that has no meeting type.,,,FALSE,FALSE,FALSE,FALSE,FALSE,TRUE,FALSE

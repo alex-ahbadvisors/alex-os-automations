@@ -2477,6 +2477,91 @@ def test_c6_before_ces():
           "Kendra's ping carries the slot summary and posts to #calendar, not #scheduling")
 
 
+def test_c6_counterpart_zone():
+    """C6 counterpart time zone (2026-12-29): when the thread shows the other
+    person's zone, times read in it first, with Alex's zone (and ET) alongside.
+    The times offered never change; evidence is required; a bad zone falls back.
+    Synthetic threads only."""
+    from zoneinfo import ZoneInfo
+    wf = load("c6-scheduling-draft-assistant.json")
+    by = {n["name"]: n for n in wf["nodes"]}
+    eng = code_of(wf, "Slot Engine (Code)")
+    now = 1798479000000  # 2026-12-28T17:30:00Z, a Monday
+    ces = [{"name": "CES 2027", "city": "Las Vegas", "venues": "LVCC", "start_date": "2027-01-05",
+            "end_date": "2027-01-08", "timezone": "America/Los_Angeles", "active": "true"}]
+
+    def slots(extra, start="2027-01-12", end="2027-01-14", conferences=None):
+        out_ = dict({"Meeting type": "other"}, **extra)
+        nodes = {"Search Window Fields": [{"durationMinutes": 30, "searchStartDate": start, "searchEndDate": end}],
+                 "Extract with AI": [{"output": out_}], "Aggregate Busy Events": [{"data": []}],
+                 "Get Calendar Rules": RULES, "Get Conferences": conferences or [],
+                 "Missive Get Conversation Messages": [{"messages": [{"from_field": {"address": "alex@ahbadvisors.com"}}]}]}
+        out, _ = run(eng, nodes=nodes, now=now)
+        return out[0]["json"]
+
+    base = slots({})
+    check(base["slotCount"] == 3 and all(s["Start"].endswith(" ET") and "(" not in s["Start"] for s in base["slots"]),
+          "C6: with no zone in the thread, times read in ET only", str([s["Start"] for s in base["slots"]]))
+    check("shown in" not in base["summaryForEA"].lower(), "C6: no zone note when the thread shows none")
+    sf = slots({"Counterpart time zone": "America/Los_Angeles", "Time zone evidence": "\"based in SF\" (signature)"})
+    for s in sf["slots"]:
+        loc = datetime.fromisoformat(s["startISO"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/Los_Angeles"))
+        et = loc.astimezone(ZoneInfo("America/New_York"))
+        check(9 <= loc.hour and loc.hour * 60 + loc.minute + 30 <= 18 * 60 and 10 <= et.hour < 18,
+              "C6: a Pacific counterpart gets times inside their working day and Alex's hours", s["Start"])
+    check("outside their working day" not in sf["summaryForEA"], "C6: no outside-hours note when every time fits")
+    ny = slots({"Counterpart time zone": "America/New_York", "Time zone evidence": "\"NYC office\""})
+    check([s["startISO"] for s in ny["slots"]] == [s["startISO"] for s in base["slots"]]
+          and all(s["Start"].endswith(" ET") and "(" not in s["Start"] for s in ny["slots"]),
+          "C6: a counterpart in Alex's own zone changes nothing")
+    late = slots({"Counterpart time zone": "America/Los_Angeles", "Time zone evidence": "\"in SF\""})
+    narrow = slots({"Counterpart time zone": "Asia/Singapore", "Time zone evidence": "\"in Singapore\""})
+    check(narrow["slotCount"] == 3 and "3 of them fall outside their working day (9:00 AM to 6:00 PM their time)" in narrow["summaryForEA"],
+          "C6: when nothing fits their working day, Alex's times are still offered and Kendra is told", narrow["summaryForEA"])
+    check(all(re.match(r"^\d{1,2}:\d{2} [AP]M PT \(\d{1,2}:\d{2} [AP]M ET\)$", s["Start"]) for s in sf["slots"]),
+          "C6: a Pacific counterpart reads PT first, ET alongside", str([s["Start"] for s in sf["slots"]]))
+    s0 = sf["slots"][0]
+    pt = datetime.fromisoformat(s0["startISO"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/Los_Angeles"))
+    check(s0["Start"].startswith(pt.strftime("%-I:%M %p")), "C6: the PT time is the right hour", s0["Start"] + " vs " + pt.isoformat())
+    check(s0["timeZone"] == "America/Los_Angeles" and s0["alexTimeZone"] == "America/New_York",
+          "C6: each slot names the zone it reads in and Alex's zone")
+    check('Times shown in PT for them: "based in SF" (signature).' in sf["summaryForEA"],
+          "C6: Kendra's summary says which zone and why, quoted once", sf["summaryForEA"])
+    check("PT (" in sf["proposedTimesText"], "C6: the writer gets the counterpart's times")
+    nowhy = slots({"Counterpart time zone": "America/Los_Angeles"})
+    check(all(s["Start"].endswith(" ET") for s in nowhy["slots"]), "C6: a zone with no quoted evidence is ignored")
+    bad = slots({"Counterpart time zone": "PST", "Time zone evidence": "\"2pm PST works\""})
+    check(all(s["Start"].endswith(" ET") for s in bad["slots"]) and "could not be used" in bad["summaryForEA"],
+          "C6: an abbreviation or unknown zone falls back to Alex's zone, and says so", bad["summaryForEA"])
+    bogus = slots({"Counterpart time zone": "Mars/Olympus_Mons", "Time zone evidence": "\"on Mars\""})
+    check(all(s["Start"].endswith(" ET") for s in bogus["slots"]), "C6: a zone name that doesn't exist falls back")
+    ldn = slots({"Counterpart time zone": "Europe/London", "Time zone evidence": "\"London time\""})
+    check(all(" London time (" in s["Start"] and s["Start"].endswith(" ET)") for s in ldn["slots"]),
+          "C6: a London counterpart reads in London time, ET alongside", str([s["Start"] for s in ldn["slots"]]))
+    early = [datetime.fromisoformat(s["startISO"].replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York")).hour
+             for s in ldn["slots"]]
+    check(early and min(early) < 10, "C6: a London zone also picks the earlier Europe window", str(early))
+    sg = slots({"Counterpart time zone": "Asia/Singapore", "Time zone evidence": "\"I'm in Singapore\""})
+    for s in sg["slots"]:
+        local = datetime.fromisoformat(s["startISO"].replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Singapore"))
+        check(s["Date"].startswith(local.strftime("%A, %B ") + str(local.day)) and " Singapore time (" in s["Start"],
+              "C6: the date line is the counterpart's own date", s["Date"] + " " + s["Start"])
+    east_on_ces = slots({"Counterpart time zone": "America/New_York", "Time zone evidence": "\"we're in NYC\""},
+                        start="2027-01-06", end="2027-01-07", conferences=ces)
+    check(east_on_ces["slots"] and all(re.match(r"^\d{1,2}:\d{2} [AP]M ET \(\d{1,2}:\d{2} [AP]M PT\)$", s["Start"])
+                                       for s in east_on_ces["slots"]),
+          "C6: on a CES day an ET counterpart reads ET first, Las Vegas time alongside", str([s["Start"] for s in east_on_ces["slots"]]))
+    # The email reader asks for the zone only from what the thread shows; the writer keeps every zone.
+    schema = json.loads(by["Extract Parser"]["parameters"]["inputSchema"])
+    check({"Counterpart time zone", "Time zone evidence"} <= set(schema["properties"]), "C6 reader returns the zone and its evidence")
+    sysmsg = by["Extract with AI"]["parameters"]["options"]["systemMessage"]
+    check("NEVER guess from a name, a company, an email domain or a phone number" in sysmsg and sysmsg.count("Counterpart time zone") == 1,
+          "C6 reader fills the zone only from the thread, and the instruction appears once")
+    wsys = by["Write Email Draft"]["parameters"]["options"]["systemMessage"]
+    check("the first is the recipient's own time" in wsys and wsys.count("the first is the recipient's own time") == 1,
+          "C6 writer copies every zone, once")
+
+
 def test_fresh_build_inactive():
     """A from-scratch build (a new n8n instance) still ships C1-C3 inactive."""
     tmp = tempfile.mkdtemp()
@@ -2614,7 +2699,7 @@ def main():
                 test_preclose_round4, test_c2_state_table) if HAS_C2 else ()
     if not HAS_C2:
         print("C2 not in this checkout: C2 and R2d checks skipped")
-    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces,
+    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces, test_c6_counterpart_zone,
                 test_v2_untyped_list_off, test_calendar_settings, test_fresh_build_inactive) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
         ((test_v2_review_fixes, test_r2d_attendance) if HAS_C2 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,

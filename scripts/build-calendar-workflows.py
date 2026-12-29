@@ -512,6 +512,9 @@ EXTRACT_SCHEMA = {
                                   "conference", "other"],
                          "description": "One word for the kind of meeting; see the system message"},
         "Counterpart in Europe": {"type": "boolean", "description": "true if the person Alex would meet is based in Europe (or the UK)"},
+        # 2026-12-29: the other person's zone, so the reply reads in their time.
+        "Counterpart time zone": {"type": "string", "description": "IANA time zone (e.g. America/Los_Angeles) of the person Alex is replying to, only when the thread shows it; empty otherwise"},
+        "Time zone evidence": {"type": "string", "description": "The words in the thread that show that time zone, quoted, at most 15 words; empty when there is no time zone"},
     },
     "required": [],
 }
@@ -527,7 +530,13 @@ EXTRACT_ADDENDUM = (
     "- intro: unsolicited inbound from someone Alex does not know (cold email, LinkedIn, a Calendly link, a salesperson or vendor pitch)\n"
     "- conference: a meeting at a conference or trade show (e.g. a CES 1:1)\n"
     "- other: none of these\n"
-    "And \"Counterpart in Europe\": true only if the thread shows the person is based in Europe or the UK."
+    "And \"Counterpart in Europe\": true only if the thread shows the person is based in Europe or the UK.\n"
+    "And \"Counterpart time zone\": the IANA time zone name (America/Los_Angeles, America/Chicago, Europe/London, "
+    "Asia/Singapore) of the person Alex is replying to (the latest sender who is not Alex or Kendra). Fill it ONLY "
+    "from what the thread shows: a time zone they write (\"2pm Pacific\", \"London time\"), where they say they are "
+    "or will be (\"I'm in Austin next week\"), or the city in their email signature. NEVER guess from a name, a "
+    "company, an email domain or a phone number. If the thread doesn't show it, return an empty string. When you "
+    "fill it, put the words that show it, quoted from the thread, in \"Time zone evidence\"."
 )
 EXTRACT_MARK = "ALSO RETURN \"Meeting type\""
 
@@ -547,6 +556,11 @@ WRITER_FIXES = [
      "(on conference days a time reads like \"1:00 PM PT (4:00 PM ET)\")."),
     ("- The three times in a <ul>, each as <li><strong>...</strong></li>.",
      "- The times in a <ul>, each as <li><strong>...</strong></li>."),
+    # 2026-12-29: a time can read in the recipient's zone first.
+    ("- NEVER include a subject line in the body (this is a reply).",
+     "- A time can show two or three zones, like \"11:00 AM PT (2:00 PM ET)\": the first is the recipient's own "
+     "time. Copy every zone exactly; never convert or drop one.\n"
+     "- NEVER include a subject line in the body (this is a reply)."),
 ]
 
 
