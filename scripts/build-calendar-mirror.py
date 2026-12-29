@@ -184,10 +184,10 @@ def build():
     N.append(upsert("Upsert Calendar Rules", [1800, 0], RULES_TABLE, "rule_id"))
     N.append(code("Plan Conferences", [1580, 200], L + "return CONF_PLAN().updates.map(r => ({ json: r }));\n"))
     N.append(upsert("Upsert Conferences", [1800, 200], CONF_TABLE, "name"))
-    N.append(code("Plan Away", [1580, 600], L + "return AWAY_PLAN().updates.map(r => ({ json: r }));\n"))
-    N.append(upsert("Upsert Away", [1800, 600], AWAY_TABLE, "name"))
-    N.append(code("Mirror Report", [1580, 400], L + REPORT_JS))
-    N.append(node("Post to #calendar", "n8n-nodes-base.slack", 2.3, [1800, 400], {
+    N.append(code("Plan Away", [1580, 300], L + "return AWAY_PLAN().updates.map(r => ({ json: r }));\n"))
+    N.append(upsert("Upsert Away", [1800, 300], AWAY_TABLE, "name"))
+    N.append(code("Mirror Report", [1580, 500], L + REPORT_JS))
+    N.append(node("Post to #calendar", "n8n-nodes-base.slack", 2.3, [1800, 500], {
         "select": "channel",
         "channelId": {"__rl": True, "mode": "id", "value": BCW.SLACK_CHANNEL_EXPR},
         "text": "={{ $json.text }}",
@@ -260,6 +260,19 @@ def graft_live(wf, live):
             n["webhookId"] = old["webhookId"]
     if live.get("id"):
         wf = dict({"id": live["id"]}, **wf)
+    return report_last(wf)
+
+
+def report_last(wf):
+    """n8n (execution order v1) runs the branches of a fan top to bottom by canvas
+    position. The report must run after every upsert, so a failed write stops the
+    run before #calendar is told it worked: keep the report and its post below
+    every Plan lane (2026-12-29, Alex asked why the fan isn't serial)."""
+    by = {n["name"]: n for n in wf["nodes"]}
+    lanes = [n for n in wf["nodes"] if n["name"].startswith(("Plan ", "Upsert "))]
+    y = max(n["position"][1] for n in lanes) + 192
+    by["Mirror Report"]["position"] = [by["Plan Settings"]["position"][0], y]
+    by["Post to #calendar"]["position"] = [by["Upsert Calendar Settings"]["position"][0], y]
     return wf
 
 
