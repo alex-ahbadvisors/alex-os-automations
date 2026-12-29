@@ -221,7 +221,8 @@ def test_structure():
     check(w["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7" and w["settings"].get("timezone") == "America/New_York",
           "committed C8 reports errors to S8 and runs on Eastern time")
     check(by["Every Day 6 AM"]["parameters"]["rule"]["interval"][0]["expression"] == "0 6 * * *", "runs once a day at 6 AM")
-    check(by["Sync Now Form"].get("webhookId") == "67fef0ab-a213-4aea-8221-53e1243596e9", "the Sync now form keeps its live address")
+    check((by["Sync Now Form"]["parameters"].get("options") or {}).get("path") == "67fef0ab-a213-4aea-8221-53e1243596e9",
+          "the Sync now form's address is pinned by Form Path (an import can change its webhookId)")
     lanes = [("Settings", "Read Settings Tab", "Get Calendar Settings", "Upsert Calendar Settings", "key"),
              ("Rules", "Read Rules Tab", "Get Calendar Rules", "Upsert Calendar Rules", "rule_id"),
              ("Conferences", "Read Conferences Tab", "Get Conferences", "Upsert Conferences", "name"),

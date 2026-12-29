@@ -20,7 +20,7 @@ REPO = os.path.dirname(HERE)
 WF = os.path.join(REPO, "n8n-workflows", "c8-calendar-sheet-mirror.json")
 LIB = os.path.join(REPO, "n8n", "code-nodes", "c8-mirror-lib.js")
 MARK = "// ===== end c8-mirror-lib ====="
-# The live Sync now form address (the form's webhookId): every Sync now link uses it.
+# The live Sync now form address (its Form Path option): every Sync now link uses it.
 SYNC_NOW_WEBHOOK = "67fef0ab-a213-4aea-8221-53e1243596e9"
 
 
@@ -35,9 +35,11 @@ def refresh(wf, lib):
         if MARK not in code:
             sys.exit("[C8] Code node %r has no library marker; refusing to rebuild" % n["name"])
         n["parameters"]["jsCode"] = lib + code.split(MARK, 1)[1]
+    # 2026-12-29: the address is pinned by the form's Form Path option, because n8n
+    # gave the form a new webhookId when this file was imported into the live C8.
     form = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.formTrigger"]
-    if len(form) != 1 or form[0].get("webhookId") != SYNC_NOW_WEBHOOK:
-        sys.exit("[C8] the Sync Now Form must keep webhookId %s (the address every Sync now link uses)" % SYNC_NOW_WEBHOOK)
+    if len(form) != 1 or (form[0]["parameters"].get("options") or {}).get("path") != SYNC_NOW_WEBHOOK:
+        sys.exit("[C8] the Sync Now Form must keep Form Path %s (the address every Sync now link uses)" % SYNC_NOW_WEBHOOK)
     return wf
 
 
