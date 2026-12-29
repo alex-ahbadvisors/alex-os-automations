@@ -2,11 +2,11 @@
   "id": "ZsYVxY8HOgBgKD7I",
   "name": "[C6] Scheduling Draft Assistant",
   "active": true,
-  "activeVersionId": "50c262b5-26b6-4743-95da-b623dbdaa2f0",
+  "activeVersionId": "aed9a21c-79c1-4db0-9784-0ffe96acda35",
   "createdAt": "2026-08-05T11:12:11.140Z",
-  "updatedAt": "2026-12-28T04:21:40.644Z",
+  "updatedAt": "2026-12-29T01:26:59.513Z",
   "isArchived": false,
-  "versionId": "50c262b5-26b6-4743-95da-b623dbdaa2f0",
+  "versionId": "aed9a21c-79c1-4db0-9784-0ffe96acda35",
   "triggerCount": 1,
   "nodes": [
     {
@@ -15,15 +15,15 @@
         "path": "d3f7a9c2-6b1e-4a80-9d54-scheduling2c01",
         "options": {}
       },
-      "id": "51e27597-a5b9-418a-90be-760bd8ac6b86",
+      "id": "cfce2fb2-0ab4-4903-8ceb-07b2a3a24fbb",
       "name": "Missive Webhook Connection",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        1024,
-        704
+        2128,
+        2112
       ],
-      "webhookId": "bb1b5342-09f6-434f-93df-c5c1b6a9b35a"
+      "webhookId": "b97fda24-63c8-4f73-98d0-81d4f87307fd"
     },
     {
       "parameters": {
@@ -45,13 +45,13 @@
         },
         "options": {}
       },
-      "id": "a5b34540-6300-4662-8ff8-a4a45c03d65f",
+      "id": "c8b5b87c-e0cb-4fdf-a5cf-38e92b414a8f",
       "name": "Pull Conversation Id",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1248,
-        704
+        2352,
+        2112
       ]
     },
     {
@@ -61,13 +61,13 @@
         "genericAuthType": "httpBearerAuth",
         "options": {}
       },
-      "id": "7c559a84-de7c-4f12-8e72-8029bd6cf0ec",
+      "id": "738160f2-72b0-48ca-a570-ab9f56f75dd3",
       "name": "Missive Get Conversation Messages",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        1472,
-        704
+        2576,
+        2112
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -108,13 +108,13 @@
         },
         "options": {}
       },
-      "id": "5fdbc319-483f-4895-972d-470a2a8729ec",
+      "id": "9041abfa-53e6-4a4c-9553-a32a24d98689",
       "name": "Flatten Messages",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1696,
-        704
+        2800,
+        2112
       ]
     },
     {
@@ -127,13 +127,13 @@
         },
         "options": {}
       },
-      "id": "dc240981-f165-4fe1-92d2-609106466983",
+      "id": "5502dee5-328f-4c85-a8bc-26abaeadcfda",
       "name": "Classify Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2384,
-        1088
+        3480,
+        2488
       ],
       "credentials": {
         "anthropicApi": {
@@ -147,13 +147,13 @@
         "schemaType": "manual",
         "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"Reply to scheduling email\": {\n      \"type\": \"string\",\n      \"enum\": [\"yes\", \"no\"]\n    }\n  },\n  \"required\": [\"Reply to scheduling email\"]\n}"
       },
-      "id": "182f3cc2-87ed-4065-9b2c-cad9a2e7b454",
+      "id": "b0e16e8a-dfd8-418e-b8b7-43c6b83884cc",
       "name": "Classify Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        2512,
-        1088
+        3608,
+        2488
       ]
     },
     {
@@ -165,13 +165,13 @@
           "systemMessage": "=One AI labeled this as a scheduling email for a busy executive. A scheduling email is one where you (Alex brownstein the executive) or his EA needs to reply and provide times. Provide only a yes or no answer, no other language. is this an email which we need to reply to schedling? \n\nREPLY ONLY YES OR NO"
         }
       },
-      "id": "de1b9cc6-65ff-434b-97c6-06e31c74045b",
+      "id": "85984760-3abb-4c59-a221-c95a988f0b33",
       "name": "Classify with AI",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        2368,
-        864
+        3472,
+        2272
       ]
     },
     {
@@ -198,13 +198,13 @@
         },
         "options": {}
       },
-      "id": "72970a02-dd55-440f-9ae2-9ed65c810f9a",
+      "id": "3dd89bce-276b-49d3-b3cf-2f2f15c948ca",
       "name": "Is Scheduling?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2720,
-        864
+        3824,
+        2272
       ]
     },
     {
@@ -217,13 +217,13 @@
         },
         "options": {}
       },
-      "id": "b0351442-9a62-4a67-86c5-7c27ae4aaf43",
+      "id": "844bfbe5-3772-43ff-a328-e4c1f9e03446",
       "name": "Extract Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2960,
-        1232
+        4056,
+        2632
       ],
       "credentials": {
         "anthropicApi": {
@@ -237,13 +237,13 @@
         "schemaType": "manual",
         "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"Suggested meeting duration (minutes)\": {\n      \"type\": \"integer\",\n      \"description\": \"Meeting duration in minutes; assume 30 if not stated\"\n    },\n    \"Time slot search start date\": {\n      \"type\": \"string\",\n      \"description\": \"ISO date YYYY-MM-DD for the start of the search window\"\n    },\n    \"Time slot search end date\": {\n      \"type\": \"string\",\n      \"description\": \"ISO date YYYY-MM-DD for the end of the search window\"\n    },\n    \"Meeting type\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"readout\",\n        \"steerco\",\n        \"kickoff\",\n        \"lunch\",\n        \"coffee\",\n        \"working session\",\n        \"check-in\",\n        \"bd\",\n        \"intro\",\n        \"conference\",\n        \"other\"\n      ],\n      \"description\": \"One word for the kind of meeting; see the system message\"\n    },\n    \"Counterpart in Europe\": {\n      \"type\": \"boolean\",\n      \"description\": \"true if the person Alex would meet is based in Europe (or the UK)\"\n    }\n  },\n  \"required\": []\n}"
       },
-      "id": "02be386b-e89d-40ec-b7c3-b6376f9afc4b",
+      "id": "2572b218-8528-4348-99b4-e1e235392215",
       "name": "Extract Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        3088,
-        1232
+        4184,
+        2632
       ]
     },
     {
@@ -255,13 +255,13 @@
           "systemMessage": "=This is a scheduling email. From the email text and body and email suggest meeting duration and when to look for time slots (e.g., start date and end date).\n\nIf nothing is stated assume within the next 2 weeks (e.g., 2 weeks from send date) and assume 30 minutes.\n\nIf the conversation refers to a specific event (e.g., a conference like CES) make sure it's within the context of that date. \n\nBE VERY CAREFUL TO CHOOSE REAL DATES. LOOK AT {{ $now.format('yyyy-MM-dd') }}\nto ensure the date is real (e.g., don't say Sunday January 5th when January 5th is a Monday). \n{{ $now.format('yyyy-MM-dd') }} {{ $now.toISO() }}\n\nALSO RETURN \"Meeting type\", one of:\n- readout: Alex presents findings or results to a client\n- steerco: a steering committee meeting with a client's leadership\n- kickoff: the first working meeting of a new client project\n- lunch / coffee: an in-person lunch or coffee\n- working session: an hour-long working meeting with a current client\n- check-in: a short recurring progress call with a current client\n- bd: business development or networking with someone Alex already knows\n- intro: unsolicited inbound from someone Alex does not know (cold email, LinkedIn, a Calendly link, a salesperson or vendor pitch)\n- conference: a meeting at a conference or trade show (e.g. a CES 1:1)\n- other: none of these\nAnd \"Counterpart in Europe\": true only if the thread shows the person is based in Europe or the UK."
         }
       },
-      "id": "05924ff2-3721-46a4-ac34-16ccaf93b956",
+      "id": "32ecaef9-59e3-4e22-88c0-f561c5f4d186",
       "name": "Extract with AI",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        2944,
-        1008
+        4048,
+        2416
       ]
     },
     {
@@ -290,13 +290,13 @@
         },
         "options": {}
       },
-      "id": "c35f4473-fb84-4910-9761-e65bc9e58c6b",
+      "id": "3c5854ae-91e7-4732-b6f9-5700ffab2323",
       "name": "Search Window Fields",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3296,
-        1008
+        4400,
+        2416
       ]
     },
     {
@@ -307,21 +307,21 @@
           "mode": "list",
           "value": "alex@ahbadvisors.com"
         },
+        "returnAll": true,
         "options": {
           "timeMin": "={{ DateTime.fromISO($json.searchStartDate).startOf('day').toISO() }}",
           "timeMax": "={{ DateTime.fromISO($json.searchEndDate).endOf('day').toISO() }}",
           "singleEvents": true,
           "orderBy": "startTime"
-        },
-        "returnAll": true
+        }
       },
-      "id": "9e65f61a-310b-4e82-be03-f578e1142714",
+      "id": "20429d9a-fcd6-4f9c-95f4-c825b6186c9d",
       "name": "Find Busy Events",
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1,
       "position": [
-        3520,
-        1008
+        4624,
+        2416
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -336,13 +336,13 @@
         "aggregate": "aggregateAllItemData",
         "options": {}
       },
-      "id": "991023d9-a6a2-4961-8f89-f6358d338329",
+      "id": "666ec92b-e612-4f98-8132-c04cd52475fb",
       "name": "Aggregate Busy Events",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        3744,
-        1008
+        4848,
+        2416
       ],
       "alwaysOutputData": true
     },
@@ -356,13 +356,13 @@
         },
         "options": {}
       },
-      "id": "6be024c9-711f-411e-82e6-b2850edf7966",
+      "id": "219001d5-d9de-4373-8ff9-bc5844bb7cd4",
       "name": "Writer Model (Anthropic)",
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        4272,
-        1232
+        6040,
+        2632
       ],
       "credentials": {
         "anthropicApi": {
@@ -379,13 +379,13 @@
           "systemMessage": "=You draft scheduling replies in ALEX BROWNSTEIN'S voice (a McKinsey-trained management consultant). Alex sends the reply from his own inbox and introduces his EA, Kendra, to coordinate from there.\n\nWrite a tight, warm-professional reply (Minto/pyramid: lead with the answer) proposing exactly the times from the prior phase (normally three). DO NOT CHANGE THE TIMES. If fewer than three are given, propose only those. If none are given, propose no times and ask which two or three times work for them.\n\nRULES:\n- First person AS ALEX. Sign off exactly: Best,<br>Alex  — NEVER sign as Kendra.\n- Address the recipient by their FIRST NAME (the person who sent the scheduling request in the thread, not Alex).\n- Introduce Kendra as the handoff and note she is copied, e.g. \"I'm copying my EA, Kendra (kendra@ahbadvisors.com), who will lock in the invite once you pick a time.\" Kendra is CC'd on the email.\n- Propose exactly the given times as a bulleted list, each copied word for word, time zone included (on conference days a time reads like \"1:00 PM PT (4:00 PM ET)\").\n- NEVER include a subject line in the body (this is a reply).\n- Output ONLY the email body — no preamble like \"Here's the draft\".\n\nOUTPUT FORMAT — VALID HTML BODY ONLY (this goes straight into an email):\n- <p> for paragraphs, <br> for single line breaks.\n- The times in a <ul>, each as <li><strong>...</strong></li>.\n- End with: <p>Best,<br>Alex</p>\n- No <html>/<head>/<body> wrapper, no markdown, no code fences, no asterisks.\n\nEXAMPLE (match this structure and tone exactly):\n<p>Hi Jacob,</p>\n<p>Happy to find time — here are three windows that work on my end:</p>\n<ul>\n<li><strong>Monday, July 20 — 10:30–11:00 AM ET</strong></li>\n<li><strong>Wednesday, July 22 — 1:00–1:30 PM ET</strong></li>\n<li><strong>Friday, July 24 — 2:30–3:00 PM ET</strong></li>\n</ul>\n<p>Let me know which works best. I'm copying my EA, Kendra (kendra@ahbadvisors.com), who will get the invite on the calendar from there.</p>\n<p>Best,<br>Alex</p>"
         }
       },
-      "id": "21fa5a80-a116-4516-bac3-1c4a50f03957",
+      "id": "6e7f41ef-4a5b-4d67-a626-896bca3b2707",
       "name": "Write Email Draft",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        4192,
-        1008
+        5968,
+        2416
       ]
     },
     {
@@ -399,13 +399,13 @@
         "jsonBody": "={\n  \"drafts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"body\": {{ JSON.stringify($json.output) }},\n    \"from_field\": { \"address\": \"alex@ahbadvisors.com\" },\n    \"to_fields\": [{ \"address\": \"{{ $('Flatten Messages').item.json.senderEmail }}\" }],\n    \"cc_fields\": [{ \"address\": \"kendra@ahbadvisors.com\" }],\n    \"send\": false\n  }\n}",
         "options": {}
       },
-      "id": "059d7a63-35e9-4e63-8540-c6bb352e59b4",
+      "id": "a86d7208-8c0d-4877-8eb0-37a40841a27d",
       "name": "Create Missive Draft Reply",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        4544,
-        1008
+        6320,
+        2416
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -425,15 +425,15 @@
         "text": "=<@U09M2QMJACF> - This note was drafted with alex's calendar -- please review and check it did his calendar prior to sending. \n\n{{ $('Slot Engine (Code)').item.json.summaryForEA }}\n\n{{ $('Flatten Messages').item.json.conversationWebUrl }}",
         "otherOptions": {}
       },
-      "id": "1124ec2d-728b-45a7-b30e-ea907152bbd6",
+      "id": "f628ac20-d345-4d3a-a9ac-3cafab4eddb6",
       "name": "Slack Ping Kendra",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        4992,
-        1008
+        6768,
+        2416
       ],
-      "webhookId": "71cd8b09-9086-4c94-93ff-f7a518e2bbf7",
+      "webhookId": "09b1d46c-0173-404f-948d-0d6338e26f9d",
       "credentials": {
         "slackApi": {
           "id": "DvovCyTPlCPUoL2k",
@@ -452,13 +452,13 @@
         "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"notification\": {\n      \"title\": \"Scheduling\",\n      \"body\": \"Not an email we need to reply to\"\n    },\n    \"markdown\": \"Not an email we need to reply to\"\n  }\n}",
         "options": {}
       },
-      "id": "a93555a0-a628-4ee4-8d76-72de4bd807e8",
+      "id": "186ae33f-3391-4a20-a6be-7cd9976365d9",
       "name": "Post Not-Scheduling Comment",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3008,
-        704
+        4112,
+        2112
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -478,13 +478,13 @@
         "jsonBody": "={\n  \"conversation\": {\n    \"remove_shared_labels\": [\"dcb38c89-f619-41c8-962c-07fec6852644\"]\n  }\n}",
         "options": {}
       },
-      "id": "cefdff7a-514a-4d9f-9d39-6d21fadad5da",
+      "id": "588a39d5-5742-419c-a0da-42ee09d995eb",
       "name": "Remove Scheduling Label",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3296,
-        704
+        4400,
+        2112
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -504,13 +504,13 @@
         "jsonBody": "={\n  \"conversation\": {\n    \"team\": \"62883701-3030-4bdf-8968-d4565073d1e4\",\n    \"organization\": \"\"\n  }\n}",
         "options": {}
       },
-      "id": "a0386779-34cc-4cc1-8a69-ab82f882cc63",
+      "id": "bc01c928-e0db-4bac-84f1-3f6bec646cb8",
       "name": "Move To Team Inbox",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3520,
-        704
+        4624,
+        2112
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -523,13 +523,13 @@
       "parameters": {
         "jsCode": "// [Calendar Settings] 2026-12-28 (Alex: \"she shouldn't have to dig through code\").\n// Every number and word list Alex or Kendra may tune is one row of the Settings tab\n// in the Google Sheet \"Calendar Settings\". [C8] Calendar Sheet Mirror copies that tab\n// into the n8n table Calendar Settings (columns key, value) once a day and on demand,\n// and the node 'Get Calendar Settings' reads the table. For each setting: the table's\n// value, else the old n8n variable (if one existed), else the default written here.\n// A value that can't be read keeps the default and its key goes into CS_IGNORED, so\n// the workflow can say so instead of failing silently.\nconst CS_NODE = 'Get Calendar Settings';\nconst CS_IGNORED = [];\nconst CS_VALUES = (function () {\n  const out = {};\n  let rows = [];\n  try { rows = $(CS_NODE).all().map(i => i.json || {}); } catch (e) { rows = []; }\n  const field = (r, name) => {\n    for (const k of Object.keys(r || {})) if (String(k).trim().toLowerCase() === name) return r[k];\n    return undefined;\n  };\n  for (const r of rows) {\n    const k = String(field(r, 'key') == null ? '' : field(r, 'key')).trim().toLowerCase();\n    const v = field(r, 'value');\n    if (k && v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v).trim();\n  }\n  return out;\n})();\nfunction csRaw(key, varName) {\n  if (Object.prototype.hasOwnProperty.call(CS_VALUES, key)) return CS_VALUES[key];\n  if (varName) { try { const v = $vars[varName]; if (v != null && String(v).trim() !== '') return String(v).trim(); } catch (e) {} }\n  return null;\n}\nfunction csBad(key) { if (!CS_IGNORED.includes(key)) CS_IGNORED.push(key); }\n// A number between lo and hi (\"30\", \"30 min\").\nfunction csNum(key, varName, dflt, lo, hi) {\n  const raw = csRaw(key, varName);\n  if (raw === null) return dflt;\n  const m = String(raw).replace(/,/g, '').match(/-?\\d+(\\.\\d+)?/);\n  const n = m ? Number(m[0]) : NaN;\n  if (!isFinite(n) || n < lo || n > hi) { csBad(key); return dflt; }\n  return n;\n}\n// Words separated by commas, lower-cased.\nfunction csList(key, varName, dflt) {\n  const split = s => String(s).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\n  const raw = csRaw(key, varName);\n  if (raw === null) return split(dflt);\n  const out = split(raw);\n  if (!out.length) { csBad(key); return split(dflt); }\n  return out;\n}\n// A time of day as minutes after midnight: \"10:00 AM\", \"9:30\", \"18:00\", \"6pm\", or a\n// Sheets time value (a fraction of a day).\nfunction csTime(key, dfltMin) {\n  const raw = csRaw(key, null);\n  if (raw === null) return dfltMin;\n  const s = String(raw).trim().toLowerCase();\n  let min = NaN;\n  if (/^0?\\.\\d+$/.test(s)) min = Math.round(Number(s) * 1440);\n  else {\n    const m = s.match(/^(\\d{1,2})(?::(\\d{2}))?(?::\\d{2})?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$/);\n    if (m) {\n      let h = Number(m[1]); const mm = Number(m[2] || 0); const ap = (m[3] || '').replace(/\\./g, '');\n      if (ap === 'pm' && h < 12) h += 12;\n      if (ap === 'am' && h === 12) h = 0;\n      if (h <= 24 && mm < 60) min = h * 60 + mm;\n    }\n  }\n  if (!isFinite(min) || min < 0 || min > 1440) { csBad(key); return dfltMin; }\n  return min;\n}\n// \"JFK=75, EWR=75\" -> { JFK: 75, EWR: 75 }. Any unreadable entry marks the key.\nfunction csNumMap(key, dflt) {\n  const raw = csRaw(key, null);\n  if (raw === null) return Object.assign({}, dflt);\n  const out = {};\n  let bad = false;\n  for (const part of String(raw).split(',').map(x => x.trim()).filter(Boolean)) {\n    const m = part.match(/^([A-Za-z]{3})\\s*[=:]\\s*(\\d+)\\s*(min)?$/i);\n    if (m) out[m[1].toUpperCase()] = Number(m[2]); else bad = true;\n  }\n  if (bad || !Object.keys(out).length) csBad(key);\n  return Object.keys(out).length ? out : Object.assign({}, dflt);\n}\n// \"Board meeting = STEERCO, Pitch = INTRO\" -> { 'board meeting': 'STEERCO', pitch: 'INTRO' }.\nfunction csPairs(key) {\n  const raw = csRaw(key, null);\n  if (raw === null) return {};\n  const out = {};\n  for (const part of String(raw).split(',').map(x => x.trim()).filter(Boolean)) {\n    const i = part.indexOf('=');\n    const k = i > 0 ? part.slice(0, i).trim().toLowerCase() : '';\n    const v = i > 0 ? part.slice(i + 1).trim().toUpperCase() : '';\n    if (k && /^[A-Z0-9-]+$/.test(v)) out[k] = v; else csBad(key);\n  }\n  return out;\n}\n// One line for a Slack post or EA summary; empty when every setting was read.\nfunction csIgnoredNote() {\n  return CS_IGNORED.length\n    ? 'Calendar Settings: could not read ' + CS_IGNORED.join(', ') + ', so the default was used.'\n    : '';\n}\n\n// ===== calendar-rules-engine v2 (2026-12-25) =====\n// Shared by [C1] Calendar Rule Check, [C2] Calendar Buffers and [R2c] Slot Engine.\n// Source of truth: n8n/code-nodes/calendar-rules-engine.js in alex-os-automations.\n// scripts/build-calendar-workflows.py pastes this file into each Code node; edit\n// here and rebuild, never in the n8n UI (the test checks the copies match).\n// Pure JavaScript: no n8n globals, no Luxon. Time-zone math uses Intl only.\n// The rules themselves live in the n8n Data Table \"Calendar Rules\".\n\nconst CR_TZ = 'America/New_York';\nconst CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];\nconst CR_BUFFER_OWNER = 'c2-calendar-buffers';\nconst CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way\nconst CR_DEFAULT_PRIORITY = 4;    // unclassified meetings\nconst CR_MIN_BUFFER_MIN = (typeof csNum === 'function') ? csNum('min_buffer_min', null, 5, 0, 240) : 5;      // a trimmed buffer shorter than this is skipped\n// v2 (2026-12-25): every address Alex is invited under counts as Alex, never\n// as a guest (alexander.brownstein@mastercard.com: the MCM client invites).\nconst CR_ALEX_EMAILS = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com',\n  'alexander.brownstein@mastercard.com'];\nconst CR_SELF_EMAILS = CR_ALEX_EMAILS;\nconst CR_AHB_DOMAIN = 'ahbadvisors.com';\n// Special rows in the Calendar Rules table. They are found by rule_id, never by title:\n//   DEFAULT  the type of a real meeting nothing else matched (0 before / 10 after)\n//   FLIGHT   flights, found by crFlightInfo; buffer_after_min = after landing\n//   TRAVEL   not a type: its minutes are added on top of the type's buffer when\n//            the event's location is a street address or venue (crIsInPerson)\n//   CONFERENCE  also given to a meeting inside an active Conferences window\nconst CR_DEFAULT_ID = 'DEFAULT', CR_FLIGHT_ID = 'FLIGHT', CR_TRAVEL_ID = 'TRAVEL', CR_CONFERENCE_ID = 'CONFERENCE';\nconst CR_SPECIAL_IDS = [CR_DEFAULT_ID, CR_FLIGHT_ID, CR_TRAVEL_ID, CR_CONFERENCE_ID];\n// Deliberate choice (review, 2026-12-25): buffers, title/color types and travel\n// need a real meeting (someone besides Alex invited). A solo \"Lunch\" or \"Dentist @\n// 123 Main St\" gets none. FLIGHT is the exception. Set false if Alex later wants\n// travel for his own appointments.\nconst CR_BUFFERS_NEED_GUEST = true;\n// Required columns and rows of the Calendar Rules table (table check). A missing\n// row is replaced by its seed values below and Kendra is told once a day.\nconst CR_REQUIRED_COLUMNS = ['color_ids', 'travel_included'];\nconst CR_SEED_DEFAULTS = {\n  STEERCO: { rule_id: 'STEERCO', meeting_type: 'Steerco', title_keywords: 'steerco, steering committee, steer co',\n    buffer_before_min: '30', buffer_after_min: '60', strict_buffers: 'true', day_group: 'client', important: 'true',\n    min_gap_important_min: '60', creates_buffers: 'true', priority: '3', active: 'true' },\n  FLIGHT: { rule_id: 'FLIGHT', meeting_type: 'Flight', buffer_after_min: '60', strict_buffers: 'false',\n    creates_buffers: 'true', priority: '2', active: 'true', travel_included: 'true' },\n  TRAVEL: { rule_id: 'TRAVEL', meeting_type: 'Travel (in person)', buffer_before_min: '30', buffer_after_min: '30',\n    strict_buffers: 'false', creates_buffers: 'true', priority: '4', active: 'true' },\n  DEFAULT: { rule_id: 'DEFAULT', meeting_type: 'Meeting (no type)', buffer_before_min: '0', buffer_after_min: '10',\n    strict_buffers: 'false', creates_buffers: 'true', priority: '4', active: 'true' }\n};\n// Flight minutes (Alex, 2026-12-25). Travel to the departure airport, then time\n// at the airport (domestic or international, by the arrival airport).\nconst CR_AIRPORT_TRAVEL = (typeof csNumMap === 'function') ? csNumMap('airport_travel_min', { JFK: 75, EWR: 75, LGA: 30 }) : { JFK: 75, EWR: 75, LGA: 30 };\nconst CR_AIRPORT_TRAVEL_OTHER = (typeof csNum === 'function') ? csNum('airport_travel_other_min', null, 45, 0, 600) : 45;\nconst CR_AIRPORT_TRAVEL_UNKNOWN = (typeof csNum === 'function') ? csNum('airport_travel_unknown_min', null, 75, 0, 600) : 75;\nconst CR_AT_AIRPORT = (typeof csNum === 'function')\n  ? { domestic: csNum('at_airport_domestic_min', null, 90, 0, 600), international: csNum('at_airport_international_min', null, 150, 0, 600) }\n  : { domestic: 90, international: 150 };\n// US airports (top ~60 plus every NYC-area field). An arrival code not on this\n// list is international; an arrival that cannot be read at all counts as domestic.\nconst CR_US_AIRPORTS = ('ATL DFW DEN ORD LAX JFK CLT LAS MCO MIA PHX SEA SFO EWR IAH BOS FLL MSP LGA DTW ' +\n  'PHL SLC BWI DCA SAN IAD TPA BNA AUS MDW HNL DAL PDX STL RDU HOU SMF MSY SJC SNA MCI OAK SAT RSW ' +\n  'CLE IND PIT CVG CMH PBI JAX OGG BDL ANC BUR ONT ABQ OMA MKE RIC CHS SAV BUF ALB SYR PVD MEM BOI ' +\n  'TUS ELP OKC SDF PSP SRQ MYR PWM BTV ACK MVY EGE ASE KOA LIH HPN ISP SWF TEB FRG').split(' ');\n// Airport or city names that may stand in for a code (\"Flight to San Antonio\",\n// location \"Kennedy Intl JFK\"). Only used when no code is found.\nconst CR_AIRPORT_NAMES = [\n  ['kennedy', 'JFK'], ['laguardia', 'LGA'], ['la guardia', 'LGA'], ['newark', 'EWR'], ['new york', 'JFK'],\n  ['las vegas', 'LAS'], ['vegas', 'LAS'], ['los angeles', 'LAX'], ['san francisco', 'SFO'], ['chicago', 'ORD'],\n  ['boston', 'BOS'], ['miami', 'MIA'], ['fort lauderdale', 'FLL'], ['orlando', 'MCO'], ['atlanta', 'ATL'],\n  ['dallas', 'DFW'], ['houston', 'IAH'], ['austin', 'AUS'], ['san antonio', 'SAT'], ['denver', 'DEN'],\n  ['seattle', 'SEA'], ['washington', 'DCA'], ['philadelphia', 'PHL'], ['phoenix', 'PHX'], ['san diego', 'SAN'],\n  ['nashville', 'BNA'], ['charlotte', 'CLT'], ['detroit', 'DTW'], ['minneapolis', 'MSP'], ['tampa', 'TPA'],\n  ['new orleans', 'MSY'], ['salt lake', 'SLC'], ['portland', 'PDX'], ['baltimore', 'BWI'], ['honolulu', 'HNL'],\n  ['palm beach', 'PBI'], ['nantucket', 'ACK'], [\"martha's vineyard\", 'MVY'], ['westchester', 'HPN'],\n  ['white plains', 'HPN'], ['aspen', 'ASE'], ['palm springs', 'PSP']\n];\n\nconst crFmtParts = new Intl.DateTimeFormat('en-US', {\n  timeZone: CR_TZ, year: 'numeric', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23'\n});\n\nfunction crParts(ms) {\n  const out = {};\n  for (const p of crFmtParts.formatToParts(new Date(ms))) out[p.type] = p.value;\n  const h = parseInt(out.hour, 10) % 24;\n  const wdName = out.weekday;\n  return {\n    y: parseInt(out.year, 10), mo: parseInt(out.month, 10), d: parseInt(out.day, 10),\n    h, mi: parseInt(out.minute, 10), wdName, wd: CR_DAY_NAMES.indexOf(wdName) + 1\n  };\n}\n\nfunction crPad(n) { return String(n).padStart(2, '0'); }\nfunction crDayKey(ms) { const p = crParts(ms); return p.y + '-' + crPad(p.mo) + '-' + crPad(p.d); }\nfunction crMinOfDay(ms) { const p = crParts(ms); return p.h * 60 + p.mi; }\n\n// ET wall-clock time -> epoch ms (DST-correct; a few passes settle the offset).\nfunction crWallToMs(y, mo, d, h, mi) {\n  const asUtc = Date.UTC(y, mo - 1, d, h, mi || 0);\n  let guess = asUtc;\n  for (let i = 0; i < 3; i++) {\n    const p = crParts(guess);\n    const shown = Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi);\n    const next = guess + (asUtc - shown);\n    if (next === guess) break;\n    guess = next;\n  }\n  return guess;\n}\nfunction crMinToMs(dayMs, minOfDay) {\n  const p = crParts(dayMs);\n  return crWallToMs(p.y, p.mo, p.d, Math.floor(minOfDay / 60), minOfDay % 60);\n}\n\nfunction crFmtTime(ms) {\n  const p = crParts(ms);\n  const h12 = p.h % 12 === 0 ? 12 : p.h % 12;\n  return h12 + ':' + crPad(p.mi) + ' ' + (p.h < 12 ? 'AM' : 'PM');\n}\nfunction crFmtDay(ms) { const p = crParts(ms); return p.wdName + ' ' + p.mo + '/' + p.d; }\n\nfunction crParseHHMM(s) {\n  const m = /^\\s*(\\d{1,2}):(\\d{2})\\s*$/.exec(String(s == null ? '' : s));\n  if (!m) return null;\n  const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);\n  if (h > 23 || mi > 59) return null;\n  return h * 60 + mi;\n}\nfunction crSplitList(s) {\n  return String(s == null ? '' : s).split(/[,;|]/).map(x => x.trim().toLowerCase()).filter(Boolean);\n}\nfunction crBool(v) {\n  if (v === true || v === 1) return true;\n  return ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\n}\nfunction crNum(v, dflt) {\n  if (v === null || v === undefined || String(v).trim() === '') return dflt;\n  const n = Number(v);\n  return isFinite(n) ? n : dflt;\n}\nfunction crDayList(s) {\n  const out = [];\n  for (const x of crSplitList(s)) {\n    const name = x.slice(0, 3);\n    const idx = CR_DAY_NAMES.findIndex(d => d.toLowerCase() === name);\n    if (idx >= 0 && !out.includes(CR_DAY_NAMES[idx])) out.push(CR_DAY_NAMES[idx]);\n  }\n  return out;\n}\n\n// Data Table rows -> active, normalized rules. Location-specific rows first, so\n// \"Coffee at Gotham\" beats plain \"Coffee\"; then priority (lower wins), then id.\n// v2: a row also counts when it has only colors (color_ids) or is one of the\n// special rows (DEFAULT, FLIGHT, TRAVEL), which match by rule_id, not by title.\n// Table check (v2): rules.tableProblems lists what Kendra should fix; missing\n// required rows are filled from CR_SEED_DEFAULTS. An empty or unreadable table\n// still gives no rules (callers stop, as in v1).\nfunction crNormalizeRules(rows) {\n  const rules = [];\n  const problems = [];\n  const real = (rows || []).filter(r => r && !r.error && String(r.rule_id || '').trim());\n  if (real.length) {\n    const cols = new Set();\n    for (const r of real) for (const k of Object.keys(r)) cols.add(k);\n    const missingCols = CR_REQUIRED_COLUMNS.filter(c => !cols.has(c));\n    if (missingCols.length) problems.push('Calendar Rules is missing the column(s) ' + missingCols.join(', ') + '.');\n    const ids = new Set(real.map(r => String(r.rule_id).trim().toUpperCase()));\n    rows = (rows || []).slice();\n    for (const id of Object.keys(CR_SEED_DEFAULTS)) {\n      if (ids.has(id)) continue;\n      problems.push('Calendar Rules has no ' + id + ' row; the built-in values are used until it is added.');\n      rows.push(CR_SEED_DEFAULTS[id]);\n    }\n  }\n  for (const r of (rows || [])) {\n    if (!r || !crBool(r.active)) continue;\n    const keywords = crSplitList(r.title_keywords);\n    const colorTokens = crSplitList(r.color_ids);\n    const colorIds = colorTokens.filter(c => /^(?:[1-9]|1[01])$/.test(c));\n    const badColors = colorTokens.filter(c => colorIds.indexOf(c) < 0);\n    const rid = String(r.rule_id || '').trim();\n    if (badColors.length) problems.push('Calendar Rules row ' + (rid || '?') + ': color_ids \"' + badColors.join(', ') +\n      '\" is not a Google color number (1 to 11, no leading zero); it is ignored.');\n    const special = CR_SPECIAL_IDS.includes(rid.toUpperCase());\n    if (!keywords.length && !colorIds.length && !special) continue;\n    rules.push({\n      id: rid || keywords[0] || ('COLOR-' + colorIds.join('-')),\n      type: String(r.meeting_type || '').trim() || rid || keywords[0] || 'Meeting',\n      keywords,\n      colorIds,\n      travelIncluded: crBool(r.travel_included),\n      locationKeywords: crSplitList(r.location_keywords),\n      before: Math.max(0, crNum(r.buffer_before_min, 0)),\n      after: Math.max(0, crNum(r.buffer_after_min, 0)),\n      strict: crBool(r.strict_buffers),\n      minDuration: crNum(r.min_duration_min, 0),\n      preferredDays: crDayList(r.preferred_days),\n      allowedDays: crDayList(r.allowed_days),\n      earliest: crParseHHMM(r.earliest_start),\n      latest: crParseHHMM(r.latest_start),\n      preferredStart: crParseHHMM(r.preferred_start),\n      dayGroup: String(r.day_group || '').trim().toLowerCase(),\n      important: crBool(r.important),\n      minGapImportant: crNum(r.min_gap_important_min, 0),\n      notSameDayAs: crSplitList(r.not_same_day_as),\n      createsBuffers: crBool(r.creates_buffers),\n      priority: crNum(r.priority, CR_DEFAULT_PRIORITY),\n      exceptions: String(r.exceptions || '').trim()\n    });\n  }\n  rules.sort((a, b) =>\n    (b.locationKeywords.length > 0) - (a.locationKeywords.length > 0) ||\n    a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));\n  rules.tableProblems = problems;\n  return rules;\n}\n\n// Kendra's table-check DM, at most once per ET day (store: workflow static data).\nfunction crTableDm(rules, store, now, who) {\n  const probs = ((rules && rules.tableProblems) || []).concat((rules && rules.conferenceProblems) || []);\n  if (!probs.length || !store) return '';\n  const day = crDayKey(now);\n  if (store.crTableDay === day) return '';\n  store.crTableDay = day;\n  return ':warning: *' + who + '*: the rules tables need a fix (shown once a day):\\n' +\n    probs.map(p => '• ' + p).join('\\n');\n}\n\nfunction crEscape(s) { return s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&'); }\n// Whole-word match, optional plural \"s\": \"readout\" matches \"Readouts (Alex | Todd)\",\n// \"bd\" does not match \"bdx\".\nfunction crKeywordMatch(text, kw) {\n  const re = new RegExp('(^|[^a-z0-9])' + crEscape(kw) + 's?(?=$|[^a-z0-9])', 'i');\n  return re.test(String(text || ''));\n}\n\nfunction crRuleByType(rules, type) {\n  const t = String(type || '').trim().toLowerCase();\n  if (!t) return null;\n  return rules.find(r => r.type.toLowerCase() === t || r.id.toLowerCase() === t) || null;\n}\n\nfunction crPriv(ev) { return (ev && ev.extendedProperties && ev.extendedProperties.private) || {}; }\n\nfunction crSpecial(rules, id) { return (rules || []).find(r => r.id.toUpperCase() === id) || null; }\n\n// People on the invite other than Alex (rooms and other resources do not count).\nfunction crGuests(ev) {\n  return ((ev && ev.attendees) || []).filter(a => a && !a.resource && a.self !== true &&\n    !CR_ALEX_EMAILS.includes(String(a.email || '').toLowerCase()));\n}\nfunction crIsOutside(a) {\n  const e = String((a && a.email) || '').toLowerCase();\n  return !!e && !e.endsWith('@' + CR_AHB_DOMAIN);\n}\n// Google event types that are never meetings (Out of office, Focus time, ...).\nfunction crIsSpecialEventType(ev) {\n  return ['outOfOffice', 'focusTime', 'workingLocation', 'birthday'].includes(String((ev && ev.eventType) || ''));\n}\n// A real meeting: someone besides Alex is invited and it is a normal event.\n// (Timed, busy and not declined by Alex are checked by crIsLive.)\nfunction crIsRealMeeting(ev) {\n  return !!ev && !crIsSpecialEventType(ev) && crGuests(ev).length > 0;\n}\n\n// ---- In person? (v2) -------------------------------------------------------\n// Conservative: true only for a street address or a named kind of venue, and\n// never when the location also looks like a video link, phone number or URL.\nconst CR_VIRTUAL_RE = /(https?:\\/\\/|www\\.|zoom|meet\\.google|google meet|hangouts?\\b|\\bteams\\b|webex|gotomeeting|go to meeting|bluejeans|whereby|skype|facetime|\\bslack\\b|huddle|discord|riverside|streamyard|\\bphone\\b|\\bcall\\b|\\bdial|\\btel:|\\bvirtual\\b|\\bonline\\b|\\bremote\\b|\\bvideo\\b|\\btbd\\b|\\btba\\b)/i;\nconst CR_URLISH_RE = /\\b[a-z0-9-]+\\.(?:com|io|net|org|us|co|ai|app|me|ly)(?:\\/|\\b)/i;\nconst CR_STREET_SUFFIX = '(?:st|street|ave|avenue|av|blvd|boulevard|rd|road|dr|drive|ln|lane|pl|place|way|sq|square|ct|court|pkwy|parkway|hwy|highway|plaza|ter|terrace|row|broadway|bowery|yards|cent(?:er|re)|circle|wharf|pier|loop)';\nconst CR_STREET_RE = new RegExp('\\\\b\\\\d{1,6}[a-z]?\\\\s+(?:(?:[nsew]|north|south|east|west)\\\\.?\\\\s+)?(?:[a-z0-9\\'.&-]+\\\\s+){0,4}' + CR_STREET_SUFFIX + '\\\\b', 'i');\nconst CR_ORDINAL_STREET_RE = /\\b\\d{1,3}(?:st|nd|rd|th)\\s+(?:st|street|ave|avenue)\\b/i;\n// \"Park Ave & 59th\", \"5th Ave and 42nd St\"\nconst CR_CORNER_RE = /\\b(?:ave|avenue|st|street|blvd|broadway)\\b\\.?\\s*(?:&|and|@)\\s*(?:\\d{1,3}(?:st|nd|rd|th)|[a-z]+\\s+(?:ave|avenue|st|street))\\b/i;\n// Non-US forms with the street word first: \"Av. Apoquindo 4700\", \"Calle de Alcalá 42\", \"Rue de Rivoli 10\"\nconst CR_STREET_FIRST_RE = /(?:^|[\\s,])(?:av|avda|avenida|calle|carrer|rua|rue|via|viale|piazza|plaza|paseo|boulevard|bd|quai|allée|allee)\\.?\\s+(?:(?:de|del|de la|de los|du|des|di|da|do)\\s+)?[A-Za-zÀ-ÿ'.-]+(?:\\s+[A-Za-zÀ-ÿ'.-]+){0,3}\\s+\\d{1,5}\\b/i;\nconst CR_GERMAN_STREET_RE = /\\b[A-Za-zÀ-ÿ-]+(?:straße|strasse|str\\.|gasse|platz|weg)\\s*\\d{1,5}\\b/i;\nconst CR_ZIP_RE = /\\b[A-Z]{2}\\s+\\d{5}(?:-\\d{4})?\\b/;\nconst CR_UK_POSTCODE_RE = /\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s+\\d[A-Z]{2}\\b/;\nconst CR_VENUE_RE = /\\b(?:restaurant|hotel|caf[eé]|coffee shop|bistro|brasserie|trattoria|tavern|bar|pub|club|clubhouse|resort|casino|convention cent(?:er|re)|expo|venue|hq|headquarters|studio|gym|clinic|hospital|museum|theat(?:er|re)|gallery|arena|stadium)\\b/i;\n// Named places Alex goes to (Grand Central, Hudson Yards, the Las Vegas hotels).\nconst CR_NAMED_VENUE_RE = /\\b(?:grand central|hudson yards|world trade cent(?:er|re)|rockefeller cent(?:er|re)|lvcc|las vegas convention cent(?:er|re)|aria|wynn|encore|venetian|palazzo|bellagio|cosmopolitan|fontainebleau|resorts world|caesars palace|mandalay bay|mgm grand)\\b/i;\nfunction crIsVirtual(location) {\n  const loc = String(location == null ? '' : location);\n  if (CR_VIRTUAL_RE.test(loc) || CR_URLISH_RE.test(loc)) return true;\n  const digitRuns = loc.match(/[+(]?\\d[\\d\\s().-]{6,}\\d/g) || [];\n  return digitRuns.some(r => r.replace(/\\D/g, '').length >= 10);   // a phone number\n}\nfunction crIsInPerson(location) {\n  const loc = String(location == null ? '' : location).trim();\n  if (!loc || crIsVirtual(loc)) return false;\n  return CR_STREET_RE.test(loc) || CR_ORDINAL_STREET_RE.test(loc) || CR_CORNER_RE.test(loc) ||\n    CR_STREET_FIRST_RE.test(loc) || CR_GERMAN_STREET_RE.test(loc) || CR_ZIP_RE.test(loc) ||\n    CR_UK_POSTCODE_RE.test(loc) || CR_VENUE_RE.test(loc) || CR_NAMED_VENUE_RE.test(loc);\n}\n\n// ---- Flights (v2) ----------------------------------------------------------\n// Recognizes Vimcal titles (\"✈️ Flight DL 607 | JFK to LAS\", \"✈️ Flight | JFK to\n// SCL | LA0533\") and Gmail-style titles (\"Flight to San Antonio (DL 1166)\", with\n// the departure airport in the location, e.g. \"Kennedy Intl JFK\"). A flight needs\n// a flight number, a ✈ or a \"Flight to / Flight: / Flight |\" lead, AND a known\n// airport or city; a planning word (review, plan, risk, prep, call) vetoes it.\nconst CR_NON_US_AIRPORTS = ('SCL PUQ LHR LGW STN LCY CDG ORY AMS FRA MUC ZRH GVA MAD BCN LIS FCO MXP DUB ' +\n  'CPH ARN OSL HEL BRU VIE IST DXB DOH AUH TLV CAI JNB CPT NBO HKG NRT HND ICN PEK PVG SIN BKK SYD MEL ' +\n  'AKL DEL BOM YYZ YUL YVR YYC MEX CUN SJD GRU GIG EZE LIM BOG MDE UIO PTY SJO LIR NAS MBJ PUJ SXM ' +\n  'AUA BGI KIN GCM BDA HAV EDI MAN ATH BER NCE').split(' ');\nconst CR_INTL_CITIES = [['santiago', 'SCL'], ['punta arenas', 'PUQ'], ['london', 'LHR'], ['paris', 'CDG'],\n  ['amsterdam', 'AMS'], ['frankfurt', 'FRA'], ['munich', 'MUC'], ['zurich', 'ZRH'], ['geneva', 'GVA'],\n  ['madrid', 'MAD'], ['barcelona', 'BCN'], ['lisbon', 'LIS'], ['rome', 'FCO'], ['milan', 'MXP'], ['dublin', 'DUB'],\n  ['copenhagen', 'CPH'], ['stockholm', 'ARN'], ['brussels', 'BRU'], ['vienna', 'VIE'], ['istanbul', 'IST'],\n  ['dubai', 'DXB'], ['tel aviv', 'TLV'], ['hong kong', 'HKG'], ['tokyo', 'NRT'], ['seoul', 'ICN'],\n  ['singapore', 'SIN'], ['sydney', 'SYD'], ['toronto', 'YYZ'], ['montreal', 'YUL'], ['vancouver', 'YVR'],\n  ['mexico city', 'MEX'], ['cancun', 'CUN'], ['cabo', 'SJD'], ['sao paulo', 'GRU'], ['são paulo', 'GRU'],\n  ['buenos aires', 'EZE'], ['lima', 'LIM'], ['bogota', 'BOG'], ['edinburgh', 'EDI'], ['athens', 'ATH'],\n  ['berlin', 'BER'], ['nice', 'NCE'], ['cannes', 'NCE'],\n  ['abu dhabi', 'AUH'], ['doha', 'DOH'], ['qatar', 'DOH']];\nconst CR_US_EXTRA = ('NYC WAS CHI SJU BQN PSE STT STX GUM SPN PPG HPN ISP SWF FRG TEB MMU ' +\n  'DSM LIT TUL ICT GSP GSO CAE BHM HSV JAN LEX TYS CHA XNA SGF FAT RNO GEG SBA MRY LGB PSC BIL BZN JAC MSN GRR FNT ' +\n  'ROC ORF PHF ILM AVL MHT ECP PNS VPS TLH DAB MLB GNV HHH').split(' ');\nconst CR_US_SET = CR_US_AIRPORTS.concat(CR_US_EXTRA);\nconst CR_ALL_AIRPORTS = CR_US_SET.concat(CR_NON_US_AIRPORTS);\nconst CR_CITY_MAP = CR_AIRPORT_NAMES.concat([['la', 'LAX'], ['l.a.', 'LAX'], ['dc', 'DCA'], ['nyc', 'JFK'],\n  ['san juan', 'SJU'], ['st. thomas', 'STT'], ['st thomas', 'STT']]).concat(CR_INTL_CITIES);\nconst CR_AIRLINE_NAMES = 'united|delta|american|jetblue|jet blue|alaska|southwest|spirit|frontier|hawaiian|sun country|' +\n  'latam|lan|british airways|virgin atlantic|air france|klm|lufthansa|iberia|emirates|qatar|aer lingus|swiss|' +\n  'air canada|aeromexico|avianca|copa|tap|turkish|etihad|cathay|singapore airlines|ana|jal|qantas';\n// Airline codes (IATA), so \"Lunch at 3\" or \"Q1 2027\" never read as a flight number.\nconst CR_AIRLINE_CODES = 'DL|UA|AA|B6|AS|WN|NK|F9|HA|SY|G4|MX|XP|LA|BA|VS|AF|KL|LH|IB|EK|QR|EI|LX|AC|AM|AV|CM|TP|TK|EY|CX|SQ|NH|JL|QF|LY|AZ|SK|AY|OS|SN|JJ|AR|UX|VY|FR|U2|WS';\nconst CR_FLIGHT_NUM_RE = new RegExp('\\\\b(?:(?:' + CR_AIRLINE_CODES + ')\\\\s?\\\\d{1,4}|(?:' + CR_AIRLINE_NAMES + ')\\\\s+\\\\d{1,4})\\\\b', 'i');\nconst CR_ROUTE_RE = /\\b([a-z]{3})\\s*(?:to|-|–|—|→|>|\\/)\\s*([a-z]{3})\\b/i;\nconst CR_FLIGHT_LEAD_RE = /\\bflight\\s*(?:to\\b|:|\\|)/i;\nconst CR_TO_PLACE_RE = /\\bflight\\s+to\\s+([^()|,\\[\\]]+)/i;\nconst CR_FLIGHT_VETO_RE = /\\b(?:review|plan|planning|risk|prep|call)\\b/i;\nfunction crCityIn(text) {\n  const low = ' ' + String(text || '').toLowerCase().replace(/[^a-zà-ÿ.' ]+/g, ' ') + ' ';\n  let best = '', bestLen = 0;\n  for (const [name, code] of CR_CITY_MAP) {\n    if (low.includes(' ' + name + ' ') && name.length > bestLen) { best = code; bestLen = name.length; }\n  }\n  return best;\n}\nfunction crAirportCode(text) {\n  const t = String(text || '');\n  const upper = (t.match(/\\b[A-Z]{3}\\b/g) || []).filter(c => CR_ALL_AIRPORTS.includes(c));\n  if (upper.length) return upper[upper.length - 1];\n  return crCityIn(t);   // lower-case codes are not read: \"the\" would be Athens\n}\nfunction crIsUS(code) { return CR_US_SET.includes(code); }\nfunction crFlightInfo(ev) {\n  if (!ev) return null;\n  const title = String(ev.summary || ''), loc = String(ev.location || '');\n  if (CR_FLIGHT_VETO_RE.test(title)) return null;\n  const lead = /✈/.test(title) || CR_FLIGHT_LEAD_RE.test(title) || CR_FLIGHT_NUM_RE.test(title);\n  if (!lead) return null;\n  let route = CR_ROUTE_RE.exec(title);\n  if (route && !(CR_ALL_AIRPORTS.includes(route[1].toUpperCase()) && CR_ALL_AIRPORTS.includes(route[2].toUpperCase()))) route = null;\n  const toPlace = CR_TO_PLACE_RE.exec(title);\n  const known = route || crAirportCode(title) || crAirportCode(loc);\n  // An airport we don't know: a ✈ or a flight number still makes it a flight, planned\n  // the long way (75 min to the airport, international time there) and flagged.\n  const strong = /✈/.test(title) || CR_FLIGHT_NUM_RE.test(title);\n  if (!known && !strong) return null;\n  if (!known) return { dep: '', arr: '', scope: 'international', toAirport: CR_AIRPORT_TRAVEL_UNKNOWN,\n    atAirport: CR_AT_AIRPORT.international, flags: ['airport not recognized, so the longest buffers are used ' +\n    '(' + CR_AIRPORT_TRAVEL_UNKNOWN + ' min to the airport, ' + CR_AT_AIRPORT.international + ' min there); add it to the airport list'] };\n  let dep = route ? route[1].toUpperCase() : crAirportCode(loc);\n  let arr = route ? route[2].toUpperCase() : (toPlace ? crAirportCode(toPlace[1]) : '');\n  const flags = [];\n  if (dep && arr && dep === arr) { flags.push('departure and arrival read as the same airport (' + dep + ')'); dep = ''; }\n  let toAirport;\n  if (!dep) { toAirport = CR_AIRPORT_TRAVEL_UNKNOWN; flags.push('departure airport not found, so ' + toAirport + ' min to the airport is assumed'); }\n  else toAirport = CR_AIRPORT_TRAVEL[dep] || CR_AIRPORT_TRAVEL_OTHER;\n  let scope;\n  if ((dep && !crIsUS(dep)) || (arr && !crIsUS(arr))) scope = 'international';\n  else if (!arr) { scope = 'domestic'; flags.push('arrival airport not found, so a domestic flight is assumed'); }\n  else scope = 'domestic';\n  return { dep, arr, scope, toAirport, atAirport: CR_AT_AIRPORT[scope], flags };\n}\n\n// ---- Conferences (v2) ------------------------------------------------------\n// Rows of the n8n Data Table \"Conferences\" (name, city, venues, start_date,\n// end_date, timezone, active). timezone is an IANA name (America/Chicago); the\n// dates are days in that zone. A row that cannot be read is listed in\n// rules.conferenceProblems.\nfunction crNormalizeConferences(rows, problems) {\n  const out = [];\n  const isDay = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s);\n  for (const r of (rows || [])) {\n    if (!r || r.error || !crBool(r.active)) continue;\n    const start = String(r.start_date || '').trim().slice(0, 10), end = String(r.end_date || '').trim().slice(0, 10);\n    const name = String(r.name || '').trim();\n    if (!isDay(start) || !isDay(end) || end < start || (!String(r.city || '').trim() && !String(r.venues || '').trim())) {\n      if (problems) problems.push('Conferences row \"' + (name || '?') + '\" could not be read (dates must be YYYY-MM-DD, ' +\n        'end on or after start, and it needs a city or venues); it is ignored.');\n      continue;\n    }\n    let timezone = String(r.timezone || '').trim();\n    if (timezone) {\n      try { new Intl.DateTimeFormat('en-CA', { timeZone: timezone }); } catch (e) {\n        if (problems) problems.push('Conferences row \"' + name + '\" has timezone \"' + timezone + '\", which is not a ' +\n          'time zone name (use one like America/Chicago); the event\\'s own time zone is used instead.');\n        timezone = '';\n      }\n    }\n    out.push({ name, city: String(r.city || '').trim().toLowerCase(), venues: crSplitList(r.venues), start, end, timezone });\n  }\n  return out;\n}\n// Attach the Conferences rows to the normalized rules, so every caller of\n// crClassify sees them without a new argument.\nfunction crWithConferences(rules, rows) {\n  rules.conferenceProblems = [];\n  rules.conferences = crNormalizeConferences(rows, rules.conferenceProblems);\n  return rules;\n}\nfunction crWholeWord(text, phrase) {\n  if (!phrase) return false;\n  return new RegExp('(^|[^a-z0-9])' + crEscape(String(phrase).toLowerCase()) + '(?=$|[^a-z0-9])').test(String(text || '').toLowerCase());\n}\n// The day of an event in the conference's time zone when the row gives one,\n// else the event's own time zone (a CES meeting is judged in Vegas time).\nfunction crLocalDay(ev, ms, zone) {\n  const tz = zone || (ev && ev.start && ev.start.timeZone) || CR_TZ;\n  try {\n    const f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });\n    return f.format(new Date(ms));\n  } catch (e) { return crDayKey(ms); }\n}\nfunction crConferenceFor(ev, rules) {\n  const confs = (rules && rules.conferences) || [];\n  if (!confs.length) return null;\n  const t = crEventMs(ev);\n  if (!t || !crGuests(ev).some(crIsOutside)) return null;\n  const loc = String(ev.location || '');\n  if (!loc.trim() || crIsVirtual(loc)) return null;\n  return confs.find(c => {\n    const day = crLocalDay(ev, t.s, c.timezone);\n    return day >= c.start && day <= c.end &&\n      (crWholeWord(loc, c.city) || crWholeWord(loc, c.name) || c.venues.some(v => crWholeWord(loc, v)));\n  }) || null;\n}\n\n// Title words that mean \"not the meeting itself\": a prep, a dry run, an internal\n// pre-meeting. They veto title-keyword types only; a saved type or color wins.\nconst CR_KEYWORD_VETO_RE = /\\b(?:prep|dry[\\s-]run|internal|pre-read|rehearsal)\\b/i;\nconst CR_IN_PERSON_TYPES = ['LUNCH', 'COFFEE', 'COFFEE-GOTHAM'];   // \"virtual\" vetoes these too\n// Types that apply to Alex's own (solo) events. Every other type needs a guest.\nconst CR_SOLO_TYPES = ['BRADFORD', CR_FLIGHT_ID];\n\n// Meeting type, most specific first (v2, Alex 2026-12-25):\n//   1. the private property aosMeetingType (an exact rule_id)\n//   2. the event's Google color (color_ids)\n//   3. a flight (crFlightInfo), when the FLIGHT row is active\n//   4. title keywords (location-specific rows first, then priority), unless a\n//      qualifier (prep, dry run, internal, pre-read, rehearsal) vetoes them\n//   5. inside an active Conferences window -> CONFERENCE\n//   6. DEFAULT, for a real meeting nothing else matched\n// TRAVEL is never a type. location_keywords match the location field only.\nfunction crClassify(ev, rules) {\n  if (!ev) return null;\n  rules = rules || [];\n  const title = String(ev.summary || '');\n  const loc = String(ev.location || '');\n  const typed = rules.filter(r => r.id.toUpperCase() !== CR_TRAVEL_ID);\n  const locOk = r => !r.locationKeywords.length || r.locationKeywords.some(k => crKeywordMatch(loc, k));\n  const saved = String(crPriv(ev).aosMeetingType || '').trim().toLowerCase();\n  if (saved) {\n    const r = typed.find(x => x.id.toLowerCase() === saved);\n    if (r) return r;\n  }\n  const color = String(ev.colorId == null ? '' : ev.colorId).trim();\n  if (color) {\n    const r = typed.find(x => x.colorIds.includes(color) && locOk(x));\n    if (r) return r;\n  }\n  const flight = crSpecial(rules, CR_FLIGHT_ID);\n  if (flight && crFlightInfo(ev)) return flight;\n  const veto = CR_KEYWORD_VETO_RE.test(title);\n  const virtual = /\\bvirtual\\b/i.test(title) || crIsVirtual(loc);\n  for (const r of typed) {\n    if (veto || !r.keywords.length || !r.keywords.some(k => crKeywordMatch(title, k))) continue;\n    if (!locOk(r)) continue;\n    if (virtual && CR_IN_PERSON_TYPES.includes(r.id.toUpperCase())) continue;\n    return r;\n  }\n  const conf = crSpecial(rules, CR_CONFERENCE_ID);\n  if (conf && crConferenceFor(ev, rules)) return conf;\n  const dflt = crSpecial(rules, CR_DEFAULT_ID);\n  if (dflt && crIsRealMeeting(ev)) return dflt;\n  return null;\n}\nfunction crIsBufferEvent(ev) { return crPriv(ev).aosBufferOwner === CR_BUFFER_OWNER; }\n\n// Reclaim's own Decompress/Travel blocks are buffers already, never intruders.\n// Exact strings, as in R2c/R2d before this build: a real meeting that merely\n// mentions Reclaim (e.g. booked through a Reclaim link) must stay busy.\nconst CR_RECLAIM_MARKS = ['This AI-powered event was created by Reclaim.ai', 'This event was created by Reclaim'];\nfunction crIsReclaimNoise(ev) {\n  const title = String((ev && ev.summary) || '').toLowerCase();\n  const bare = title.replace(/[^a-z ]/g, ' ').trim();\n  const desc = String((ev && ev.description) || '');\n  return title.includes('decompress') || bare === 'travel' ||\n    CR_RECLAIM_MARKS.some(m => desc.includes(m)) || String((ev && ev.id) || '').startsWith('reclaim0') ||\n    desc.includes(CR_TASK_DETAIL);\n}\n// Reclaim task blocks (\"Only you can see this Task's event details.\"): placeholders,\n// not meetings. C1 and the R2c slot engine both ignore them, so they agree.\nconst CR_TASK_DETAIL = \"Only you can see this Task's event details.\";\n\nfunction crEventMs(ev) {\n  if (!ev || !ev.start || !ev.end || !ev.start.dateTime || !ev.end.dateTime) return null;\n  const s = new Date(ev.start.dateTime).getTime();\n  const e = new Date(ev.end.dateTime).getTime();\n  if (!isFinite(s) || !isFinite(e) || e <= s) return null;\n  return { s, e };\n}\n\n// A real, timed, busy, not-declined event on Alex's calendar.\nfunction crIsLive(ev) {\n  if (!ev || ev.status === 'cancelled' || ev.transparency === 'transparent') return false;\n  if (!crEventMs(ev)) return false;\n  // Alex can be invited under several addresses: declined only when one of\n  // them declined and none of them accepted.\n  const mine = (ev.attendees || []).filter(a => a && (a.self === true ||\n    CR_ALEX_EMAILS.includes(String(a.email || '').toLowerCase())));\n  if (mine.some(a => a.responseStatus === 'declined') && !mine.some(a => a.responseStatus === 'accepted')) return false;\n  return true;\n}\n\nfunction crYields(rule) { return !!rule && rule.priority >= CR_YIELD_PRIORITY; }\n\n// Events that matter to the rules: live, not ours, not Reclaim's, one copy each.\nfunction crMeetings(events, rules) {\n  const seen = {};\n  const out = [];\n  for (const ev of (events || [])) {\n    if (!crIsLive(ev) || crIsBufferEvent(ev) || crIsReclaimNoise(ev)) continue;\n    const t = crEventMs(ev);\n    const dupKey = String(ev.summary || '') + '|' + t.s + '|' + t.e;\n    if (seen[dupKey]) continue;\n    seen[dupKey] = true;\n    const rule = crClassify(ev, rules);\n    out.push({ ev, id: ev.id || dupKey, title: ev.summary || '(no title)', s: t.s, e: t.e,\n      rule, priority: rule ? rule.priority : CR_DEFAULT_PRIORITY, day: crDayKey(t.s) });\n  }\n  out.sort((a, b) => a.s - b.s);\n  return out;\n}\n\nfunction crLabel(m) { return (m.rule ? m.rule.type : 'Meeting') + ' \"' + m.title + '\"'; }\n\n// Check every meeting in `events`. Overlaps (double-bookings) are left to\n// [R2d] Detect Conflicting Events so Kendra is not told twice.\n// opts.focusId: keep only violations that involve this event.\nfunction crCheck(events, rules, opts) {\n  opts = opts || {};\n  const ms = crMeetings(events, rules);\n  const v = [];\n  const add = (code, subj, other, text, fix) => {\n    v.push({\n      key: [code, subj.rule ? subj.rule.id : '', subj.id, subj.s, other ? other.id : '', other ? other.s : ''].join('|'),\n      code, ruleId: subj.rule ? subj.rule.id : '', subjectId: subj.id, subjectTitle: subj.title,\n      subjectType: subj.rule ? subj.rule.type : '', subjectStart: subj.s, subjectEnd: subj.e,\n      subjectLink: subj.ev.htmlLink || '', otherId: other ? other.id : '', otherTitle: other ? other.title : '',\n      day: subj.day, text, fix, exception: subj.rule ? subj.rule.exceptions : '',\n      involves: [subj.id].concat(other ? [other.id] : [])\n    });\n  };\n  const overlaps = (a, b) => a.s < b.e && b.s < a.e;\n\n  for (const m of ms) {\n    const r = m.rule;\n    if (!r || crYields(r)) continue;\n    const p = crParts(m.s);\n\n    if (r.allowedDays.length && !r.allowedDays.includes(p.wdName)) {\n      const pref = r.preferredDays.length ? r.preferredDays : r.allowedDays;\n      const extra = r.allowedDays.filter(d => !pref.includes(d));\n      add('DAY', m, null,\n        r.type + ' on a ' + p.wdName + '. Rule: ' + r.allowedDays.join('/') + ' only.',\n        'Move it to ' + pref.join('/') + (extra.length ? ' (' + extra.join('/') + ' if none of those work)' : '') + '.');\n    }\n\n    const startMin = p.h * 60 + p.mi;\n    if (r.earliest !== null && startMin < r.earliest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', before the earliest start of ' +\n        crFmtTime(crMinToMs(m.s, r.earliest)) + '.', 'Start it at ' + crFmtTime(crMinToMs(m.s, r.earliest)) + ' or later.');\n    }\n    if (r.latest !== null && startMin > r.latest) {\n      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', after the latest start of ' +\n        crFmtTime(crMinToMs(m.s, r.latest)) + '.', 'Start it by ' + crFmtTime(crMinToMs(m.s, r.latest)) + '.');\n    }\n\n    const durMin = Math.round((m.e - m.s) / 60000);\n    if (r.minDuration > 0 && durMin < r.minDuration) {\n      add('DURATION', m, null, r.type + ' is booked for ' + durMin + ' min; the rule is ' + r.minDuration + ' min.',\n        'Extend it to end at ' + crFmtTime(m.s + r.minDuration * 60000) + '.');\n    }\n\n    if (r.strict) {\n      const others = ms.filter(o => o !== m && o.day === m.day && !crYields(o.rule) && !overlaps(o, m));\n      if (r.before > 0) {\n        const winS = m.s - r.before * 60000;\n        const hit = others.filter(o => o.e > winS && o.s < m.s).sort((a, b) => b.e - a.e)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((m.s - hit.e) / 60000));\n          add('BUFFER_BEFORE', m, hit,\n            r.type + ' needs ' + r.before + ' min clear before. ' + crLabel(hit) + ' ends ' + crFmtTime(hit.e) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' to start ' + crFmtTime(hit.e + r.before * 60000) + ' or later (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to end by ' + crFmtTime(winS) + ', or move the ' + r.type.toLowerCase() + '.');\n        }\n      }\n      if (r.after > 0) {\n        const winE = m.e + r.after * 60000;\n        const hit = others.filter(o => o.s < winE && o.e > m.e).sort((a, b) => a.s - b.s)[0];\n        if (hit) {\n          const clear = Math.max(0, Math.round((hit.s - m.e) / 60000));\n          add('BUFFER_AFTER', m, hit,\n            r.type + ' needs ' + r.after + ' min clear after. ' + crLabel(hit) + ' starts ' + crFmtTime(hit.s) +\n            ' (' + clear + ' min clear).',\n            hit.priority < m.priority\n              ? 'Move the ' + r.type.toLowerCase() + ' earlier so it ends by ' + crFmtTime(hit.s - r.after * 60000) + ' (\"' + hit.title + '\" takes precedence).'\n              : 'Move \"' + hit.title + '\" to ' + crFmtTime(winE) + ' or later.');\n        }\n      }\n    }\n\n    for (const kw of r.notSameDayAs) {\n      const clash = ms.find(o => o !== m && o.day === m.day && crKeywordMatch(o.title, kw));\n      if (clash) {\n        add('SAME_DAY', m, clash, r.type + ' and \"' + clash.title + '\" on the same day is too much.',\n          'Keep one: move \"' + clash.title + '\" or the ' + r.type.toLowerCase() + ' to another day.');\n      }\n    }\n\n    if (r.important && r.minGapImportant > 0) {\n      for (const o of ms) {\n        if (o === m || o.day !== m.day || !o.rule || !o.rule.important || o.s < m.e) continue;\n        const gap = Math.round((o.s - m.e) / 60000);\n        if (gap < r.minGapImportant) {\n          add('IMPORTANT_GAP', m, o, crLabel(m) + ' and ' + crLabel(o) + ' are ' + gap + ' min apart; the rule is ' +\n            r.minGapImportant + ' min between important meetings.',\n            'Move \"' + o.title + '\" to ' + crFmtTime(m.e + r.minGapImportant * 60000) + ' or later, or to another day.');\n        }\n      }\n    }\n  }\n\n  // Client days and BD days stay apart (D4). One flag per day, on the BD meeting.\n  const byDay = {};\n  for (const m of ms) {\n    if (!m.rule || !['client', 'bd'].includes(m.rule.dayGroup)) continue;\n    byDay[m.day] = byDay[m.day] || { client: [], bd: [] };\n    byDay[m.day][m.rule.dayGroup].push(m);\n  }\n  for (const day of Object.keys(byDay)) {\n    const g = byDay[day];\n    if (g.client.length && g.bd.length) {\n      const bd = g.bd[0], cl = g.client[0];\n      const pref = bd.rule.preferredDays.length ? bd.rule.preferredDays : bd.rule.allowedDays;\n      add('MIXED_DAY', bd, cl, crFmtDay(bd.s) + ' mixes client work (' + crLabel(cl) + ') and BD (' + crLabel(bd) + ').',\n        'Move \"' + bd.title + '\" to another ' + (pref.length ? pref.join('/') : 'BD') + ' day.');\n    }\n  }\n\n  if (opts.focusId) return v.filter(x => x.involves.includes(opts.focusId));\n  return v;\n}\n\n// Slack text for one event's violations (C1 DM to Kendra).\nfunction crSlackMessage(vs) {\n  if (!vs.length) return '';\n  const first = vs[0];\n  const lines = [':warning: *Calendar rule break*: ' +\n    (first.subjectLink ? '<' + first.subjectLink + '|' + first.subjectTitle + '>' : '\"' + first.subjectTitle + '\"') +\n    ', ' + crFmtDay(first.subjectStart) + ' ' + crFmtTime(first.subjectStart)];\n  for (const x of vs) {\n    lines.push('• ' + (x.ruleId ? '[' + x.ruleId + '] ' : '') + x.text);\n    lines.push('   Fix: ' + x.fix);\n    if (x.exception) lines.push('   Exception: ' + x.exception);\n  }\n  lines.push('_Rules: n8n Data Table \"Calendar Rules\". This flag will not repeat unless the calendar changes._');\n  return lines.join('\\n');\n}\n\n// One line for the 7:45 daily brief.\nfunction crBriefLine(vs) {\n  const events = {};\n  for (const x of vs) {\n    const k = x.subjectId + '|' + x.subjectStart;\n    (events[k] = events[k] || []).push(x);\n  }\n  const keys = Object.keys(events).sort((a, b) => events[a][0].subjectStart - events[b][0].subjectStart);\n  if (!keys.length) return 'Calendar: no rule breaks in the next 7 days.';\n  const n = keys.length;\n  const detail = keys.slice(0, 2).map(k => {\n    const x = events[k][0];\n    return crFmtDay(x.subjectStart) + ' ' + (x.subjectType || 'meeting').toLowerCase() + ': ' +\n      x.text.split('. ')[0].replace(/\\.$/, '');\n  });\n  return 'Calendar: ' + n + ' rule break' + (n === 1 ? '' : 's') + ' in the next 7 days (' + detail.join('; ') +\n    (n > 2 ? '; +' + (n - 2) + ' more' : '') + ').';\n}\n\n// [C2] Full buffer minutes per side for one event, before any trimming (v2).\n// One buffer per side; its length is the type's minutes plus travel:\n//   type     buffer_before_min / buffer_after_min of its row, when creates_buffers\n//            is true. A row that writes no buffer (creates_buffers false, or 0/0)\n//            falls back to DEFAULT (0 / 10); only a strict 0/0 row (the\n//            Mastercard daily) means \"no buffer at all\"\n//   travel   the TRAVEL row's minutes, when the location is a street address or\n//            venue and the type's row does not say travel_included\n//   flight   before = travel to the departure airport + time at the airport;\n//            after = the FLIGHT row's buffer_after_min (60)\n// The one place that decides who gets buffers (CR_BUFFERS_NEED_GUEST):\n//   - a real meeting (someone besides Alex invited): type (or DEFAULT) + travel;\n//   - Alex's own event (no guest; rooms and Alex's other addresses do not count):\n//     travel only, and only when it is in person (Alex, 12/25: \"my own\n//     appointments get travel and nothing else\"), except the solo types\n//     (BRADFORD, FLIGHT), which keep their own minutes.\n// Nothing for blocks that give way (work blocks, Alex Time), strict 0/0 rows,\n// Google's special event types, all-day, declined, free and C2's own buffers.\n// Returns { rule, kind, before: { min, label }, after: { min, label }, notes }.\nfunction crBufferNeeds(ev, rules) {\n  const none = { rule: null, kind: 'none', before: { min: 0, label: '' }, after: { min: 0, label: '' }, notes: [] };\n  if (!ev || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || !crIsLive(ev) || crIsSpecialEventType(ev)) return none;\n  const rule = crClassify(ev, rules);\n  if (rule && crYields(rule)) return Object.assign(none, { rule });\n  if (rule && rule.strict && rule.before === 0 && rule.after === 0) return Object.assign(none, { rule });\n  const rid = rule ? rule.id.toUpperCase() : '';\n  if (rid === CR_FLIGHT_ID) {\n    const f = crFlightInfo(ev) || { toAirport: CR_AIRPORT_TRAVEL_UNKNOWN, atAirport: CR_AT_AIRPORT.domestic,\n      dep: '', scope: 'domestic', flags: ['flight type set by hand, so ' + CR_AIRPORT_TRAVEL_UNKNOWN +\n      ' min to the airport and a domestic flight are assumed'] };\n    return { rule, kind: 'flight',\n      before: { min: f.toAirport + f.atAirport,\n        label: f.toAirport + ' to ' + (f.dep || 'airport') + ' + ' + f.atAirport + ' at airport' +\n          (f.flags.length ? ', check airports' : '') },\n      after: { min: rule.after, label: rule.after ? 'after landing' : '' },\n      notes: f.flags.map(x => 'flight: ' + x) };\n  }\n  const real = crIsRealMeeting(ev);\n  const solo = CR_SOLO_TYPES.includes(rid);\n  const typeOk = real || solo || !CR_BUFFERS_NEED_GUEST;\n  let typeRule = typeOk ? rule : null;\n  // A row that writes no buffer falls back to DEFAULT (Check-in, Europe).\n  if (typeRule && (!typeRule.createsBuffers || (typeRule.before === 0 && typeRule.after === 0)) && real) {\n    typeRule = crSpecial(rules, CR_DEFAULT_ID);\n  }\n  const tb = typeRule && typeRule.createsBuffers ? typeRule.before : 0;\n  const ta = typeRule && typeRule.createsBuffers ? typeRule.after : 0;\n  const travel = crSpecial(rules, CR_TRAVEL_ID);\n  const travelIncluded = !!(typeRule && typeRule.travelIncluded);\n  const inPerson = !!travel && !travelIncluded && crIsInPerson(ev.location);\n  const xb = inPerson ? travel.before : 0, xa = inPerson ? travel.after : 0;\n  const label = (x, t) => x && t ? x + ' travel + ' + t : (x ? 'travel' : '');\n  return { rule, kind: inPerson ? 'travel' : (typeRule ? 'type' : 'none'),\n    before: { min: tb + xb, label: label(xb, tb) }, after: { min: ta + xa, label: label(xa, ta) }, notes: [] };\n}\n\n// Vimcal Business copies events between Alex's calendars. Of a set of live\n// events with the same title, start and end, only one is the meeting: the one\n// with guests, then the earliest created, then the lowest id. The others are\n// mirror copies and get no buffers.\nfunction crTwins(ev, events) {\n  const t = crEventMs(ev);\n  if (!t) return [];\n  const title = String(ev.summary || '').trim();\n  return (events || []).filter(o => o && o.id !== ev.id && crIsLive(o) && !crIsBufferEvent(o) &&\n    String(o.summary || '').trim() === title && (() => { const x = crEventMs(o); return x && x.s === t.s && x.e === t.e; })());\n}\nfunction crIsMirrorCopy(ev, events) {\n  const twins = crTwins(ev, events);\n  if (!twins.length) return false;\n  const rank = x => [crGuests(x).length > 0 ? 0 : 1, Date.parse(x.created || '') || Infinity, String(x.id)];\n  const cmp = (a, b) => { const ra = rank(a), rb = rank(b); return ra[0] - rb[0] || (ra[1] - rb[1]) || (ra[2] < rb[2] ? -1 : ra[2] > rb[2] ? 1 : 0); };\n  return twins.some(o => cmp(o, ev) < 0);\n}\n\n// [C2] Desired buffers for one parent event. dayEvents: the calendar around it.\n// Trimming (v2): a buffer never overlaps another live meeting (double-bookings\n// included) or another meeting's buffer. Between two meetings the gap is split:\n// the next meeting's before-buffer takes what it needs first, this meeting's\n// after-buffer gets the rest. Both meetings compute the same split, so their\n// buffers meet without overlapping (connecting flights included).\nfunction crDesiredBuffers(parent, rules, dayEvents) {\n  if (!parent || crIsBufferEvent(parent) || !crIsLive(parent) || crIsReclaimNoise(parent)) return [];\n  if (Array.isArray(parent.recurrence) && parent.recurrence.length) return []; // series masters: v1 skips\n  if (crIsMirrorCopy(parent, dayEvents)) return [];\n  const need = crBufferNeeds(parent, rules);\n  if (!need.before.min && !need.after.min) return [];\n  const t = crEventMs(parent);\n  const title = String(parent.summary || '').trim();\n  const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&\n    !(o.s === t.s && o.e === t.e && String(o.ev.summary || '').trim() === title));   // not its own mirror copy\n  const out = [];\n  if (need.before.min > 0) {\n    let s = t.s - need.before.min * 60000;\n    for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);\n    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: need.before.min, label: need.before.label });\n  }\n  if (need.after.min > 0) {\n    let e = t.e + need.after.min * 60000;\n    for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);\n    // The next meeting's before-buffer is served first.\n    const next = others.filter(o => o.s >= t.e).sort((a, b) => a.s - b.s)[0];\n    if (next) {\n      const gap = next.s - t.e;\n      const nb = Math.min(crBufferNeeds(next.ev, rules).before.min * 60000, gap);\n      e = Math.min(e, next.s - nb);\n    }\n    if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: need.after.min, label: need.after.label });\n  }\n  const base = 'Buffer: ' + (title || '(no title)');\n  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: base + (b.label ? ' (' + b.label + ')' : ''),\n    ruleId: need.rule ? need.rule.id : '', kind: need.kind,\n    trimmed: (b.e - b.s) < b.full * 60000, notes: i === 0 ? need.notes : [] }));\n}\n\n// [C2] The nearest meeting before and after a span (same ET day, or within two\n// hours), that could have buffers: C2 re-plans them when this meeting is\n// created, moved, retyped or deleted, so their trims follow (v1 limit L4).\nconst CR_NEIGHBOUR_WINDOW_MS = 2 * 3600000;\nfunction crNeighbours(span, events, rules, excludeId) {\n  if (!span || !isFinite(span.s) || !isFinite(span.e)) return [];\n  const day = crDayKey(span.s), dayE = crDayKey(span.e - 1);\n  const near = (o, gapMs) => gapMs <= CR_NEIGHBOUR_WINDOW_MS || o.day === day || o.day === dayE;\n  const ms = crMeetings(events, rules).filter(o => o.id !== excludeId && !crYields(o.rule) &&\n    !crIsMirrorCopy(o.ev, events) && !(Array.isArray(o.ev.recurrence) && o.ev.recurrence.length));\n  const withNeed = o => { const n = crBufferNeeds(o.ev, rules); return n.before.min > 0 || n.after.min > 0; };\n  const before = ms.filter(o => o.e <= span.s && near(o, span.s - o.e) && withNeed(o)).sort((a, b) => b.e - a.e)[0];\n  const after = ms.filter(o => o.s >= span.e && near(o, o.s - span.e) && withNeed(o)).sort((a, b) => a.s - b.s)[0];\n  return [before, after].filter(Boolean).map(o => ({ id: o.id, title: o.title }));\n}\n\n// Tags C2 keeps on the meeting itself (extendedProperties.private), so all\n// buffer state lives in the calendar and survives a failed n8n execution:\n//   aosBufferMade_<side>        id of the buffer C2 made for that side ('' = none)\n//   aosBufferSuppressed_<side>  '1' once a buffer C2 made was deleted by someone\n//                               else; C2 never adds that side back.\nconst CR_SIDES = ['before', 'after'];\nfunction crBufferTags(ev) {\n  const p = crPriv(ev || {});\n  const made = {}, suppressed = {};\n  for (const side of CR_SIDES) {\n    made[side] = String(p['aosBufferMade_' + side] || '');\n    suppressed[side] = String(p['aosBufferSuppressed_' + side] || '') === '1';\n  }\n  return { made, suppressed };\n}\n\n// Compare desired with existing buffers -> actions. Only events carrying C2's\n// marker for this parent are ever moved or deleted; anything else passed in is\n// listed as refused and left alone. Google assigns buffer ids.\n//   create  add a buffer (then the workflow records its id on the meeting)\n//   move    change a buffer's time or title\n//   delete  remove a duplicate on a kept side (its Made tag names the survivor)\n//   retire  remove a side's buffer, also for a deleted meeting (which may be\n//           restored): the workflow clears the meeting's Made tag first, then\n//           deletes; if the tag write fails the buffer is kept, so a Made tag\n//           never names a buffer C2 deleted\n//   tag     write Made / Suppressed tags on the meeting\n// o.snap: the meeting as the trigger saw it (read before the buffer query);\n// used only for its tags. o.fresh: the meeting read again after the buffer\n// query; the wrapper plans from it (desired buffers, cancellation), never from\n// the trigger copy, so a delayed or out-of-order trigger cannot undo a newer change. A side is\n// newly suppressed only when both reads name the same Made buffer and the query\n// no longer finds it: a C2 retire clears the tag before deleting, and a C2\n// create lands its tag after the trigger read, so neither looks like a hand delete.\nfunction crPlanBuffers(parentId, desired, existing, o) {\n  o = o || {};\n  const actions = [];\n  const mine = (existing || []).filter(b => crIsBufferEvent(b) && crPriv(b).aosBufferParent === parentId && b.id);\n  const refused = (existing || []).filter(b => mine.indexOf(b) < 0).map(b => (b && b.id) || '(no id)');\n  const bySide = { before: [], after: [], other: [] };\n  for (const b of mine) (bySide[crPriv(b).aosBufferSide] || bySide.other).push(b);\n  const span = h => crEventMs(h) || { s: NaN, e: NaN };\n  const snapT = crBufferTags(o.snap), freshT = o.fresh ? crBufferTags(o.fresh) : null;\n  const tagSet = {};\n  const notes = [];\n  for (const side of CR_SIDES) {\n    const want = o.cancelled ? null : (desired || []).find(d => d.side === side);\n    const have = bySide[side];\n    const madeNow = freshT ? freshT.made[side] : snapT.made[side];\n    let suppressed = snapT.suppressed[side] || (freshT && freshT.suppressed[side]);\n    if (o.live && !have.length && !suppressed && freshT && snapT.made[side] &&\n        snapT.made[side] === freshT.made[side]) {\n      suppressed = true;\n      tagSet['aosBufferSuppressed_' + side] = '1';\n      notes.push('• ' + side + ' buffer was deleted by hand; C2 will not add it back');\n    }\n    // v2: never write a buffer that is already over (an old meeting touched\n    // later, a flight's before-buffer after check-in started).\n    if (want && !have.length && !suppressed && !(isFinite(o.now) && want.e <= o.now)) {\n      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary });\n    }\n    if (want && have.length) {\n      const h = have.find(b => b.id === madeNow) || have[0], t = span(h);\n      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary) {\n        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, fromS: t.s, fromE: t.e });\n      }\n      if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;\n      for (const x of have) {\n        if (x === h) continue;\n        const tx = span(x);\n        actions.push({ op: 'delete', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n    if (!want) {\n      for (const x of have) {\n        const tx = span(x);\n        // A meeting Google no longer has at all (o.gone) has no tags to clear.\n        actions.push({ op: o.gone ? 'delete' : 'retire', side, bufferId: x.id, s: tx.s, e: tx.e, summary: x.summary });\n      }\n    }\n  }\n  for (const h of bySide.other) {\n    const t = span(h);\n    actions.push({ op: 'delete', side: 'unknown', bufferId: h.id, s: t.s, e: t.e, summary: h.summary });\n  }\n  if (Object.keys(tagSet).length) {\n    actions.unshift({ op: 'tag', side: '', tags: tagSet, notes });\n  }\n  return { actions, refused };\n}\n\n// Meeting tag write (PATCH merges private keys; untouched keys stay).\nfunction crTagBody(tags) { return { extendedProperties: { private: tags } }; }\n\nfunction crBufferBody(parentId, a) {\n  return {\n    summary: a.summary,\n    start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },\n    end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },\n    transparency: 'opaque',\n    colorId: '8',\n    description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',\n    reminders: { useDefault: false, overrides: [] },\n    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side } }\n  };\n}\n\nfunction crActionLine(a) {\n  const span = (s, e) => isFinite(s) && isFinite(e)\n    ? crFmtTime(s) + '–' + crFmtTime(e) + ' (' + Math.round((e - s) / 60000) + ' min)' : '(time unknown)';\n  if (a.op === 'create') return '• add ' + a.side + ' buffer ' + crFmtDay(a.s) + ' ' + span(a.s, a.e);\n  if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + crFmtDay(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';\n  if (a.op === 'tag') return (a.notes || []).join('\\n');\n  return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? crFmtDay(a.s) + ' ' : '') + span(a.s, a.e);\n}\n// ===== end calendar-rules-engine =====\n\n// [R2c] Slot Engine (rules-aware, 2026-12-16; v2 buffers 2026-12-25). Deterministic; no LLM.\n// Replaces the flat \"any weekday 10-6, 15-min buffer\" engine. The first three\n// times offered now follow the Calendar Rules table:\n//   - meeting type comes from 'Extract with AI' (one new field); an inbound\n//     from someone with no prior message from Alex or Kendra in the thread,\n//     and no clear type, is treated as an Intro (unknown inbound -> Friday);\n//   - allowed / preferred days, earliest / latest start and per-type buffers\n//     come from the type's row; Europe counterparts use the EUROPE row's window\n//     (8:30 start, 9:00 preferred) and may take work-block time;\n//   - blocks that give way (priority 6+: work blocks, Alex Time) are avoided\n//     first and used only if fewer than three clean times exist;\n//   - every rule [C1] Calendar Rule Check enforces is a hard filter here (days,\n//     start window, length, buffers, important-meeting gap, not-same-day,\n//     client vs BD days), so C1 never flags a time R2c offered. If fewer than\n//     three times survive, the EA summary says so instead of breaking a rule.\n// Output contract is unchanged for 'Write Email Draft' (proposedTimesText etc.).\n// 2026-12-28: on a day inside an active Conferences row that has a timezone,\n// Alex is there, so the day's window (10-6, or the type's start window) is read\n// in that zone and the time is shown there, with ET alongside.\n\nfunction safeFirst(nodeName) { try { return $(nodeName).first().json || {}; } catch (e) { return {}; } }\nfunction safeAll(nodeName) { try { return $(nodeName).all().map(i => i.json); } catch (e) { return []; } }\n\nconst win = safeFirst('Search Window Fields');\nconst extract = (safeFirst('Extract with AI').output) || {};\nconst rules = crNormalizeRules(safeAll('Get Calendar Rules'));\n// v2: Conferences windows classify CONFERENCE meetings the way C2 does.\ncrWithConferences(rules, safeAll('Get Conferences'));\n\n// 2026-12-28: these five come from the Calendar Settings sheet (defaults in brackets).\nconst DEFAULT_START_MIN = csTime('day_start', 10 * 60);            // [10:00 AM] ET, or the conference's zone\nconst DEFAULT_LATEST_END_MIN = csTime('day_end', 18 * 60);         // [6:00 PM]\nconst LEAD_MINUTES = csNum('lead_time_min', null, 120, 0, 10080);  // [120]\nconst DEFAULT_PAD = csNum('default_gap_min', null, 15, 0, 240);    // [15] around an unclassified busy event\nconst STEP = csNum('slot_step_min', null, 30, 5, 120);             // [30]\n\nlet durationMinutes = parseInt(win.durationMinutes, 10);\nif (!durationMinutes || durationMinutes <= 0) durationMinutes = 30;\n\n// ---- meeting type -> rule ----\nconst msgsRaw = safeFirst('Missive Get Conversation Messages').messages;\nconst msgsFound = Array.isArray(msgsRaw) && msgsRaw.length > 0;\nconst msgs = msgsFound ? msgsRaw : [];\nconst TEAM = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com', 'kendra@ahbadvisors.com'];\nconst senderKnown = msgs.some(m => TEAM.includes(String((m.from_field && m.from_field.address) || '').toLowerCase()));\nlet meetingType = String(extract['Meeting type'] || '').trim().toLowerCase();\n// Only call it unknown inbound when the thread was actually read; a missing\n// thread must not quietly push every reply to Friday.\nif (!meetingType || meetingType === 'other') meetingType = (msgsFound && !senderKnown) ? 'intro' : 'other';\nconst typeRule = crRuleByType(rules, meetingType);\n// The rule's minimum length wins over a shorter ask (LUNCH: a full hour even\n// when they asked for 30 min), before any slot boundary is computed.\nconst askedMinutes = durationMinutes;\nif (typeRule && typeRule.minDuration > durationMinutes) durationMinutes = typeRule.minDuration;\nconst isEurope = extract['Counterpart in Europe'] === true || String(extract['Counterpart in Europe']).toLowerCase() === 'true';\nconst europeRule = isEurope ? crRuleByType(rules, 'europe') : null;\n\nconst windowRule = europeRule || typeRule;\nlet earliestMin = windowRule && windowRule.earliest !== null ? windowRule.earliest : DEFAULT_START_MIN;\nlet latestStartMin = windowRule && windowRule.latest !== null ? windowRule.latest : DEFAULT_LATEST_END_MIN - durationMinutes;\n// The type's own start window is a hard limit (C1 checks it on the booked meeting).\nif (typeRule && typeRule.earliest !== null) earliestMin = Math.max(earliestMin, typeRule.earliest);\nif (typeRule && typeRule.latest !== null) latestStartMin = Math.min(latestStartMin, typeRule.latest);\nconst preferredStartMin = windowRule ? windowRule.preferredStart : null;\nconst needBefore = typeRule && typeRule.strict ? typeRule.before : 0;\nconst needAfter = typeRule && typeRule.strict ? typeRule.after : 0;\nconst allowedDays = (typeRule && typeRule.allowedDays.length) ? typeRule.allowedDays : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];\nconst preferredDays = (typeRule && typeRule.preferredDays.length) ? typeRule.preferredDays : allowedDays;\n\n// ---- search window (same repair logic as before) ----\nconst nowMs = Date.now();\nconst today = crParts(nowMs);\nfunction validDate(s) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(s)) return false;\n  const [y, mo, d] = s.split('-').map(Number);\n  return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && crDayKey(crWallToMs(y, mo, d, 12, 0)) === s;\n}\nfunction dayStartMs(iso) { const [y, mo, d] = iso.split('-').map(Number); return crWallToMs(y, mo, d, 0, 0); }\nlet startStr = String(win.searchStartDate || '').trim();\nlet endStr = String(win.searchEndDate || '').trim();\nconst todayStr = crDayKey(nowMs);\nif (!validDate(startStr)) startStr = todayStr;\nif (!validDate(endStr)) endStr = crDayKey(nowMs + 14 * 86400000);\nif (startStr > endStr) { const t = startStr; startStr = endStr; endStr = t; }\nif (startStr < todayStr) startStr = todayStr;\nif ((dayStartMs(endStr) - dayStartMs(startStr)) / 86400000 < 4) endStr = crDayKey(dayStartMs(startStr) + 14 * 86400000 + 3600000);\n\n// ---- busy intervals ----\nlet events = [];\ntry {\n  const agg = safeFirst('Aggregate Busy Events');\n  events = Array.isArray(agg.data) ? agg.data : [];\n} catch (e) { events = []; }\n// The same events C1 sees (crMeetings): live, not C2 buffers, not Reclaim noise.\nconst hard = [], soft = [], dayInfo = {};\nfor (const ev of events) {\n  if (!crIsLive(ev) || crIsBufferEvent(ev) || crIsReclaimNoise(ev)) continue;\n  const t = crEventMs(ev);\n  const r = crClassify(ev, rules);\n  const dk = crDayKey(t.s);\n  const di = dayInfo[dk] = dayInfo[dk] || { titles: [], groups: {}, rules: [] };\n  di.titles.push(String(ev.summary || ''));\n  if (r) { di.rules.push(r); if (r.dayGroup) di.groups[r.dayGroup] = true; }\n  if (crYields(r)) { soft.push({ s: t.s, e: t.e }); continue; }\n  // Strict rows set their own clear time (MC daily 0/0, readout 30/60);\n  // everything else keeps the old engine's 15 minutes either side. v2: never\n  // less than the full buffer C2 puts on that event (type + travel, or a\n  // flight's airport time), so an offered time never sits inside one.\n  const need = crBufferNeeds(ev, rules);\n  const padB = Math.max(r && r.strict ? r.before : DEFAULT_PAD, need.before.min);\n  const padA = Math.max(r && r.strict ? r.after : DEFAULT_PAD, need.after.min);\n  hard.push({ s: t.s, e: t.e, padB, padA, rule: r });\n}\nconst clash = (list, s, e) => list.some(b => s < b.e && e > b.s);\n// Each side of a proposal must be clear by the largest requirement that\n// applies there, never their sum: the busy event's pad, the proposal's own\n// buffer, and the important-meeting gap when both meetings are important\n// (C1 applies the earlier meeting's gap).\nconst propImportant = !!(typeRule && typeRule.important);\nconst propGap = propImportant ? typeRule.minGapImportant : 0;\nconst hardClash = (s, e) => hard.some(b => {\n  if (s < b.e && e > b.s) return true;\n  const bothImportant = propImportant && b.rule && b.rule.important;\n  if (b.e <= s) {\n    const gapNeed = bothImportant ? b.rule.minGapImportant : 0;\n    return s - b.e < Math.max(b.padA, needBefore, gapNeed) * 60000;\n  }\n  const gapNeed = bothImportant ? propGap : 0;\n  return b.s - e < Math.max(b.padB, needAfter, gapNeed) * 60000;\n});\n// Day-level rules C1 checks: not-same-day pairs (either direction) and\n// client vs BD days.\nconst OTHER_GROUP = { client: 'bd', bd: 'client' };\nconst propWords = typeRule ? [typeRule.type].concat(typeRule.keywords) : [];\nconst dayRefused = dayKey => {\n  const di = dayInfo[dayKey];\n  if (!di || !typeRule) return false;\n  if (typeRule.notSameDayAs.some(kw => di.titles.some(t => crKeywordMatch(t, kw)))) return true;\n  if (di.rules.some(r => r.notSameDayAs.some(kw => propWords.some(w => crKeywordMatch(w, kw))))) return true;\n  const other = OTHER_GROUP[typeRule.dayGroup];\n  return !!(other && di.groups[other]);\n};\n\n// ---- conference days (2026-12-28) ----\n// Minutes the conference zone is behind ET at that moment (180 for Las Vegas).\nfunction tzBehindEtMin(ms, tz) {\n  const wall = z => {\n    const o = {};\n    for (const q of new Intl.DateTimeFormat('en-US', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit',\n      hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms))) o[q.type] = q.value;\n    return Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour % 24, +o.minute);\n  };\n  return Math.round((wall(CR_TZ) - wall(tz)) / 60000);\n}\nconst confDays = (rules.conferences || []).filter(c => c.timezone);\nconst confForDay = dayKey => confDays.find(c => dayKey >= c.start && dayKey <= c.end) || null;\n\n// ---- candidates ----\nconst earliestStartMs = nowMs + LEAD_MINUTES * 60000;\nconst candidates = [];\nfor (let dayMs = dayStartMs(startStr); crDayKey(dayMs) <= endStr; dayMs = dayStartMs(crDayKey(dayMs + 26 * 3600000))) {\n  const p = crParts(dayMs);\n  if (p.wd > 5) continue;\n  // C1 flags a type booked outside its allowed days, so those are never offered.\n  if (!allowedDays.includes(p.wdName)) continue;\n  if (dayRefused(crDayKey(dayMs))) continue;\n  const conf = confForDay(crDayKey(dayMs));\n  const off = conf ? tzBehindEtMin(crMinToMs(dayMs, 12 * 60), conf.timezone) : 0;\n  for (let m = earliestMin; m <= latestStartMin; m += STEP) {\n    const s = crMinToMs(dayMs, m + off);\n    const e = s + durationMinutes * 60000;\n    if (s < earliestStartMs) continue;\n    if (hardClash(s, e)) continue;\n    const onSoft = clash(soft, s, e);\n    const preferred = preferredDays.includes(p.wdName);\n    // tier: lower is offered first\n    let tier = preferred ? 0 : 2;\n    if (onSoft && !europeRule) tier += 1;\n    const prefStart = preferredStartMin !== null && m === preferredStartMin ? 0 : 1;\n    candidates.push({ s, e, tier, prefStart, day: crDayKey(dayMs), am: m < 12 * 60, tz: conf && off ? conf.timezone : '' });\n  }\n}\ncandidates.sort((a, b) => a.tier - b.tier || a.s - b.s);\n\n// ---- pick 3: best tier first, distinct days, then other part of day ----\nconst picked = [];\nconst has = c => picked.some(p => p.s === c.s);\nconst tiers = [...new Set(candidates.map(c => c.tier))].sort((a, b) => a - b);\nfor (const tier of tiers) {\n  if (picked.length >= 3) break;\n  const pool = candidates.filter(c => c.tier === tier)\n    .sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.prefStart - b.prefStart) || (a.s - b.s));\n  for (const c of pool) {                       // pass 1: one per day\n    if (picked.length >= 3) break;\n    if (!picked.some(p => p.day === c.day)) picked.push(c);\n  }\n  for (const c of pool) {                       // pass 2: same day, other half\n    if (picked.length >= 3) break;\n    if (!has(c) && !picked.some(p => p.day === c.day && p.am === c.am)) picked.push(c);\n  }\n  if (tier >= 2 && picked.length < 3) {         // pass 3 only once rule days are exhausted\n    for (const c of pool) { if (picked.length >= 3) break; if (!has(c)) picked.push(c); }\n  }\n}\nif (picked.length < 3) {\n  for (const c of candidates) { if (picked.length >= 3) break; if (!has(c)) picked.push(c); }\n}\npicked.sort((a, b) => a.tier - b.tier || a.s - b.s);\n\n// ---- format (contract unchanged) ----\nconst fmtLong = (ms, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz || CR_TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(ms));\n// A conference day prints in the conference zone (\"1:00 PM PT (4:00 PM ET)\").\nfunction fmtAt(ms, tz) {\n  if (!tz) return crFmtTime(ms) + ' ET';\n  const local = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));\n  const zone = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' }).formatToParts(new Date(ms))\n    .find(q => q.type === 'timeZoneName') || {}).value || tz;\n  const generic = zone.replace(/^([A-Z])[SD]T$/, '$1T');\n  return local + ' ' + generic + ' (' + crFmtTime(ms) + ' ET)';\n}\nconst slots = picked.slice(0, 3).map(p => ({\n  Date: fmtLong(p.s, p.tz),\n  Start: fmtAt(p.s, p.tz),\n  End: fmtAt(p.e, p.tz),\n  timeZone: p.tz || CR_TZ,\n  startISO: new Date(p.s).toISOString(),\n  endISO: new Date(p.e).toISOString(),\n  ruleTier: p.tier\n}));\nconst proposedTimesText = slots.map(s => `- ${s.Date}: ${s.Start} to ${s.End}`).join('\\n');\nconst enoughSlots = slots.length >= 3;\nconst ruleNote = typeRule\n  ? `Type: ${typeRule.type} (rule ${typeRule.id}; days ${preferredDays.join('/')}` +\n    (allowedDays.join() !== preferredDays.join() ? `, then ${allowedDays.filter(d => !preferredDays.includes(d)).join('/')}` : '') +\n    (needBefore || needAfter ? `; ${needBefore} min clear before, ${needAfter} after` : '') + ')' +\n    (durationMinutes !== askedMinutes ? `; booked for ${durationMinutes} min (asked ${askedMinutes}; rule minimum)` : '') +\n    (europeRule ? '; Europe window from ' + crFmtTime(crMinToMs(nowMs, earliestMin)) : '') +\n    (meetingType === 'intro' && !String(extract['Meeting type'] || '').trim().match(/intro/i) ? '; treated as unknown inbound (no prior reply from Alex or Kendra)' : '')\n  : `Type: ${meetingType || 'other'} (no rule row; any weekday 10-6)`;\n\nreturn [{\n  json: {\n    slots,\n    proposedTimesText,\n    slotCount: slots.length,\n    enoughSlots,\n    durationMinutes,\n    meetingType,\n    threadRead: msgsFound,\n    ruleId: typeRule ? typeRule.id : '',\n    ruleNote,\n    rulesLoaded: rules.length,\n    searchStartResolved: startStr,\n    searchEndResolved: endStr,\n    summaryForEA: (enoughSlots\n      ? `${slots.length} available ${durationMinutes}-min slots found between ${startStr} and ${endStr}.`\n      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote + (csIgnoredNote() ? ' ' + csIgnoredNote() : ''),\n    settingsIgnored: CS_IGNORED\n  },\n  // 2026-12-28: one result for the one email. The table and sheet reads before this node\n  // hand over many rows, so name the pairing; later steps use $('Flatten Messages').item.\n  pairedItem: { item: 0 }\n}];\n"
       },
-      "id": "d21adb04-6ca4-48aa-b884-28b1835457c4",
+      "id": "4ac26528-d11e-41ab-93e7-2a927dbfc18f",
       "name": "Slot Engine (Code)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3968,
-        1008
+        5744,
+        2416
       ],
       "alwaysOutputData": true
     },
@@ -540,13 +540,13 @@
         "genericAuthType": "httpBearerAuth",
         "options": {}
       },
-      "id": "e16ba6cb-1498-4415-9e5f-02ed855c0244",
+      "id": "562c7c9c-b12a-45d4-bebc-d879886c8a94",
       "name": "Check Existing Draft Marker",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        1920,
-        704
+        3024,
+        2112
       ],
       "alwaysOutputData": true,
       "credentials": {
@@ -580,24 +580,24 @@
         },
         "options": {}
       },
-      "id": "ee216354-a3cd-44a7-b933-93476a3178a7",
+      "id": "e63a8352-72e1-4bcc-8203-de1527d7500a",
       "name": "Already Drafted?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2144,
-        704
+        3248,
+        2112
       ]
     },
     {
       "parameters": {},
-      "id": "6105bcc5-6918-4b72-9359-2354a85e583a",
+      "id": "60cd1fff-293b-4f64-b921-2b589a6530c7",
       "name": "Skip Duplicate Draft",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        2432,
-        560
+        3536,
+        1968
       ]
     },
     {
@@ -611,13 +611,13 @@
         "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"notification\": {\n      \"title\": \"Scheduling\",\n      \"body\": \"Draft reply created for review\"\n    },\n    \"markdown\": \"Scheduling reply drafted and Kendra pinged for review. [auto-scheduling-draft-created]\"\n  }\n}",
         "options": {}
       },
-      "id": "d14f8f4f-1506-42aa-8b74-dd8d2bc8d9b5",
+      "id": "33ca3f58-4a7f-4309-8bab-b2ce45ec4930",
       "name": "Post Draft-Created Marker",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        4768,
-        1008
+        6544,
+        2416
       ],
       "credentials": {
         "httpBearerAuth": {
@@ -636,13 +636,13 @@
         },
         "returnAll": true
       },
-      "id": "54d35425-1eac-5c63-a7a8-2284648421ec",
+      "id": "64910959-8b23-4017-9404-8757efbf55ea",
       "name": "Get Calendar Rules",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        3856,
-        1208
+        5072,
+        2416
       ],
       "executeOnce": true,
       "alwaysOutputData": true,
@@ -661,13 +661,13 @@
         },
         "returnAll": true
       },
-      "id": "ba592fa7-7007-5a60-a619-1bed65332728",
+      "id": "c3467114-6bb0-4468-8c6f-44bd09094d3d",
       "name": "Get Conferences",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        3968,
-        1208
+        5296,
+        2416
       ],
       "executeOnce": true,
       "alwaysOutputData": true,
@@ -686,13 +686,13 @@
         },
         "returnAll": true
       },
-      "id": "6e41d26e-ccf6-5ae4-bb36-6be9ef4df617",
+      "id": "aca272c1-4767-4c81-9925-0f5f6969c4db",
       "name": "Get Calendar Settings",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        4028,
-        1388
+        5520,
+        2416
       ],
       "executeOnce": true,
       "alwaysOutputData": true,
