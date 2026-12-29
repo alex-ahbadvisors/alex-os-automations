@@ -85,6 +85,9 @@ def base_nodes(**over):
     return n
 
 
+NONE = [{"_none": True}]   # a lane with no changes hands on one placeholder
+
+
 def test_plans():
     w = wf()
     rules, _ = run(code_of(w, "Plan Rules"), base_nodes())
@@ -95,34 +98,34 @@ def test_plans():
           "a changed rule keeps the table's types and the HH:MM time", json.dumps(by.get("STEERCO")))
     check(by.get("BD", {}).get("active") is True, "a new rule is added", json.dumps(by.get("BD")))
     conf, _ = run(code_of(w, "Plan Conferences"), base_nodes())
-    check(conf == [], "a date typed as 1/5/2027 matches 2027-01-05 (no rewrite)", json.dumps(conf))
+    check(conf == NONE, "a date typed as 1/5/2027 matches 2027-01-05 (no rewrite, placeholder only)", json.dumps(conf))
     sett, _ = run(code_of(w, "Plan Settings"), base_nodes())
     check(sorted(s["key"] for s in sett) == ["dropin_min_stay_min", "slack_channel"] and all(set(s) == {"key", "value"} for s in sett)
           and next(s for s in sett if s["key"] == "dropin_min_stay_min")["value"] == "30",
           "settings fill an empty Calendar Settings table, key and value only, as text", json.dumps(sett))
     sett2, _ = run(code_of(w, "Plan Settings"), base_nodes(**{"Get Calendar Settings": [{"id": 1, "key": "slack_channel", "value": "C0CVBCZTPJT"}, {"id": 2, "key": "dropin_min_stay_min", "value": "30"}]}))
-    check(sett2 == [], "unchanged settings are not rewritten", json.dumps(sett2))
-    # Never writes when a table can't be read or a tab is empty.
+    check(sett2 == NONE, "unchanged settings are not rewritten", json.dumps(sett2))
     r, _ = run(code_of(w, "Plan Rules"), base_nodes(**{"Get Calendar Rules": [{"error": "not found"}]}))
-    check(r == [], "an unreadable table is left alone")
+    check(r == NONE, "an unreadable table is left alone")
     r, _ = run(code_of(w, "Plan Rules"), base_nodes(**{"Read Rules Tab": [{}]}))
-    check(r == [], "an empty tab writes nothing")
+    check(r == NONE, "an empty tab writes nothing")
     r, _ = run(code_of(w, "Plan Rules"), base_nodes(**{"Get Calendar Rules": [{}]}))
-    check(r == [], "an empty rules table writes nothing (seed first)")
-    # Away tab (2026-12-29): copies into an empty table, every value as text; an empty tab is fine.
+    check(r == NONE, "an empty rules table writes nothing (seed first)")
+    # Away tab: copies into an empty table, every value as text; blank rows (only an
+    # unticked active box) are skipped; an empty tab is fine (2026-12-29).
     trip = {"row_number": 2, "name": "Trip A", "start_date": "6/7/2027", "end_date": "2027-06-13", "kind": "working",
             "timezone": "Europe/Paris", "work_start": "9:00 AM", "work_end": "5:00 PM", "hours_in": "local", "active": True, "notes": ""}
-    aw, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [trip], "Get Away": []}))
+    blank = {"row_number": 9, "name": "", "start_date": "", "end_date": "", "kind": "", "timezone": "", "work_start": "",
+             "work_end": "", "hours_in": "", "active": False, "notes": ""}
+    blank2 = dict(blank, row_number=10, active="FALSE")
+    aw, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [trip, blank, blank2], "Get Away": []}))
     check(len(aw) == 1 and aw[0]["name"] == "Trip A" and aw[0]["start_date"] == "2027-06-07" and aw[0]["work_start"] == "09:00"
-          and aw[0]["kind"] == "working" and all(isinstance(v, str) for k, v in aw[0].items()),
-          "an Away row copies into an empty table, dates and start time normalized, all text", json.dumps(aw))
-    same = dict((k, v) for k, v in aw[0].items()) if aw else {}
-    aw2, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [trip], "Get Away": [dict(same, id=1)]}))
-    check(aw2 == [], "an unchanged Away row is not rewritten", json.dumps(aw2))
-    rep, _ = run(code_of(w, "Mirror Report"), base_nodes(**{"Read Away Tab": [], "Get Away": []}))
-    check(not any("Away" in o["text"] for o in rep), "an empty Away tab is not a problem", json.dumps(rep)[:300])
-    rep2, _ = run(code_of(w, "Mirror Report"), base_nodes(**{"Read Away Tab": [{"error": "tab missing"}], "Get Away": []}))
-    check(any("Away tab is empty or could not be read" in o["text"] for o in rep2), "an unreadable Away tab is reported", json.dumps(rep2)[:300])
+          and all(isinstance(v, str) for v in aw[0].values()),
+          "an Away row copies into an empty table, dates and start time normalized, all text; blank rows skipped", json.dumps(aw))
+    aw2, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [trip, blank], "Get Away": [dict(aw[0], id=1)] if aw else []}))
+    check(aw2 == NONE, "an unchanged Away row is not rewritten", json.dumps(aw2))
+    aw3, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [blank, blank2], "Get Away": []}))
+    check(aw3 == NONE, "an Away tab with only blank rows writes nothing", json.dumps(aw3))
 
 
 def test_report():
@@ -133,35 +136,48 @@ def test_report():
     check("STEERCO (buffer_after_min 60 → 45)" in text and "BD (new)" in text, "report lists each change", text)
     for frag in ("row 4 has no rule_id", "COFFEE has buffer_before_min", "LUNCH is on the tab twice", "OLD is in n8n but not on the tab", "<@U09M2QMJACF>"):
         check(frag in text, "report names: " + frag, text)
-    # Same problems next day, nothing changed: silent.
+    blank = {"row_number": 9, "name": "", "start_date": "", "kind": "", "active": False}
+    o, _ = run(js, base_nodes(**{"Read Away Tab": [blank, dict(blank, row_number=10)], "Get Away": []}), static={})
+    check(o and "Away" not in o[0]["text"] and "no name" not in o[0]["text"].lower(), "blank Away rows are never reported", json.dumps(o)[:300])
+    o, _ = run(js, base_nodes(**{"Read Away Tab": [{"error": "tab missing"}], "Get Away": []}), static={})
+    check(o and "Away tab is empty or could not be read" in o[0]["text"], "an unreadable Away tab is reported", json.dumps(o)[:300])
+    # Quiet run: nothing changed. Alex's layout (2026-12-29) posts a no-change line on
+    # every run; a problem already reported shows only as "Still open".
     quiet = base_nodes(**{"Get Calendar Rules": TABLE_RULES[:1] + [{"id": 4, "rule_id": "BD", "buffer_before_min": 0, "buffer_after_min": 15, "active": True, "earliest_start": "", "title_keywords": "bd"}] + TABLE_RULES[1:]})
     quiet["Read Rules Tab"] = [dict(r) for r in base_nodes()["Read Rules Tab"]]
     quiet["Read Rules Tab"][0]["buffer_after_min"] = "60"
     quiet["Get Calendar Settings"] = [{"id": 1, "key": "slack_channel", "value": "C0CVBCZTPJT"}, {"id": 2, "key": "dropin_min_stay_min", "value": "30"}]
-    out1, st1 = run(js, quiet)
+    out1, st1 = run(js, quiet, static={})
     out2, _ = run(js, quiet, static=st1)
-    check(out1 and out2 == [], "a repeated problem is posted once, not every day", json.dumps([out1, out2])[:300])
-    quiet2 = dict(quiet, **{"Read Rules Tab": [r for r in quiet["Read Rules Tab"] if r["rule_id"] in ("STEERCO", "LUNCH", "BD")][:3]})
-    quiet2["Read Rules Tab"] = quiet2["Read Rules Tab"] + [{"row_number": 9, "rule_id": "OLD", "buffer_before_min": 0, "buffer_after_min": 0, "active": False, "earliest_start": "", "title_keywords": "old"}]
-    out3, _ = run(js, quiet2, static={})
-    check(out3 == [], "a scheduled run with nothing to report posts nothing", json.dumps(out3)[:300])
-    out4, _ = run(js, dict(quiet2, **{"Sync Now Form": [{}]}), static={})
-    check(out4 and "Nothing changed" in out4[0]["text"] and "(Sync now)" in out4[0]["text"],
-          "Sync now always answers, even when nothing changed", json.dumps(out4)[:300])
+    check(out1 and "please fix" in out1[0]["text"] and out2 and "please fix" not in out2[0]["text"] and "Still open" in out2[0]["text"],
+          "a repeated problem is listed once, then shown as still open", json.dumps([out1, out2])[:400])
+    clean = dict(quiet, **{"Read Rules Tab": [r for r in quiet["Read Rules Tab"] if r["rule_id"] in ("STEERCO", "LUNCH")][:2]
+                           + [{"row_number": 6, "rule_id": "BD", "buffer_before_min": "0", "buffer_after_min": "15", "active": "yes", "earliest_start": "", "title_keywords": "bd"},
+                              {"row_number": 9, "rule_id": "OLD", "buffer_before_min": 0, "buffer_after_min": 0, "active": False, "earliest_start": "", "title_keywords": "old"}]})
+    out3, _ = run(js, clean, static={})
+    check(out3 and out3[0]["text"].startswith(":white_check_mark: Calendar sheet checked: no changes.") and "please fix" not in out3[0]["text"],
+          "a scheduled run with nothing to report posts the one-line no-change check", json.dumps(out3)[:300])
+    out4, _ = run(js, dict(clean, **{"Sync Now Form": [{}]}), static={})
+    check(out4 and "no changes (Sync now)" in out4[0]["text"], "Sync now always answers, even when nothing changed", json.dumps(out4)[:300])
 
 
 def test_seed():
     w = wf()
     js = code_of(w, "Build Seed")
-    nodes = {"Get Calendar Rules (Seed)": TABLE_RULES, "Get Conferences (Seed)": TABLE_CONF,
-             "Read Rules Tab (Seed)": [{"error": "empty"}], "Read Conferences Tab (Seed)": [{}]}
+    nodes = {"Get Calendar Rules (Seed)": TABLE_RULES, "Get Conferences (Seed)": TABLE_CONF, "Get Away (Seed)": [],
+             "Read Rules Tab (Seed)": [{"error": "empty"}], "Read Conferences Tab (Seed)": [{}], "Read Away Tab (Seed)": [{}]}
     out, _ = run(js, nodes)
     o = out[0]
-    check(o["refuse"] is False and o["rules"][0][0] == "rule_id" and len(o["rules"]) == 4 and "id" not in o["rules"][0],
+    ranges = [d["range"] for d in o.get("data", [])]
+    rules = next((d["values"] for d in o.get("data", []) if d["range"].startswith("'Calendar Rules'")), [])
+    check(o["refuse"] is False and rules and rules[0][0] == "rule_id" and len(rules) == 4 and "id" not in rules[0],
           "seed copies every table row under a header, without n8n's id", json.dumps(o)[:300])
-    check(o["conferences"][1][o["conferences"][0].index("start_date")] == "2027-01-05", "seed writes dates as YYYY-MM-DD")
-    out, _ = run(js, dict(nodes, **{"Read Rules Tab (Seed)": [{"rule_id": "X"}]}))
-    check(out[0]["refuse"] is True, "seed refuses when a tab already has rows")
+    conf = next((d["values"] for d in o.get("data", []) if d["range"].startswith("'Conferences'")), [])
+    check(conf and conf[1][conf[0].index("start_date")] == "2027-01-05", "seed writes dates as YYYY-MM-DD")
+    check(not any(r.startswith("'Settings'") for r in ranges), "seed never writes the Settings tab", str(ranges))
+    out, _ = run(js, dict(nodes, **{"Read Rules Tab (Seed)": [{"rule_id": "X"}], "Read Conferences Tab (Seed)": [{"name": "Y"}]}))
+    check(out[0]["refuse"] is True or not any(d["range"].startswith(("'Calendar Rules'", "'Conferences'")) for d in out[0].get("data", [])),
+          "seed leaves a tab that already has rows alone", json.dumps(out[0])[:300])
 
 
 # S1's weekly backup rewrites the committed exports with what n8n holds: the
@@ -202,25 +218,42 @@ def test_structure():
             built = json.load(fh)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    check(built["active"] is False and built["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7"
-          and built["settings"].get("timezone") == "America/New_York",
-          "C8 builds inactive, with S8 and Eastern time")
-    check(w["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7", "committed C8 reports errors to S8")
+    check(w["settings"].get("errorWorkflow") == "R13PnWNc00iTwmk7" and w["settings"].get("timezone") == "America/New_York",
+          "committed C8 reports errors to S8 and runs on Eastern time")
     check(by["Every Day 6 AM"]["parameters"]["rule"]["interval"][0]["expression"] == "0 6 * * *", "runs once a day at 6 AM")
+    check((by["Sync Now Form"]["parameters"].get("options") or {}).get("path") == "67fef0ab-a213-4aea-8221-53e1243596e9",
+          "the Sync now form's address is pinned by Form Path (an import can change its webhookId)")
+    lanes = [("Settings", "Read Settings Tab", "Get Calendar Settings", "Upsert Calendar Settings", "key"),
+             ("Rules", "Read Rules Tab", "Get Calendar Rules", "Upsert Calendar Rules", "rule_id"),
+             ("Conferences", "Read Conferences Tab", "Get Conferences", "Upsert Conferences", "name"),
+             ("Away", "Read Away Tab", "Get Away", "Upsert Away", "name")]
+    nxt = lambda a, o=0: [x["node"] for x in C[a]["main"][o]]
     for t in ("Every Day 6 AM", "Sync Now Form"):
-        check(C[t]["main"][0][0]["node"] == "Get Calendar Settings", t + " starts the mirror")
-    fan = sorted(x["node"] for x in C["Get Away"]["main"][0])
-    check(fan == ["Mirror Report", "Plan Away", "Plan Conferences", "Plan Rules", "Plan Settings"], "one branch per table plus the report", str(fan))
-    for up, key in (("Upsert Calendar Settings", "key"), ("Upsert Calendar Rules", "rule_id"), ("Upsert Conferences", "name")):
+        check(sorted(nxt(t)) == sorted(l[1] for l in lanes), t + " starts all four lanes", str(nxt(t)))
+    merge_in = {}
+    for label, tab, table, up, key in lanes:
+        ifn = "Any %s Changes?" % label
+        ok = (nxt(tab) == [table] and nxt(table) == ["Plan " + label] and nxt("Plan " + label) == [ifn]
+              and nxt(ifn, 0) == [up] and nxt(ifn, 1) == [label + " Done"] and nxt(up) == [label + " Done"])
+        check(ok, label + " lane: tab, table, plan, changes?, upsert, done")
         p = by[up]["parameters"]
         check(p["operation"] == "upsert" and p["filters"]["conditions"][0]["keyName"] == key, up + " matches on " + key)
+        check(by[up].get("alwaysOutputData") is True and by[label + " Done"].get("alwaysOutputData") is True,
+              label + " lane always reaches All Tabs Done")
+        d = C[label + " Done"]["main"][0][0]
+        merge_in[label] = (d["node"], d["index"])
+    check(sorted(merge_in.values()) == [("All Tabs Done", i) for i in range(4)] and by["All Tabs Done"]["parameters"].get("numberInputs") == 4,
+          "the four lanes join All Tabs Done on inputs 0-3", str(merge_in))
+    check(nxt("All Tabs Done") == ["Mirror Report"] and nxt("Mirror Report") == ["Post to #calendar"]
+          and by["Mirror Report"].get("executeOnce") is True, "one report after every lane, posted once")
     check(not any(n["parameters"].get("operation") == "deleteRows" for n in w["nodes"]), "C8 never deletes a row")
+    check("Read Settings Tab (Seed)" not in by and "Get Calendar Settings (Seed)" not in by, "the seed never reads or writes Settings")
     for n in w["nodes"]:
         if n["type"] == "n8n-nodes-base.code":
             p = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(0,'utf8'))"], input=n["parameters"]["jsCode"], capture_output=True, text=True)
             check(p.returncode == 0, n["name"] + " parses", p.stderr[-200:])
     check(r.returncode == 0 and canon(built) == canon(w),
-          "committed C8 matches a fresh build (ignoring what S1's backup adds)")
+          "committed C8 matches a refresh from c8-mirror-lib.js (ignoring what S1's backup adds)", r.stderr[-300:])
 
 
 def main():

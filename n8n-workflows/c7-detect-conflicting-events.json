@@ -90,7 +90,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Calendar Settings 2026-12-28\n// [Calendar Settings] 2026-12-28 (Alex: \"she shouldn't have to dig through code\").\n// Every number and word list Alex or Kendra may tune lives in the Google Sheet\n// \"Calendar Settings\" (one row per setting; columns Key and Value), read by the\n// node 'Get Calendar Settings'. For each setting: the sheet's Value, else the old\n// n8n variable (if one existed), else the default written here. A Value that\n// can't be read keeps the default and its Key goes into CS_IGNORED, so the\n// workflow can say so instead of failing silently.\nconst CS_NODE = 'Get Calendar Settings';\nconst CS_IGNORED = [];\nconst CS_VALUES = (function () {\n  const out = {};\n  let rows = [];\n  try { rows = $(CS_NODE).all().map(i => i.json || {}); } catch (e) { rows = []; }\n  const field = (r, name) => {\n    for (const k of Object.keys(r || {})) if (String(k).trim().toLowerCase() === name) return r[k];\n    return undefined;\n  };\n  for (const r of rows) {\n    const k = String(field(r, 'key') == null ? '' : field(r, 'key')).trim().toLowerCase();\n    const v = field(r, 'value');\n    if (k && v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v).trim();\n  }\n  return out;\n})();\nfunction csRaw(key, varName) {\n  if (Object.prototype.hasOwnProperty.call(CS_VALUES, key)) return CS_VALUES[key];\n  if (varName) { try { const v = $vars[varName]; if (v != null && String(v).trim() !== '') return String(v).trim(); } catch (e) {} }\n  return null;\n}\nfunction csBad(key) { if (!CS_IGNORED.includes(key)) CS_IGNORED.push(key); }\n// A number between lo and hi (\"30\", \"30 min\").\nfunction csNum(key, varName, dflt, lo, hi) {\n  const raw = csRaw(key, varName);\n  if (raw === null) return dflt;\n  const m = String(raw).replace(/,/g, '').match(/-?\\d+(\\.\\d+)?/);\n  const n = m ? Number(m[0]) : NaN;\n  if (!isFinite(n) || n < lo || n > hi) { csBad(key); return dflt; }\n  return n;\n}\n// Words separated by commas, lower-cased.\nfunction csList(key, varName, dflt) {\n  const split = s => String(s).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\n  const raw = csRaw(key, varName);\n  if (raw === null) return split(dflt);\n  const out = split(raw);\n  if (!out.length) { csBad(key); return split(dflt); }\n  return out;\n}\n// A time of day as minutes after midnight: \"10:00 AM\", \"9:30\", \"18:00\", \"6pm\", or a\n// Sheets time value (a fraction of a day).\nfunction csTime(key, dfltMin) {\n  const raw = csRaw(key, null);\n  if (raw === null) return dfltMin;\n  const s = String(raw).trim().toLowerCase();\n  let min = NaN;\n  if (/^0?\\.\\d+$/.test(s)) min = Math.round(Number(s) * 1440);\n  else {\n    const m = s.match(/^(\\d{1,2})(?::(\\d{2}))?(?::\\d{2})?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$/);\n    if (m) {\n      let h = Number(m[1]); const mm = Number(m[2] || 0); const ap = (m[3] || '').replace(/\\./g, '');\n      if (ap === 'pm' && h < 12) h += 12;\n      if (ap === 'am' && h === 12) h = 0;\n      if (h <= 24 && mm < 60) min = h * 60 + mm;\n    }\n  }\n  if (!isFinite(min) || min < 0 || min > 1440) { csBad(key); return dfltMin; }\n  return min;\n}\n// \"JFK=75, EWR=75\" -> { JFK: 75, EWR: 75 }. Any unreadable entry marks the key.\nfunction csNumMap(key, dflt) {\n  const raw = csRaw(key, null);\n  if (raw === null) return Object.assign({}, dflt);\n  const out = {};\n  let bad = false;\n  for (const part of String(raw).split(',').map(x => x.trim()).filter(Boolean)) {\n    const m = part.match(/^([A-Za-z]{3})\\s*[=:]\\s*(\\d+)\\s*(min)?$/i);\n    if (m) out[m[1].toUpperCase()] = Number(m[2]); else bad = true;\n  }\n  if (bad || !Object.keys(out).length) csBad(key);\n  return Object.keys(out).length ? out : Object.assign({}, dflt);\n}\n// \"Board meeting = STEERCO, Pitch = INTRO\" -> { 'board meeting': 'STEERCO', pitch: 'INTRO' }.\nfunction csPairs(key) {\n  const raw = csRaw(key, null);\n  if (raw === null) return {};\n  const out = {};\n  for (const part of String(raw).split(',').map(x => x.trim()).filter(Boolean)) {\n    const i = part.indexOf('=');\n    const k = i > 0 ? part.slice(0, i).trim().toLowerCase() : '';\n    const v = i > 0 ? part.slice(i + 1).trim().toUpperCase() : '';\n    if (k && /^[A-Z0-9-]+$/.test(v)) out[k] = v; else csBad(key);\n  }\n  return out;\n}\n// One line for a Slack post or EA summary; empty when every setting was read.\nfunction csIgnoredNote() {\n  return CS_IGNORED.length\n    ? 'Calendar Settings: could not read ' + CS_IGNORED.join(', ') + ', so the default was used.'\n    : '';\n}\n\n// Normalize the merged trigger event (created OR updated) into a single record.\n// Deterministic; no LLM. Also decides whether the TRIGGER event itself should\n// even raise a conflict (status/transparency/declined/all-day gating).\n// Convergence-safe: guard the $() ref in try/catch.\nfunction firstFrom(nodeName) {\n  try { return $(nodeName).first().json; } catch (e) { return null; }\n}\n// The merged input carries the triggering event on $input; use it directly,\n// with the two trigger nodes as defensive fallbacks.\nlet trig = {};\ntry { trig = $input.item.json || {}; } catch (e) { trig = {}; }\nif (!trig || !trig.start) {\n  trig = firstFrom('Calendar Event Created') || firstFrom('Calendar Event Updated') || trig || {};\n}\n\nconst SELF_EMAIL = 'alex@ahbadvisors.com';\n\n// All-day events have start.date (no dateTime). An all-day OOO / travel block\n// should NOT raise a conflict against every meeting that day, so we SKIP\n// all-day trigger events entirely (decision: skip; commented here).\nconst isAllDayTrigger = Boolean(trig.start && trig.start.date && !trig.start.dateTime);\n\n// The invitee's own responseStatus on the trigger event: if Alex declined it,\n// it should not raise a conflict.\nlet selfDeclined = false;\ntry {\n  const atts = Array.isArray(trig.attendees) ? trig.attendees : [];\n  const me = atts.find(a => a && (a.self === true || (a.email || '').toLowerCase() === SELF_EMAIL.toLowerCase()));\n  if (me && me.responseStatus === 'declined') selfDeclined = true;\n} catch (e) { selfDeclined = false; }\n\n// Trigger-level status / transparency gating.\nconst trigCancelled = trig.status === 'cancelled';\nconst trigTransparent = trig.transparency === 'transparent';\n\n// The trigger event should be processed only if it is a real, opaque,\n// non-declined, timed (non-all-day) event.\n// [C2] Calendar Buffers events are buffers, not meetings (2026-12-16).\nconst isC2Buffer = (((trig.extendedProperties || {}).private) || {}).aosBufferOwner === 'c2-calendar-buffers';\n// R2d noise fix 2026-12-25: an event that has already ended raises nothing.\nconst trigEndMs = new Date((trig.end && (trig.end.dateTime || trig.end.date)) || 0).getTime();\nconst trigPast = trigEndMs > 0 && trigEndMs < Date.now();\n// R2d hold skip 2026-12-25\nfunction isHold(e) {\n  try { if ((((e || {}).extendedProperties || {}).private || {}).aosAgent) return true; } catch (x) {}\n  const pre = csList('hold_title_prefixes', 'R2d_Hold_Title_Prefixes', 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:');\n  const t = String((e || {}).summary || '').trim().toLowerCase();\n  return pre.some(p => t.startsWith(p));\n}\nconst trigHold = isHold(trig);\n// R2d attendance 2026-12-28: an invite Alex has not accepted never blocks time.\nconst ALEX_ADDR = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com',\n  'alexander.brownstein@mastercard.com'];\n// Alex is invited but has not answered (every Alex address on the invite says needsAction).\nfunction isUnaccepted(e) {\n  const atts = Array.isArray((e || {}).attendees) ? e.attendees : [];\n  const me = atts.filter(a => a && (a.self === true || ALEX_ADDR.includes(String(a.email || '').toLowerCase())));\n  return me.length > 0 && me.every(a => a.responseStatus === 'needsAction');\n}\nconst trigUnaccepted = isUnaccepted(trig);\nconst processTrigger = !trigUnaccepted && !trigHold && !trigPast && !isC2Buffer && !isAllDayTrigger && !trigCancelled && !trigTransparent && !selfDeclined;\n\nconst startRaw = (trig.start && (trig.start.dateTime || trig.start.date)) || '';\nconst endRaw = (trig.end && (trig.end.dateTime || trig.end.date)) || '';\n\nreturn {\n  json: {\n    trigId: trig.id || '',\n    trigTitle: trig.summary || '(no title)',\n    trigStartRaw: startRaw,\n    trigEndRaw: endRaw,\n    processTrigger,\n    skipReason: trigUnaccepted ? 'not accepted' : isAllDayTrigger ? 'all-day' : (trigCancelled ? 'cancelled' : (trigTransparent ? 'transparent' : (selfDeclined ? 'declined' : '')))\n  }\n};"
+        "jsCode": "// Calendar Settings 2026-12-28\n// [Calendar Settings] 2026-12-28 (Alex: \"she shouldn't have to dig through code\").\n// Every number and word list Alex or Kendra may tune lives in the Google Sheet\n// \"Calendar Settings\" (one row per setting; columns Key and Value), read by the\n// node 'Get Calendar Settings'. For each setting: the sheet's Value, else the old\n// n8n variable (if one existed), else the default written here. A Value that\n// can't be read keeps the default and its Key goes into CS_IGNORED, so the\n// workflow can say so instead of failing silently.\nconst CS_NODE = 'Get Calendar Settings';\nconst CS_IGNORED = [];\nconst CS_VALUES = (function () {\n  const out = {};\n  let rows = [];\n  try { rows = $(CS_NODE).all().map(i => i.json || {}); } catch (e) { rows = []; }\n  const field = (r, name) => {\n    for (const k of Object.keys(r || {})) if (String(k).trim().toLowerCase() === name) return r[k];\n    return undefined;\n  };\n  for (const r of rows) {\n    const k = String(field(r, 'key') == null ? '' : field(r, 'key')).trim().toLowerCase();\n    const v = field(r, 'value');\n    if (k && v !== undefined && v !== null && String(v).trim() !== '') out[k] = String(v).trim();\n  }\n  return out;\n})();\nfunction csRaw(key, varName) {\n  if (Object.prototype.hasOwnProperty.call(CS_VALUES, key)) return CS_VALUES[key];\n  if (varName) { try { const v = $vars[varName]; if (v != null && String(v).trim() !== '') return String(v).trim(); } catch (e) {} }\n  return null;\n}\nfunction csBad(key) { if (!CS_IGNORED.includes(key)) CS_IGNORED.push(key); }\n// A number between lo and hi (\"30\", \"30 min\").\nfunction csNum(key, varName, dflt, lo, hi) {\n  const raw = csRaw(key, varName);\n  if (raw === null) return dflt;\n  const m = String(raw).replace(/,/g, '').match(/-?\\d+(\\.\\d+)?/);\n  const n = m ? Number(m[0]) : NaN;\n  if (!isFinite(n) || n < lo || n > hi) { csBad(key); return dflt; }\n  return n;\n}\n// Words separated by commas, lower-cased.\nfunction csList(key, varName, dflt) {\n  const split = s => String(s).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\n  const raw = csRaw(key, varName);\n  if (raw === null) return split(dflt);\n  const out = split(raw);\n  if (!out.length) { csBad(key); return split(dflt); }\n  return out;\n}\n// A time of day as minutes after midnight: \"10:00 AM\", \"9:30\", \"18:00\", \"6pm\", or a\n// Sheets time value (a fraction of a day).\nfunction csTime(key, dfltMin) {\n  const raw = csRaw(key, null);\n  if (raw === null) return dfltMin;\n  const s = String(raw).trim().toLowerCase();\n  let min = NaN;\n  if (/^0?\\.\\d+$/.test(s)) min = Math.round(Number(s) * 1440);\n  else {\n    const m = s.match(/^(\\d{1,2})(?::(\\d{2}))?(?::\\d{2})?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?$/);\n    if (m) {\n      let h = Number(m[1]); const mm = Number(m[2] || 0); const ap = (m[3] || '').replace(/\\./g, '');\n      if (ap === 'pm' && h < 12) h += 12;\n      if (ap === 'am' && h === 12) h = 0;\n      if (h <= 24 && mm < 60) min = h * 60 + mm;\n    }\n  }\n  if (!isFinite(min) || min < 0 || min > 1440) { csBad(key); return dfltMin; }\n  return min;\n}\n// \"JFK=75, EWR=75\" -> { JFK: 75, EWR: 75 }. Any unreadable entry marks the key.\nfunction csNumMap(key, dflt) {\n  const raw = csRaw(key, null);\n  if (raw === null) return Object.assign({}, dflt);\n  const out = {};\n  let bad = false;\n  for (const part of String(raw).split(',').map(x => x.trim()).filter(Boolean)) {\n    const m = part.match(/^([A-Za-z]{3})\\s*[=:]\\s*(\\d+)\\s*(min)?$/i);\n    if (m) out[m[1].toUpperCase()] = Number(m[2]); else bad = true;\n  }\n  if (bad || !Object.keys(out).length) csBad(key);\n  return Object.keys(out).length ? out : Object.assign({}, dflt);\n}\n// \"Board meeting = STEERCO, Pitch = INTRO\" -> { 'board meeting': 'STEERCO', pitch: 'INTRO' }.\nfunction csPairs(key) {\n  const raw = csRaw(key, null);\n  if (raw === null) return {};\n  const out = {};\n  for (const part of String(raw).split(',').map(x => x.trim()).filter(Boolean)) {\n    const i = part.indexOf('=');\n    const k = i > 0 ? part.slice(0, i).trim().toLowerCase() : '';\n    const v = i > 0 ? part.slice(i + 1).trim().toUpperCase() : '';\n    if (k && /^[A-Z0-9-]+$/.test(v)) out[k] = v; else csBad(key);\n  }\n  return out;\n}\n// One line for a Slack post or EA summary; empty when every setting was read.\nfunction csIgnoredNote() {\n  return CS_IGNORED.length\n    ? 'Calendar Settings: could not read ' + CS_IGNORED.join(', ') + ', so the default was used.'\n    : '';\n}\n\n// Normalize the merged trigger event (created OR updated) into a single record.\n// Deterministic; no LLM. Also decides whether the TRIGGER event itself should\n// even raise a conflict (status/transparency/declined/all-day gating).\n// Convergence-safe: guard the $() ref in try/catch.\nfunction firstFrom(nodeName) {\n  try { return $(nodeName).first().json; } catch (e) { return null; }\n}\n// The merged input carries the triggering event on $input; use it directly,\n// with the two trigger nodes as defensive fallbacks.\nlet trig = {};\n// 2026-12-29: one event per pass of Each New Event; read the item handed in. The\n// old $input.item read failed in this mode and fell back to the first trigger item,\n// so a batch (two events in one minute) only ever checked the first.\ntry { trig = $input.first().json || {}; } catch (e) { trig = {}; }\nif (!trig || !trig.start) {\n  trig = firstFrom('Calendar Event Created') || firstFrom('Calendar Event Updated') || trig || {};\n}\n\nconst SELF_EMAIL = 'alex@ahbadvisors.com';\n\n// All-day events have start.date (no dateTime). An all-day OOO / travel block\n// should NOT raise a conflict against every meeting that day, so we SKIP\n// all-day trigger events entirely (decision: skip; commented here).\nconst isAllDayTrigger = Boolean(trig.start && trig.start.date && !trig.start.dateTime);\n\n// The invitee's own responseStatus on the trigger event: if Alex declined it,\n// it should not raise a conflict.\nlet selfDeclined = false;\ntry {\n  const atts = Array.isArray(trig.attendees) ? trig.attendees : [];\n  const me = atts.find(a => a && (a.self === true || (a.email || '').toLowerCase() === SELF_EMAIL.toLowerCase()));\n  if (me && me.responseStatus === 'declined') selfDeclined = true;\n} catch (e) { selfDeclined = false; }\n\n// Trigger-level status / transparency gating.\nconst trigCancelled = trig.status === 'cancelled';\nconst trigTransparent = trig.transparency === 'transparent';\n\n// The trigger event should be processed only if it is a real, opaque,\n// non-declined, timed (non-all-day) event.\n// [C2] Calendar Buffers events are buffers, not meetings (2026-12-16).\nconst isC2Buffer = (((trig.extendedProperties || {}).private) || {}).aosBufferOwner === 'c2-calendar-buffers';\n// R2d noise fix 2026-12-25: an event that has already ended raises nothing.\nconst trigEndMs = new Date((trig.end && (trig.end.dateTime || trig.end.date)) || 0).getTime();\nconst trigPast = trigEndMs > 0 && trigEndMs < Date.now();\n// R2d hold skip 2026-12-25\nfunction isHold(e) {\n  try { if ((((e || {}).extendedProperties || {}).private || {}).aosAgent) return true; } catch (x) {}\n  const pre = csList('hold_title_prefixes', 'R2d_Hold_Title_Prefixes', 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:');\n  const t = String((e || {}).summary || '').trim().toLowerCase();\n  return pre.some(p => t.startsWith(p));\n}\nconst trigHold = isHold(trig);\n// R2d attendance 2026-12-28: an invite Alex has not accepted never blocks time.\nconst ALEX_ADDR = ['alex@ahbadvisors.com', 'ahbrownstein@gmail.com', 'abrownstein@3cventures.com',\n  'alexander.brownstein@mastercard.com'];\n// Alex is invited but has not answered (every Alex address on the invite says needsAction).\nfunction isUnaccepted(e) {\n  const atts = Array.isArray((e || {}).attendees) ? e.attendees : [];\n  const me = atts.filter(a => a && (a.self === true || ALEX_ADDR.includes(String(a.email || '').toLowerCase())));\n  return me.length > 0 && me.every(a => a.responseStatus === 'needsAction');\n}\nconst trigUnaccepted = isUnaccepted(trig);\nconst processTrigger = !trigUnaccepted && !trigHold && !trigPast && !isC2Buffer && !isAllDayTrigger && !trigCancelled && !trigTransparent && !selfDeclined;\n\nconst startRaw = (trig.start && (trig.start.dateTime || trig.start.date)) || '';\nconst endRaw = (trig.end && (trig.end.dateTime || trig.end.date)) || '';\n\nreturn {\n  json: {\n    trigId: trig.id || '',\n    trigTitle: trig.summary || '(no title)',\n    trigStartRaw: startRaw,\n    trigEndRaw: endRaw,\n    processTrigger,\n    skipReason: trigUnaccepted ? 'not accepted' : isAllDayTrigger ? 'all-day' : (trigCancelled ? 'cancelled' : (trigTransparent ? 'transparent' : (selfDeclined ? 'declined' : '')))\n  }\n};"
       },
       "id": "f49d4db0-3949-4e1c-8e95-a6664dbc643c",
       "name": "Normalize Trigger",
@@ -485,6 +485,31 @@
     },
     {
       "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "0f0affc8-bd26-5e06-8ac4-82b5ec860650",
+      "name": "Each New Event",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1992,
+        904
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2c79ebfa-3932-5ba1-a68c-3de8c68a0fc3",
+      "name": "All Events Checked",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2232,
+        744
+      ]
+    },
+    {
+      "parameters": {
         "jsCode": "// Calendar Settings 2026-12-28: pass the trigger items on unchanged after the sheet read.\nreturn $('Merge Triggers').all().map(it => ({ json: it.json, pairedItem: { item: 0 } }));\n"
       },
       "id": "fee139a8-0372-5b9a-8946-ee6e5a9c457c",
@@ -677,7 +702,7 @@
       "main": [
         [
           {
-            "node": "Normalize Trigger",
+            "node": "Each New Event",
             "type": "main",
             "index": 0
           }
@@ -686,7 +711,13 @@
     },
     "Merge Write Branches": {
       "main": [
-        []
+        [
+          {
+            "node": "Each New Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Get Conferences": {
@@ -705,6 +736,57 @@
         [
           {
             "node": "Restore Trigger Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Each New Event": {
+      "main": [
+        [
+          {
+            "node": "All Events Checked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize Trigger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip Trigger Event": {
+      "main": [
+        [
+          {
+            "node": "Each New Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Conflicts": {
+      "main": [
+        [
+          {
+            "node": "Each New Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Slack": {
+      "main": [
+        [
+          {
+            "node": "Each New Event",
             "type": "main",
             "index": 0
           }

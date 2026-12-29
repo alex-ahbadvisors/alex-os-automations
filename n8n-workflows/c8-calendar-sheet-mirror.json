@@ -1,5 +1,4 @@
 {
-  "id": "meln5oc640YvAO9l",
   "name": "[C8] Calendar Sheet Mirror",
   "nodes": [
     {
@@ -13,71 +12,14 @@
           ]
         }
       },
-      "id": "7c39fd63-027e-46f5-a05a-3c66fe6ea014",
+      "id": "8d250d2a-9f25-433c-8edf-dd9471cf2f66",
       "name": "Every Day 6 AM",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        112,
-        32
+        3088,
+        944
       ]
-    },
-    {
-      "parameters": {
-        "formTitle": "Sync the calendar sheet now",
-        "formDescription": "Copies the Calendar Settings sheet into n8n now instead of at 6 AM. The result posts in #calendar within a minute.",
-        "formFields": {
-          "values": [
-            {
-              "fieldLabel": "Note (optional)"
-            }
-          ]
-        },
-        "responseMode": "onReceived",
-        "options": {
-          "buttonLabel": "Sync now",
-          "appendAttribution": false,
-          "respondWithOptions": {
-            "values": {
-              "formSubmittedText": "Syncing. The result posts in #calendar within a minute."
-            }
-          }
-        }
-      },
-      "id": "39a2d0cf-26e7-4630-a6f1-6d4d57c9fc7a",
-      "name": "Sync Now Form",
-      "type": "n8n-nodes-base.formTrigger",
-      "typeVersion": 2.2,
-      "position": [
-        112,
-        224
-      ],
-      "webhookId": "67fef0ab-a213-4aea-8221-53e1243596e9"
-    },
-    {
-      "parameters": {
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $vars.Calendar_Settings_Table_Id }}"
-        },
-        "returnAll": true
-      },
-      "id": "0735621a-00b7-4a5b-9516-7f58e875e8e4",
-      "name": "Get Calendar Settings",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1,
-      "position": [
-        336,
-        128
-      ],
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -93,120 +35,25 @@
         },
         "options": {}
       },
-      "id": "5e5423e8-44cc-4c46-859f-74dee2eea42e",
+      "id": "c191a1b7-8503-448f-acb8-16110af03638",
       "name": "Read Settings Tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        560,
-        128
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "80VJb4L9NWLlKxVM",
-          "name": "Google Sheets account"
-        }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "documentId": {
-          "__rl": true,
-          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": 1659318897,
-          "mode": "id"
-        },
-        "options": {}
-      },
-      "id": "b5290204-9ec2-4be8-aa7c-b7562fa487db",
-      "name": "Read Rules Tab",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        784,
-        128
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "80VJb4L9NWLlKxVM",
-          "name": "Google Sheets account"
-        }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "documentId": {
-          "__rl": true,
-          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": 456841303,
-          "mode": "id"
-        },
-        "options": {}
-      },
-      "id": "39e9277e-8258-4d71-a3f4-69f66d4e8f77",
-      "name": "Read Conferences Tab",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        1008,
-        128
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "80VJb4L9NWLlKxVM",
-          "name": "Google Sheets account"
-        }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $vars.Calendar_Rules_Table_Id }}"
-        },
-        "returnAll": true
-      },
-      "id": "3e10e0d4-c9f9-479d-819c-4104771a9be7",
-      "name": "Get Calendar Rules",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1,
-      "position": [
-        1232,
-        128
+        3376,
+        1152
       ],
       "executeOnce": true,
-      "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
       "onError": "continueRegularOutput"
     },
     {
@@ -215,96 +62,70 @@
         "dataTableId": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $vars.Conferences_Table_Id }}"
+          "value": "={{ $vars.Calendar_Settings_Table_Id }}"
         },
         "returnAll": true
       },
-      "id": "fdd379a6-887d-4d97-ad08-a28f20f0412a",
-      "name": "Get Conferences",
+      "id": "b8d50b04-65be-4793-bfaa-eab7872d5f06",
+      "name": "Get Calendar Settings",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1456,
-        128
+        3600,
+        1152
       ],
       "executeOnce": true,
-      "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "documentId": {
-          "__rl": true,
-          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": 1469024209,
-          "mode": "id"
-        },
-        "options": {}
+        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n// ===== end c8-mirror-lib =====\n\nconst u = SETTINGS_PLAN().updates;\nreturn u.length ? u.map(r => ({ json: r })) : [{ json: { _none: true } }];\n"
       },
-      "id": "64e3d739-ad50-56d8-a024-31b3b77282a8",
-      "name": "Read Away Tab",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
-      "position": [
-        1340,
-        -100
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "80VJb4L9NWLlKxVM",
-          "name": "Google Sheets account"
-        }
-      },
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $vars.Away_Table_Id }}"
-        },
-        "returnAll": true
-      },
-      "id": "e4cb4a9d-9d84-5510-8f08-1bf9ee1e143f",
-      "name": "Get Away",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1,
-      "position": [
-        1340,
-        300
-      ],
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "onError": "continueRegularOutput"
-    },
-    {
-      "parameters": {
-        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  });\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n\nreturn SETTINGS_PLAN().updates.map(r => ({ json: r }));\n"
-      },
-      "id": "66e16599-d092-4495-94a9-07ba3054467c",
+      "id": "bce34a70-6289-459a-a908-18d4f2e23697",
       "name": "Plan Settings",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
-        -160
+        3824,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "87b66bd8-b144-42f9-9712-d53b0078c3df",
+              "leftValue": "={{ $json._none === true }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4ac76746-f11f-490a-8544-9fb1c46a1df5",
+      "name": "Any Settings Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4048,
+        1152
       ]
     },
     {
@@ -334,29 +155,136 @@
         },
         "options": {}
       },
-      "id": "5ea20347-69db-423d-bc5b-eadae9299e3d",
+      "id": "7662e4cc-ff6b-476d-a848-be328fe7e81c",
       "name": "Upsert Calendar Settings",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1904,
-        -160
+        4272,
+        1072
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "id": "efa2ca57-0207-4f5a-b0f9-f5ef20a93eb6",
+      "name": "Settings Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4496,
+        1152
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  });\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n\nreturn RULES_PLAN().updates.map(r => ({ json: r }));\n"
+        "documentId": {
+          "__rl": true,
+          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1659318897,
+          "mode": "id"
+        },
+        "options": {}
       },
-      "id": "21cb409f-0c33-43a8-bbed-e3b8fb8d7bac",
+      "id": "de928f19-1eb9-4716-b48c-d1c92f444018",
+      "name": "Read Rules Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3376,
+        1344
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.Calendar_Rules_Table_Id }}"
+        },
+        "returnAll": true
+      },
+      "id": "13d8604c-b337-4e59-b946-779f6cd16888",
+      "name": "Get Calendar Rules",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        3600,
+        1344
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n// ===== end c8-mirror-lib =====\n\nconst u = RULES_PLAN().updates;\nreturn u.length ? u.map(r => ({ json: r })) : [{ json: { _none: true } }];\n"
+      },
+      "id": "a37a0afc-8116-4474-b481-547b8e70f3f2",
       "name": "Plan Rules",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
-        32
+        3824,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "662f1d0d-5908-415c-9408-5a9a72d0bafd",
+              "leftValue": "={{ $json._none === true }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b5c28c14-cffa-45e0-a7b1-e5bc381375a0",
+      "name": "Any Rules Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4048,
+        1344
       ]
     },
     {
@@ -386,29 +314,136 @@
         },
         "options": {}
       },
-      "id": "72c17a4f-5777-4083-8cc7-10e151636564",
+      "id": "e86eb126-60f0-44b6-92b7-74e778af835c",
       "name": "Upsert Calendar Rules",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1904,
-        32
+        4272,
+        1264
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "id": "946e09ad-39ca-4327-ac64-91baca26a8f0",
+      "name": "Rules Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4496,
+        1344
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  });\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n\nreturn CONF_PLAN().updates.map(r => ({ json: r }));\n"
+        "documentId": {
+          "__rl": true,
+          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 456841303,
+          "mode": "id"
+        },
+        "options": {}
       },
-      "id": "d0ae0e04-48e4-428f-ae75-62fe7231eadb",
+      "id": "ad807a61-317c-4499-92fe-51f496e25ab5",
+      "name": "Read Conferences Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3376,
+        1536
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.Conferences_Table_Id }}"
+        },
+        "returnAll": true
+      },
+      "id": "b0012501-4c3e-4c2b-aab5-1e85083f2698",
+      "name": "Get Conferences",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        3600,
+        1536
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n// ===== end c8-mirror-lib =====\n\nconst u = CONF_PLAN().updates;\nreturn u.length ? u.map(r => ({ json: r })) : [{ json: { _none: true } }];\n"
+      },
+      "id": "32038d7e-aa5a-485e-b0ce-24e757be1bba",
       "name": "Plan Conferences",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1680,
-        224
+        3824,
+        1536
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cfbb6e8d-7a66-4fd5-b39c-69d52b344fbc",
+              "leftValue": "={{ $json._none === true }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7833ca11-94ac-4802-aaa4-d1db09ceb538",
+      "name": "Any Conferences Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4048,
+        1536
       ]
     },
     {
@@ -438,29 +473,136 @@
         },
         "options": {}
       },
-      "id": "b7985ead-c04b-406c-b716-194abd886546",
+      "id": "817ce63e-448c-49d3-8a58-186edc8df3c0",
       "name": "Upsert Conferences",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1904,
-        224
+        4272,
+        1456
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {},
+      "id": "0e2d44f9-39ea-47e2-99e6-398de5dae87c",
+      "name": "Conferences Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4496,
+        1536
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  });\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n\nreturn AWAY_PLAN().updates.map(r => ({ json: r }));\n"
+        "documentId": {
+          "__rl": true,
+          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1469024209,
+          "mode": "id"
+        },
+        "options": {}
       },
-      "id": "e82820d9-329b-5a0f-bdba-1f7d92175661",
+      "id": "dc09a5af-6aa1-4dad-b5da-695e98834624",
+      "name": "Read Away Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3376,
+        1728
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.Away_Table_Id }}"
+        },
+        "returnAll": true
+      },
+      "id": "727ef1a6-052b-426d-b037-ad41b2ecd0bb",
+      "name": "Get Away",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        3600,
+        1728
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n// ===== end c8-mirror-lib =====\n\nconst u = AWAY_PLAN().updates;\nreturn u.length ? u.map(r => ({ json: r })) : [{ json: { _none: true } }];\n"
+      },
+      "id": "9506b75d-c0c3-47eb-b095-94bc0dc167c1",
       "name": "Plan Away",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1580,
-        600
+        3824,
+        1728
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c4539f26-bbac-4fbd-a022-a06e2bd8f6dd",
+              "leftValue": "={{ $json._none === true }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0cd5fb1d-570c-467e-8f5f-edc2ee4ef22c",
+      "name": "Any Away Changes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4048,
+        1728
       ]
     },
     {
@@ -490,70 +632,72 @@
         },
         "options": {}
       },
-      "id": "ec45c7e1-3c41-58d4-a4d2-c926f5010d66",
+      "id": "af801aa2-bea1-486e-85a7-c408a2f4de8a",
       "name": "Upsert Away",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        1800,
-        600
+        4272,
+        1648
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
-    },
-    {
-      "parameters": {
-        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  });\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n\nconst plans = [SETTINGS_PLAN(), RULES_PLAN(), CONF_PLAN(), AWAY_PLAN()];\nlet manual = false;\ntry { manual = $('Sync Now Form').isExecuted; } catch (e) { manual = false; }\nconst changed = [];\nfor (const p of plans) if (p.changes.length) changed.push('*' + p.label + '*: ' + p.changes.join(', '));\nconst problems = [];\nfor (const p of plans) { if (p.skipped) problems.push(p.skipped); for (const x of p.problems) problems.push(x); }\n// A problem is posted once, not every day: only when the list of problems changes.\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) { store = {}; }\nconst sig = problems.join('|');\nconst freshProblems = problems.length > 0 && sig !== (store.c8LastProblems || '');\nstore.c8LastProblems = sig;\nif (!manual && !changed.length && !freshProblems) return [];\nconst lines = [':arrows_counterclockwise: Calendar sheet copied to n8n' + (manual ? ' (Sync now)' : '') + '.'];\nif (changed.length) { lines.push('Updated:'); for (const c of changed) lines.push('\\u2022 ' + c); }\nelse lines.push('Nothing changed.');\nif (problems.length) {\n  lines.push('<@U09M2QMJACF> please fix on the sheet (the n8n rows keep their old values until then):');\n  for (const x of problems.slice(0, 15)) lines.push('\\u2022 ' + x);\n  if (problems.length > 15) lines.push('\\u2022 \\u2026 and ' + (problems.length - 15) + ' more');\n}\nlines.push('<https://docs.google.com/spreadsheets/d/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/edit|Open the Calendar Settings sheet>');\nreturn [{ json: { text: lines.join('\\n') } }];\n"
-      },
-      "id": "a58f282d-56b1-4ad3-b402-847dfebd5952",
-      "name": "Mirror Report",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1680,
-        416
-      ]
-    },
-    {
-      "parameters": {
-        "select": "channel",
-        "channelId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ (() => { try { if (!$('Get Calendar Settings').isExecuted) return ''; const r = $('Get Calendar Settings').all().map(i => i.json || {}).find(x => String(x.Key || x.key || '').trim().toLowerCase() === 'slack_channel'); const v = String((r && (r.Value || r.value)) || '').trim(); return /^[CG][A-Z0-9]{8,}$/.test(v) ? v : ''; } catch (e) { return ''; } })() || 'C0CVBCZTPJT' }}"
-        },
-        "text": "={{ $json.text }}",
-        "otherOptions": {
-          "includeLinkToWorkflow": false,
-          "mrkdwn": true
-        }
-      },
-      "id": "03f88466-f992-47d6-b635-94fd99066606",
-      "name": "Post to #calendar",
-      "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.3,
-      "position": [
-        1904,
-        416
-      ],
-      "credentials": {
-        "slackApi": {
-          "id": "DvovCyTPlCPUoL2k",
-          "name": "Abel N8N Token"
-        }
-      },
-      "webhookId": "faf706d8-6cd8-48e9-90a1-756d558e4ab0"
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
     },
     {
       "parameters": {},
-      "id": "0c3511d4-196a-4f07-9da3-63f76909362c",
+      "id": "f2c2ecb9-379e-422d-877d-b356daac45ba",
+      "name": "Away Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4496,
+        1728
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "formTitle": "Sync the calendar sheet now",
+        "formDescription": "Copies the Calendar Settings sheet into n8n now instead of at 6 AM. The result posts in #calendar within a minute.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Note (optional)"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Sync now",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Syncing. The result posts in #calendar within a minute."
+            }
+          },
+          "path": "67fef0ab-a213-4aea-8221-53e1243596e9"
+        }
+      },
+      "id": "85d1485a-c442-4091-a989-8138813ba008",
+      "name": "Sync Now Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        3088,
+        1520
+      ],
+      "webhookId": "67fef0ab-a213-4aea-8221-53e1243596e9"
+    },
+    {
+      "parameters": {},
+      "id": "9c38c1bd-522b-4754-b578-5521c3357c51",
       "name": "Seed Sheet From Tables (run once)",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        112,
-        736
+        3088,
+        1744
       ]
     },
     {
@@ -566,19 +710,19 @@
         },
         "returnAll": true
       },
-      "id": "ce287c24-86c3-4bbe-acac-6776e3d5b2d5",
+      "id": "fc9114f1-b7dc-47f5-9f06-8ee2a4038187",
       "name": "Get Calendar Rules (Seed)",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        336,
-        736
+        3600,
+        1968
       ],
       "executeOnce": true,
-      "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -590,19 +734,43 @@
         },
         "returnAll": true
       },
-      "id": "4a6063b4-4312-4c15-9293-c4cd58cd74eb",
+      "id": "2c15ce93-597c-4dc2-bf1e-30ebccce78a0",
       "name": "Get Conferences (Seed)",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        560,
-        736
+        3824,
+        1968
       ],
       "executeOnce": true,
-      "alwaysOutputData": true,
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.Away_Table_Id }}"
+        },
+        "returnAll": true
+      },
+      "id": "d0c94d03-b1c3-44cc-ab98-e96f10148c9b",
+      "name": "Get Away (Seed)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        4048,
+        1968
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -618,26 +786,26 @@
         },
         "options": {}
       },
-      "id": "3118e9fe-5d26-4866-bf4d-287a2362348a",
+      "id": "6814e94f-7273-484e-9090-d7544a0750a0",
       "name": "Read Rules Tab (Seed)",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        784,
-        736
+        4496,
+        1968
       ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "80VJb4L9NWLlKxVM",
           "name": "Google Sheets account"
         }
       },
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -653,38 +821,73 @@
         },
         "options": {}
       },
-      "id": "0adf333f-684b-4487-8ccf-ea2d9d502518",
+      "id": "00eb904a-dc90-404d-9e36-778c77aa14ea",
       "name": "Read Conferences Tab (Seed)",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        1008,
-        736
+        4720,
+        1968
       ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "80VJb4L9NWLlKxVM",
           "name": "Google Sheets account"
         }
       },
-      "executeOnce": true,
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  });\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n\n// One-time seed (Alex runs it by hand): copy the live Calendar Rules and Conferences\n// tables into their empty sheet tabs, so the sheet starts from what is running, not\n// from an old copy. Refuses if either tab already has rows.\nconst RULE_COLS = [\"rule_id\", \"meeting_type\", \"title_keywords\", \"location_keywords\", \"buffer_before_min\", \"buffer_after_min\", \"strict_buffers\", \"min_duration_min\", \"preferred_days\", \"allowed_days\", \"earliest_start\", \"latest_start\", \"preferred_start\", \"day_group\", \"important\", \"min_gap_important_min\", \"not_same_day_as\", \"creates_buffers\", \"priority\", \"active\", \"exceptions\", \"source\", \"color_ids\", \"travel_included\"];\nconst CONF_COLS = [\"name\", \"city\", \"venues\", \"start_date\", \"end_date\", \"timezone\", \"active\"];\nconst has = mRows('Read Rules Tab (Seed)').length + mRows('Read Conferences Tab (Seed)').length;\nif (has) return [{ json: { refuse: true, reason: 'The Calendar Rules or Conferences tab already has rows. Seeding again would overwrite edits, so nothing was written. Clear both tabs first only if you mean to start over.' } }];\nfunction grid(node, first) {\n  const rows = mRows(node);\n  const cols = [];\n  for (const k of first) if (rows.some(r => k in r)) cols.push(k);\n  for (const r of rows) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  return { n: rows.length, values: [cols].concat(rows.map(r => cols.map(c => mBlank(r[c]) ? '' : mNorm(c, r[c])))) };\n}\nconst rules = grid('Get Calendar Rules (Seed)', RULE_COLS);\nconst conf = grid('Get Conferences (Seed)', CONF_COLS);\nif (!rules.n) return [{ json: { refuse: true, reason: 'The n8n Calendar Rules table could not be read or is empty, so nothing was written.' } }];\nreturn [{ json: { refuse: false, rules: rules.values, conferences: conf.values, ruleRows: rules.n, conferenceRows: conf.n } }];\n"
+        "documentId": {
+          "__rl": true,
+          "value": "1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1469024209,
+          "mode": "id"
+        },
+        "options": {}
       },
-      "id": "b66ca8f1-0a9f-4f6b-a99e-242dc0552a8a",
+      "id": "98892e82-5dc3-4682-a066-b8fa237bde56",
+      "name": "Read Away Tab (Seed)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4944,
+        1968
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "80VJb4L9NWLlKxVM",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n// ===== end c8-mirror-lib =====\n\n// One-time seed (Alex runs it by hand): copy the live Settings, Calendar Rules, Conferences\n// and Away tables into their empty sheet tabs, so the sheet starts from what is running, not\n// from an old copy. Seeds only the tabs that are empty (Calendar Rules,\n// Conferences, Away) and leaves any tab that already has rows alone.\nconst RULE_COLS = [\"rule_id\", \"meeting_type\", \"title_keywords\", \"location_keywords\", \"buffer_before_min\", \"buffer_after_min\", \"strict_buffers\", \"min_duration_min\", \"preferred_days\", \"allowed_days\", \"earliest_start\", \"latest_start\", \"preferred_start\", \"day_group\", \"important\", \"min_gap_important_min\", \"not_same_day_as\", \"creates_buffers\", \"priority\", \"active\", \"exceptions\", \"source\", \"color_ids\", \"travel_included\"];\nconst CONF_COLS = [\"name\", \"city\", \"venues\", \"start_date\", \"end_date\", \"timezone\", \"active\"];\nfunction grid(node, first) {\n  const rows = mRows(node);\n  const cols = [];\n  for (const k of first) if (rows.some(r => k in r)) cols.push(k);\n  for (const r of rows) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  return { n: rows.length, values: [cols].concat(rows.map(r => cols.map(c => mBlank(r[c]) ? '' : mNorm(c, r[c])))) };\n}\n// Each tab is seeded only if it is empty. A tab that already has rows is left alone.\nconst data = [];\nconst seeded = [];\nconst skipped = [];\nfunction addTab(label, range, tabNode, values, n, needRows) {\n  if (mRows(tabNode).length) { skipped.push(label + ': the tab already has rows, left as it is'); return; }\n  if (needRows && !n) { skipped.push(label + ': the n8n table is empty or could not be read, nothing to copy'); return; }\n  data.push({ range, values });\n  seeded.push(label + ' (' + n + ' rows)');\n}\nconst rules = grid('Get Calendar Rules (Seed)', RULE_COLS);\naddTab('Calendar Rules', \"'Calendar Rules'!A1\", 'Read Rules Tab (Seed)', rules.values, rules.n, true);\nconst conf = grid('Get Conferences (Seed)', CONF_COLS);\naddTab('Conferences', \"'Conferences'!A1\", 'Read Conferences Tab (Seed)', conf.values, conf.n, true);\nconst aRows = mRows('Get Away (Seed)');\naddTab('Away', \"'Away'!A1\", 'Read Away Tab (Seed)', [AWAY_COLS].concat(aRows.map(r => AWAY_COLS.map(c => mBlank(r[c]) ? '' : String(r[c])))), aRows.length, false);\nif (!data.length) return [{ json: { refuse: true, reason: 'Nothing to seed. ' + skipped.join('; ') } }];\nreturn [{ json: { refuse: false, data, seeded, skipped } }];\n"
+      },
+      "id": "2a4f8e9d-7117-4f70-8a03-7b13c47dbffd",
       "name": "Build Seed",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1232,
-        736
+        5168,
+        1968
       ]
     },
     {
@@ -712,59 +915,33 @@
         },
         "options": {}
       },
-      "id": "5c351bc6-26c8-4f6e-aabb-94035598bd62",
-      "name": "Tabs Empty?",
+      "id": "9d4f2f1f-f7b0-4fb2-9ce7-070e7e2507f6",
+      "name": "Anything To Seed?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1456,
-        736
+        5392,
+        1968
       ]
     },
     {
       "parameters": {
-        "method": "PUT",
-        "url": "https://sheets.googleapis.com/v4/spreadsheets/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/values/%27Calendar%20Rules%27!A1?valueInputOption=RAW",
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/values:batchUpdate",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "googleSheetsOAuth2Api",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ values: $('Build Seed').first().json.rules }) }}",
+        "jsonBody": "={{ JSON.stringify({ valueInputOption: 'RAW', data: $('Build Seed').first().json.data }) }}",
         "options": {}
       },
-      "id": "ba8e8867-f525-452a-8ba8-6d2195fe9566",
-      "name": "Write Rules Tab",
+      "id": "1cdaed02-6763-450c-a2ae-9a73cdec5e06",
+      "name": "Write Empty Tabs",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1680,
-        640
-      ],
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "80VJb4L9NWLlKxVM",
-          "name": "Google Sheets account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "PUT",
-        "url": "https://sheets.googleapis.com/v4/spreadsheets/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/values/%27Conferences%27!A1?valueInputOption=RAW",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ values: $('Build Seed').first().json.conferences }) }}",
-        "options": {}
-      },
-      "id": "5768aa31-906c-4690-ab6f-a295652ce8bd",
-      "name": "Write Conferences Tab",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1904,
-        640
+        5616,
+        2064
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -775,44 +952,117 @@
     },
     {
       "parameters": {},
-      "id": "7b3bfd87-11bc-415f-8e8c-f00ed40f7b71",
+      "id": "761d3d23-e324-42bf-96b8-c136f172e0d9",
       "name": "Seed Refused (see Build Seed output)",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1680,
+        5616,
+        1872
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## [C8] Calendar Sheet Mirror\nKendra edits the Google Sheet **Calendar Settings**. This copies its Settings, Calendar Rules, Conferences and Away tabs into the n8n tables C1–C7 read: every day at 6 AM ET, and when someone uses the **Sync Now Form** link. Adds and updates only; never deletes. Results and problems post to #calendar.\n\nLayout: the four tabs (Settings, Rules, Conferences, Away) sync in parallel lanes. Each lane reads its tab and its table, plans only the changes, and upserts them. A lane with no changes skips the write. All four lanes join at All Tabs Done, then one report posts to #calendar on every run, including a no-change line.\n\nThe seed branch (bottom) runs by hand, rarely: it fills only EMPTY Calendar Rules, Conferences or Away tabs from the n8n tables, in one write. The Settings tab is never seeded; restore it from n8n/calendar-rules/calendar-settings-seed.csv in alex-os-automations.",
+        "height": 260,
+        "width": 560
+      },
+      "id": "f76102af-aafd-4395-826a-31a9201a5d64",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2864,
         832
       ]
     },
     {
       "parameters": {
-        "content": "## [C8] Calendar Sheet Mirror\nKendra edits the Google Sheet **Calendar Settings**. This copies its Settings, Calendar Rules and Conferences tabs into the n8n tables C1–C7 read: every day at 6 AM, and when someone uses the **Sync Now Form** link. Adds and updates only; never deletes. Results and problems post to #calendar.\n\nThe seed branch (bottom) runs once, by hand, to fill the two empty tabs from the live tables.",
-        "height": 260,
-        "width": 560
+        "numberInputs": 4
       },
-      "id": "4e121129-8613-4093-aa69-89d7d270f690",
-      "name": "About this workflow",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
+      "id": "a2be3583-3204-40b5-8050-44b25a96a757",
+      "name": "All Tabs Done",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
       "position": [
-        64,
-        -288
+        3904,
+        1360
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C8] Calendar Sheet Mirror (2026-12-28). Kendra and Alex edit the Google Sheet\n// \"Calendar Settings\"; the calendar workflows read only n8n tables. This copies the\n// sheet's Settings, Calendar Rules and Conferences tabs into the n8n tables Calendar\n// Settings, Calendar Rules and Conferences: once a day and when someone clicks Sync now.\n// It adds and updates rows, matched on the key column (key / rule_id / name), and\n// never deletes one: a rule is retired by setting active to false. A row it can't\n// read is skipped and named, and the n8n row keeps its old value.\nconst SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];\nfunction mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }\nfunction mFailed(node) { return mRaw(node).some(r => r && r.error); }\nfunction mRows(node) {\n  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));\n}\nfunction mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }\nfunction mIsDateCol(c) { return /(^|_)date$/.test(c); }\nfunction mIsTimeCol(c) { return /_start$/.test(c); }\nfunction mNormDate(v) {\n  if (typeof v === 'number' && v > 20000 && v < 80000) {\n    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);\n  }\n  const s = String(v).trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}T/.test(s)) return s.slice(0, 10);\n  const m = s.match(/^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/);\n  if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');\n  return s;\n}\nfunction mNormTime(v) {\n  if (typeof v === 'number' && v >= 0 && v < 1) {\n    const t = Math.round(v * 1440);\n    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');\n  }\n  const s = String(v).trim().toLowerCase();\n  const m = s.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?$/);\n  if (!m) return String(v).trim();\n  let h = Number(m[1]);\n  if (m[3] === 'pm' && h < 12) h += 12;\n  if (m[3] === 'am' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\nfunction mNorm(col, v) {\n  if (mBlank(v)) return '';\n  if (mIsDateCol(col)) return mNormDate(v);\n  if (mIsTimeCol(col)) return mNormTime(v);\n  return v;\n}\nfunction mTypeOf(rows, col) {\n  for (const r of rows) {\n    const v = r[col];\n    if (v === null || v === undefined || v === '') continue;\n    return typeof v;\n  }\n  return 'string';\n}\n// Sheet value -> the type the n8n column already holds.\nfunction mConvert(col, v, type) {\n  if (mBlank(v)) return { ok: true, v: type === 'string' ? '' : null };\n  if (type === 'number') {\n    const n = Number(String(v).replace(/,/g, '').trim());\n    return isFinite(n) ? { ok: true, v: n } : { ok: false };\n  }\n  if (type === 'boolean') {\n    const s = String(v).trim().toLowerCase();\n    if (['true', 'yes', 'y', '1'].includes(s)) return { ok: true, v: true };\n    if (['false', 'no', 'n', '0'].includes(s)) return { ok: true, v: false };\n    return { ok: false };\n  }\n  return { ok: true, v: String(mNorm(col, v)).trim() };\n}\nfunction mSame(col, a, b) {\n  if (mBlank(a) && mBlank(b)) return true;\n  return String(mNorm(col, a)).trim().toLowerCase() === String(mNorm(col, b)).trim().toLowerCase();\n}\nfunction mShow(v) { return mBlank(v) ? '(blank)' : String(v); }\n// One tab against one table.\n//   fixedCols: the table's columns when it may start empty (Calendar Settings);\n//   rename: sheet header -> table column (Settings: Key -> key, Value -> value).\nfunction mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {\n  const out = { label, updates: [], changes: [], problems: [], skipped: '' };\n  if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }\n  const table = mRows(tableNode);\n  const ren = rename || {};\n  const sheet = mRows(sheetNode).map(r => {\n    const o = {};\n    for (const k of Object.keys(r)) o[ren[k] || k] = r[k];\n    return o;\n  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data\n  // A tab that may be empty (Away: no trips yet) is fine when it was read.\n  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;\n  if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }\n  if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }\n  const cols = fixedCols ? fixedCols.slice() : [];\n  if (!fixedCols) for (const r of table) for (const k of Object.keys(r)) if (!SYS.includes(k) && !cols.includes(k)) cols.push(k);\n  const types = {};\n  for (const c of cols) types[c] = fixedCols ? 'string' : mTypeOf(table, c);\n  const byKey = {};\n  for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) byKey[k] = r; }\n  const sheetCols = new Set();\n  for (const r of sheet) for (const k of Object.keys(r)) if (!SYS.includes(k)) sheetCols.add(k);\n  if (!sheetCols.has(keyCol)) { out.skipped = 'the ' + label + ' tab has no ' + keyCol + ' column, so nothing was copied'; return out; }\n  if (!fixedCols) {\n    for (const c of sheetCols) {\n      if (!cols.includes(c)) out.problems.push('the ' + label + ' tab has a column \"' + c + '\" that the n8n table doesn\\'t, so it isn\\'t copied (ask Alex)');\n    }\n  }\n  const seen = new Set();\n  sheet.forEach((r, i) => {\n    const rowNo = r.row_number || (i + 2);\n    const key = String(r[keyCol] == null ? '' : r[keyCol]).trim();\n    const filled = cols.some(c => !mBlank(r[c]));\n    if (!key) { if (filled) out.problems.push(label + ' row ' + rowNo + ' has no ' + keyCol + ', so it was skipped'); return; }\n    if (seen.has(key)) { out.problems.push(label + ': ' + key + ' is on the tab twice; only the first row was copied'); return; }\n    seen.add(key);\n    const old = byKey[key];\n    const row = {};\n    const bad = [];\n    for (const c of cols) {\n      if (!sheetCols.has(c)) { if (old) row[c] = old[c]; continue; }\n      const cv = mConvert(c, r[c], types[c]);\n      if (!cv.ok) bad.push(c); else row[c] = cv.v;\n    }\n    row[keyCol] = key;\n    if (bad.length) { out.problems.push(label + ': ' + key + ' has ' + bad.join(', ') + ' in a form the table can\\'t take, so the row wasn\\'t copied'); return; }\n    const diff = old ? cols.filter(c => !mSame(c, old[c], row[c])) : cols.filter(c => !mBlank(row[c]));\n    if (!diff.length) return;\n    out.updates.push(row);\n    out.changes.push(old\n      ? key + ' (' + diff.map(c => c + ' ' + mShow(old[c]) + ' → ' + mShow(row[c])).join('; ') + ')'\n      : key + ' (new)');\n  });\n  if (!fixedCols) {\n    for (const k of Object.keys(byKey)) {\n      if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');\n    }\n  }\n  return out;\n}\nconst RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');\nconst CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');\n// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed\n// columns, so it copies into an empty table; every value is text.\nconst AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];\nconst AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);\nconst SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',\n  ['key', 'value'], { Key: 'key', Value: 'value' });\n// ===== end c8-mirror-lib =====\n\nconst plans = [SETTINGS_PLAN(), RULES_PLAN(), CONF_PLAN(), AWAY_PLAN()];\nlet manual = false;\ntry { manual = $('Sync Now Form').isExecuted; } catch (e) { manual = false; }\nconst changed = [];\nfor (const p of plans) if (p.changes.length) changed.push('*' + p.label + '*: ' + p.changes.join(', '));\nconst problems = [];\nfor (const p of plans) { if (p.skipped) problems.push(p.skipped); for (const x of p.problems) problems.push(x); }\n// A problem is posted once, not every day: only when the list of problems changes.\nlet store = {};\ntry { store = $getWorkflowStaticData('global'); } catch (e) { store = {}; }\nconst sig = problems.join('|');\nconst freshProblems = problems.length > 0 && sig !== (store.c8LastProblems || '');\nstore.c8LastProblems = sig;\nconst quiet = !changed.length;\nconst lines = [(quiet ? ':white_check_mark: Calendar sheet checked: no changes' : ':arrows_counterclockwise: Calendar sheet copied to n8n') + (manual ? ' (Sync now)' : '') + '.'];\nif (changed.length) { lines.push('Updated:'); for (const c of changed) lines.push('\\u2022 ' + c); }\nelse if (!quiet) lines.push('Nothing changed.');\nif (problems.length && (manual || freshProblems)) {\n  lines.push('<@U09M2QMJACF> please fix on the sheet (the n8n rows keep their old values until then):');\n  for (const x of problems.slice(0, 15)) lines.push('\\u2022 ' + x);\n  if (problems.length > 15) lines.push('\\u2022 \\u2026 and ' + (problems.length - 15) + ' more');\n} else if (problems.length) lines.push('Still open: ' + problems.length + ' sheet problem(s) already reported.');\nlines.push('<https://docs.google.com/spreadsheets/d/1xFC_kU6jsMLvgtJSzGyh3wZNEqKQc_8KEHTyq88CB1I/edit|Open the Calendar Settings sheet>');\nreturn [{ json: { text: lines.join('\\n') } }];\n"
+      },
+      "id": "e926a3b8-d2bc-4f44-ac52-494e74746de6",
+      "name": "Mirror Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4128,
+        1392
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ (() => { try { if (!$('Get Calendar Settings').isExecuted) return ''; const r = $('Get Calendar Settings').all().map(i => i.json || {}).find(x => String(x.Key || x.key || '').trim().toLowerCase() === 'slack_channel'); const v = String((r && (r.Value || r.value)) || '').trim(); return /^[CG][A-Z0-9]{8,}$/.test(v) ? v : ''; } catch (e) { return ''; } })() || 'C0CVBCZTPJT' }}"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "db70cb1d-b729-4e33-ad4a-7ef811d2ff91",
+      "name": "Post to #calendar",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4352,
+        1392
+      ],
+      "webhookId": "bacb454c-2a03-4253-ad98-5280a89bee1f",
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      }
     }
   ],
+  "pinData": {},
   "connections": {
     "Every Day 6 AM": {
       "main": [
         [
           {
-            "node": "Get Calendar Settings",
+            "node": "Read Settings Tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Rules Tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Conferences Tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Away Tab",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Sync Now Form": {
+    "Read Settings Tab": {
       "main": [
         [
           {
@@ -827,18 +1077,58 @@
       "main": [
         [
           {
-            "node": "Read Settings Tab",
+            "node": "Plan Settings",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Read Settings Tab": {
+    "Plan Settings": {
       "main": [
         [
           {
-            "node": "Read Rules Tab",
+            "node": "Any Settings Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Settings Changes?": {
+      "main": [
+        [
+          {
+            "node": "Upsert Calendar Settings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Settings Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Calendar Settings": {
+      "main": [
+        [
+          {
+            "node": "Settings Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings Done": {
+      "main": [
+        [
+          {
+            "node": "All Tabs Done",
             "type": "main",
             "index": 0
           }
@@ -846,17 +1136,6 @@
       ]
     },
     "Read Rules Tab": {
-      "main": [
-        [
-          {
-            "node": "Read Conferences Tab",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Conferences Tab": {
       "main": [
         [
           {
@@ -871,6 +1150,68 @@
       "main": [
         [
           {
+            "node": "Plan Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Rules": {
+      "main": [
+        [
+          {
+            "node": "Any Rules Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Rules Changes?": {
+      "main": [
+        [
+          {
+            "node": "Upsert Calendar Rules",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rules Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Calendar Rules": {
+      "main": [
+        [
+          {
+            "node": "Rules Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rules Done": {
+      "main": [
+        [
+          {
+            "node": "All Tabs Done",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read Conferences Tab": {
+      "main": [
+        [
+          {
             "node": "Get Conferences",
             "type": "main",
             "index": 0
@@ -882,9 +1223,60 @@
       "main": [
         [
           {
-            "node": "Read Away Tab",
+            "node": "Plan Conferences",
             "type": "main",
             "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Conferences": {
+      "main": [
+        [
+          {
+            "node": "Any Conferences Changes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Conferences Changes?": {
+      "main": [
+        [
+          {
+            "node": "Upsert Conferences",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Conferences Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Conferences": {
+      "main": [
+        [
+          {
+            "node": "Conferences Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferences Done": {
+      "main": [
+        [
+          {
+            "node": "All Tabs Done",
+            "type": "main",
+            "index": 2
           }
         ]
       ]
@@ -904,60 +1296,7 @@
       "main": [
         [
           {
-            "node": "Plan Settings",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Plan Rules",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Plan Conferences",
-            "type": "main",
-            "index": 0
-          },
-          {
             "node": "Plan Away",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Mirror Report",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Plan Settings": {
-      "main": [
-        [
-          {
-            "node": "Upsert Calendar Settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Plan Rules": {
-      "main": [
-        [
-          {
-            "node": "Upsert Calendar Rules",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Plan Conferences": {
-      "main": [
-        [
-          {
-            "node": "Upsert Conferences",
             "type": "main",
             "index": 0
           }
@@ -968,18 +1307,73 @@
       "main": [
         [
           {
-            "node": "Upsert Away",
+            "node": "Any Away Changes?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Mirror Report": {
+    "Any Away Changes?": {
       "main": [
         [
           {
-            "node": "Post to #calendar",
+            "node": "Upsert Away",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Away Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Away": {
+      "main": [
+        [
+          {
+            "node": "Away Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Away Done": {
+      "main": [
+        [
+          {
+            "node": "All Tabs Done",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Sync Now Form": {
+      "main": [
+        [
+          {
+            "node": "Read Settings Tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Rules Tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Conferences Tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Away Tab",
             "type": "main",
             "index": 0
           }
@@ -1012,6 +1406,17 @@
       "main": [
         [
           {
+            "node": "Get Away (Seed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Away (Seed)": {
+      "main": [
+        [
+          {
             "node": "Read Rules Tab (Seed)",
             "type": "main",
             "index": 0
@@ -1034,6 +1439,17 @@
       "main": [
         [
           {
+            "node": "Read Away Tab (Seed)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Away Tab (Seed)": {
+      "main": [
+        [
+          {
             "node": "Build Seed",
             "type": "main",
             "index": 0
@@ -1045,29 +1461,18 @@
       "main": [
         [
           {
-            "node": "Tabs Empty?",
+            "node": "Anything To Seed?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Write Rules Tab": {
+    "Anything To Seed?": {
       "main": [
         [
           {
-            "node": "Write Conferences Tab",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Tabs Empty?": {
-      "main": [
-        [
-          {
-            "node": "Write Rules Tab",
+            "node": "Write Empty Tabs",
             "type": "main",
             "index": 0
           }
@@ -1080,14 +1485,132 @@
           }
         ]
       ]
+    },
+    "All Tabs Done": {
+      "main": [
+        [
+          {
+            "node": "Mirror Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mirror Report": {
+      "main": [
+        [
+          {
+            "node": "Post to #calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "America/New_York",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
     "errorWorkflow": "R13PnWNc00iTwmk7",
-    "callerPolicy": "workflowsFromSameOwner"
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "timezone": "America/New_York"
   },
-  "pinData": {}
+  "versionId": "1dbd62c7-5856-4167-b204-75d5763cb2eb",
+  "meta": {
+    "instanceId": "69b353989b2e2524b2186ce2c707a5fca1ffefa89656be27d70fffcaf2744be4"
+  },
+  "nodeGroups": [
+    {
+      "id": "4e6a2a3b-b7a0-415c-9e9b-ff2791536045",
+      "name": "Sync settings",
+      "nodeIds": [
+        "c191a1b7-8503-448f-acb8-16110af03638",
+        "b8d50b04-65be-4793-bfaa-eab7872d5f06",
+        "bce34a70-6289-459a-a908-18d4f2e23697",
+        "4ac76746-f11f-490a-8544-9fb1c46a1df5",
+        "7662e4cc-ff6b-476d-a848-be328fe7e81c",
+        "efa2ca57-0207-4f5a-b0f9-f5ef20a93eb6"
+      ],
+      "description": "Compares the sheet Settings tab with the n8n table and writes only changed rows"
+    },
+    {
+      "id": "036fae88-e104-45d0-9307-356a3576375e",
+      "name": "Sync rules",
+      "nodeIds": [
+        "de928f19-1eb9-4716-b48c-d1c92f444018",
+        "13d8604c-b337-4e59-b946-779f6cd16888",
+        "a37a0afc-8116-4474-b481-547b8e70f3f2",
+        "b5c28c14-cffa-45e0-a7b1-e5bc381375a0",
+        "e86eb126-60f0-44b6-92b7-74e778af835c",
+        "946e09ad-39ca-4327-ac64-91baca26a8f0"
+      ],
+      "description": "Compares the sheet Rules tab with the n8n table and writes only changed rows"
+    },
+    {
+      "id": "0c671c45-8f1d-4287-ab68-b0633dbd2d9f",
+      "name": "Sync conferences",
+      "nodeIds": [
+        "ad807a61-317c-4499-92fe-51f496e25ab5",
+        "b0012501-4c3e-4c2b-aab5-1e85083f2698",
+        "32038d7e-aa5a-485e-b0ce-24e757be1bba",
+        "7833ca11-94ac-4802-aaa4-d1db09ceb538",
+        "817ce63e-448c-49d3-8a58-186edc8df3c0",
+        "0e2d44f9-39ea-47e2-99e6-398de5dae87c"
+      ],
+      "description": "Compares the sheet Conferences tab with the n8n table and writes only changed rows"
+    },
+    {
+      "id": "66265ad6-3c9c-4954-865e-d1f635ac909e",
+      "name": "Sync away days",
+      "nodeIds": [
+        "dc09a5af-6aa1-4dad-b5da-695e98834624",
+        "727ef1a6-052b-426d-b037-ad41b2ecd0bb",
+        "9506b75d-c0c3-47eb-b095-94bc0dc167c1",
+        "0cd5fb1d-570c-467e-8f5f-edc2ee4ef22c",
+        "af801aa2-bea1-486e-85a7-c408a2f4de8a",
+        "f2c2ecb9-379e-422d-877d-b356daac45ba"
+      ],
+      "description": "Compares the sheet Away tab with the n8n table and writes only changed rows"
+    },
+    {
+      "id": "9e89698a-0d7b-42d6-a28f-805c3a153ea3",
+      "name": "Report to Slack",
+      "nodeIds": [
+        "a2be3583-3204-40b5-8050-44b25a96a757",
+        "e926a3b8-d2bc-4f44-ac52-494e74746de6",
+        "db70cb1d-b729-4e33-ad4a-7ef811d2ff91"
+      ],
+      "description": "Waits for all four tabs, then posts one summary to #calendar every run, including no-change days"
+    },
+    {
+      "id": "2f7de7b2-611a-444e-a9c8-dbe966658217",
+      "name": "Seed sheet once",
+      "nodeIds": [
+        "fc9114f1-b7dc-47f5-9f06-8ee2a4038187",
+        "2c15ce93-597c-4dc2-bf1e-30ebccce78a0",
+        "d0c94d03-b1c3-44cc-ab98-e96f10148c9b",
+        "6814e94f-7273-484e-9090-d7544a0750a0",
+        "00eb904a-dc90-404d-9e36-778c77aa14ea",
+        "98892e82-5dc3-4682-a066-b8fa237bde56",
+        "2a4f8e9d-7117-4f70-8a03-7b13c47dbffd",
+        "9d4f2f1f-f7b0-4fb2-9ce7-070e7e2507f6",
+        "1cdaed02-6763-450c-a2ae-9a73cdec5e06",
+        "761d3d23-e324-42bf-96b8-c136f172e0d9"
+      ],
+      "description": "Manual one-time copy of the n8n tables into any empty sheet tab (all four); tabs with rows are left alone"
+    }
+  ],
+  "id": "meln5oc640YvAO9l",
+  "tags": [
+    {
+      "updatedAt": "2026-03-10T00:11:31.515Z",
+      "createdAt": "2026-03-10T00:11:31.515Z",
+      "id": "L1wo431MCPrwlBMG",
+      "name": "export"
+    }
+  ]
 }

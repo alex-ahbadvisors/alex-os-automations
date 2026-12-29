@@ -9,7 +9,7 @@ const SYS = ['id', 'createdAt', 'updatedAt', 'row_number'];
 function mRaw(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }
 function mFailed(node) { return mRaw(node).some(r => r && r.error); }
 function mRows(node) {
-  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k)));
+  return mRaw(node).filter(r => r && !r.error && Object.keys(r).some(k => !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toUpperCase() !== 'FALSE'));
 }
 function mBlank(v) { return v === null || v === undefined || String(v).trim() === ''; }
 function mIsDateCol(c) { return /(^|_)date$/.test(c); }
@@ -83,7 +83,7 @@ function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpt
     const o = {};
     for (const k of Object.keys(r)) o[ren[k] || k] = r[k];
     return o;
-  });
+  }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data
   // A tab that may be empty (Away: no trips yet) is fine when it was read.
   if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;
   if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }
@@ -142,3 +142,4 @@ const AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_s
 const AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);
 const SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',
   ['key', 'value'], { Key: 'key', Value: 'value' });
+// ===== end c8-mirror-lib =====

@@ -1805,15 +1805,17 @@ def test_v2_c2_state_rows():
     c = ev("CE", "Acme catch-up", iso("2027-01-06", "10:00"), iso("2027-01-06", "10:30"), attendees=GUEST,
            location="Wynn Las Vegas, 3131 S Las Vegas Blvd, Las Vegas, NV 89109")
     plan, _ = c2_plan([c], [c], None, vars=C2_LIVE, static={}, confs=conf_rows())
-    check("9:30 AM–10:00 AM (30 min)" in plan["dmText"] and "10:30 AM–11:00 AM (30 min)" in plan["dmText"],
-          "S54 CES meeting: 30/30 from the Conferences window", plan["dmText"])
+    check("6:30 AM–7:00 AM PT (30 min; 9:30 AM–10:00 AM ET)" in plan["dmText"] and "7:30 AM–8:00 AM PT (30 min; 10:30 AM–11:00 AM ET)" in plan["dmText"]
+          and "Acme catch-up*, Wed 1/6 7:00 AM PT" in plan["dmText"],
+          "S54 CES meeting: 30/30 from the Conferences window, printed in PT with ET alongside", plan["dmText"])
     plan, _ = c2_plan([c], [c], None, vars=C2_LIVE, static={}, confs=[{"error": {"message": "no table"}}])
     check("(40 min)" in plan["dmText"] and "(30 min)" in plan["dmText"],
           "S54 Conferences table missing: the meeting is DEFAULT plus travel", plan["dmText"])
     c2 = load("c2-calendar-buffers.json")
     nx = lambda n: [x["node"] for x in c2["connections"][n]["main"][0]]
-    check(nx("Get Calendar Rules") == ["Get Conferences"] and nx("Get Conferences") == ["Get Calendar Settings"] and nx("Get Calendar Settings") == ["Get Nearby Events"],
-          "S54 C2 reads Conferences (then Calendar Settings) between the rules and the nearby events")
+    check(nx("Get Calendar Rules") == ["Get Conferences"] and nx("Get Conferences") == ["Get Calendar Settings"] and nx("Get Calendar Settings") == ["Get Away"]
+          and nx("Get Away") == ["Get Nearby Events"],
+          "S54 C2 reads Conferences, Calendar Settings and Away between the rules and the nearby events")
 
 
 C3_FIELD = "mt-field"
@@ -2652,9 +2654,25 @@ return [{ json: {
         check(r2d["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Get Conferences"
               and r2d["connections"]["Get Conferences"]["main"][0][0]["node"] == "Get Away"
               and r2d["connections"]["Get Away"]["main"][0][0]["node"] == "Restore Trigger Items"
-              and r2d["connections"]["Restore Trigger Items"]["main"][0][0]["node"] == "Normalize Trigger"
+              and r2d["connections"]["Restore Trigger Items"]["main"][0][0]["node"] == "Each New Event"
               and "return $('Merge Triggers').all().map(it => ({ json: it.json, pairedItem: { item: 0 } }));" in code_of(r2d, "Restore Trigger Items"),
-              "C7 hands the trigger items on unchanged after the sheet read")
+              "C7 hands the trigger items on unchanged after the sheet read, into the per-event loop")
+        # 2026-12-29: a batch (two events created in one minute) is checked event by event.
+        by7 = {n["name"]: n for n in r2d["nodes"]}
+        lp = by7.get("Each New Event", {})
+        C7 = r2d["connections"]
+        check(lp.get("type") == "n8n-nodes-base.splitInBatches" and lp.get("typeVersion") == 3 and lp["parameters"].get("batchSize") == 1
+              and [x["node"] for x in C7["Each New Event"]["main"][0]] == ["All Events Checked"]
+              and [x["node"] for x in C7["Each New Event"]["main"][1]] == ["Normalize Trigger"]
+              and all(C7[e]["main"][0][0]["node"] == "Each New Event" for e in ("Skip Trigger Event", "No Conflicts", "Notify Slack", "Merge Write Branches")),
+              "C7: Each New Event (Loop Over Items, batch 1) feeds Normalize Trigger, and every branch end returns to it")
+        nsrc = code_of(r2d, "Normalize Trigger")
+        check("$input.first().json" in nsrc and "$input.item.json" not in nsrc, "C7: Normalize Trigger reads the event it was handed")
+        ea = ev("ea", "First call", "2027-01-11T10:00:00-05:00", "2027-01-11T10:30:00-05:00")
+        eb = ev("eb", "Second call", "2027-01-11T14:00:00-05:00", "2027-01-11T14:30:00-05:00")
+        nout, _ = run(nsrc, nodes={"Calendar Event Created": [ea, eb], "Merge Triggers": [ea, eb]}, inp=[eb])
+        nj = (nout[0] if isinstance(nout, list) else nout)["json"]
+        check(nj["trigId"] == "eb", "C7: Normalize Trigger checks the event it is handed (with the loop, one per pass); the loop check above is the one that fails on main", str(nj))
         # The channel expression picks the sheet's ID, rejects junk, and defaults to #calendar.
         expr = CHANNEL_EXPR[3:-2].strip()
         js = "const _ref = $; $ = n => Object.assign(_ref(n), { isExecuted: true });\nreturn [" + expr + "];"
