@@ -113,6 +113,7 @@ def iso(day, hhmm):
 
 
 RULES = seed_rows()
+SETTINGS_NODE_NAME = "Get Calendar Settings"
 
 
 def test_seed():
@@ -1668,7 +1669,8 @@ def test_v2_r2c():
     wf = load("c6-scheduling-draft-assistant.json")
     check(wf["connections"]["Get Calendar Rules"]["main"][0][0]["node"] == "Get Conferences" and
           wf["connections"]["Get Conferences"]["main"][0][0]["node"] == "Get Calendar Settings" and
-          wf["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Slot Engine (Code)", "R2c reads Conferences and Calendar Settings before slots")
+          wf["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Get Away" and
+          wf["connections"]["Get Away"]["main"][0][0]["node"] == "Slot Engine (Code)", "R2c reads Conferences, Calendar Settings and Away before slots")
     gc = [n for n in wf["nodes"] if n["name"] == "Get Conferences"][0]
     check(gc.get("onError") == "continueRegularOutput" and "Conferences_Table_Id" in json.dumps(gc),
           "R2c Conferences read is optional (continues without the table)")
@@ -2648,7 +2650,8 @@ return [{ json: {
     if HAS_C2:
         r2d = load("c7-detect-conflicting-events.json")
         check(r2d["connections"]["Get Calendar Settings"]["main"][0][0]["node"] == "Get Conferences"
-              and r2d["connections"]["Get Conferences"]["main"][0][0]["node"] == "Restore Trigger Items"
+              and r2d["connections"]["Get Conferences"]["main"][0][0]["node"] == "Get Away"
+              and r2d["connections"]["Get Away"]["main"][0][0]["node"] == "Restore Trigger Items"
               and r2d["connections"]["Restore Trigger Items"]["main"][0][0]["node"] == "Normalize Trigger"
               and "return $('Merge Triggers').all().map(it => ({ json: it.json, pairedItem: { item: 0 } }));" in code_of(r2d, "Restore Trigger Items"),
               "C7 hands the trigger items on unchanged after the sheet read")
@@ -2691,6 +2694,136 @@ return [{ json: {
     check("slot_step_min" in o["summaryForEA"], "C6: Kendra's ping names a setting it could not read", o["summaryForEA"])
 
 
+def test_away_days():
+    """Away tab (2026-12-29, Alex): days off and days Alex works from another zone.
+    C6 offers nothing on off days and reads his hours in the away zone; C1 flags
+    off-day meetings and away-hours breaks; C7 prints in the away zone; a
+    conference day wins. Also: the stretch window for far-away counterparts, the
+    hours a person states, and both dates when they differ. Synthetic data only."""
+    from zoneinfo import ZoneInfo
+    wf = load("c6-scheduling-draft-assistant.json")
+    eng = code_of(wf, "Slot Engine (Code)")
+    now = 1798479000000  # 2026-12-28T17:30:00Z, a Monday
+    ces = [{"name": "CES 2027", "city": "Las Vegas", "venues": "LVCC", "start_date": "2027-01-05",
+            "end_date": "2027-01-08", "timezone": "America/Los_Angeles", "active": "true"}]
+    paris = {"name": "Trip A", "start_date": "2027-01-11", "end_date": "2027-01-15", "kind": "working",
+             "timezone": "Europe/Paris", "work_start": "", "work_end": "", "hours_in": "", "active": "true"}
+
+    def slots(extra=None, away=None, start="2027-01-11", end="2027-01-15", conferences=None):
+        out_ = dict({"Meeting type": "other"}, **(extra or {}))
+        nodes = {"Search Window Fields": [{"durationMinutes": 30, "searchStartDate": start, "searchEndDate": end}],
+                 "Extract with AI": [{"output": out_}], "Aggregate Busy Events": [{"data": []}],
+                 "Get Calendar Rules": RULES, "Get Conferences": conferences or [], "Get Away": away or [],
+                 "Missive Get Conversation Messages": [{"messages": [{"from_field": {"address": "alex@ahbadvisors.com"}}]}]}
+        out, _ = run(eng, nodes=nodes, now=now)
+        return out[0]["json"]
+
+    def local(s, tz):
+        return datetime.fromisoformat(s["startISO"].replace("Z", "+00:00")).astimezone(ZoneInfo(tz))
+
+    # --- off days ---
+    off = slots(away=[{"name": "Ski", "start_date": "2027-01-11", "end_date": "2027-01-12", "kind": "off", "active": "true"}])
+    days = {local(s, "America/New_York").strftime("%Y-%m-%d") for s in off["slots"]}
+    check(off["slotCount"] == 3 and not days & {"2027-01-11", "2027-01-12"}, "C6: no times on an off day", str(days))
+    check("Alex is off 1/11–1/12 (Ski), so no times then." in off["summaryForEA"], "C6: Kendra is told which days are off", off["summaryForEA"])
+    none = slots(away=[{"name": "Ski", "start_date": "2027-01-01", "end_date": "2027-01-31", "kind": "off", "active": "true"}])
+    check(none["slotCount"] == 0, "C6: a window that is all off days offers nothing", str(none["slotCount"]))
+    check(slots(away=[dict(paris, kind="off", active="FALSE")])["slots"][0]["Start"].endswith(" ET"), "C6: an inactive Away row is ignored")
+    # --- working away, local hours (blank = day_start/day_end in the away zone) ---
+    pa = slots(away=[paris])
+    check(pa["slotCount"] == 3 and all(10 <= local(s, "Europe/Paris").hour and local(s, "Europe/Paris").hour * 60 + local(s, "Europe/Paris").minute + 30 <= 18 * 60
+                                       for s in pa["slots"]), "C6: working from Paris, times fall in 10-6 Paris time", str([s["Start"] for s in pa["slots"]]))
+    check(all(re.match(r"^\d{1,2}:\d{2} [AP]M Paris time \(\d{1,2}:\d{2} [AP]M ET\)$", s["Start"]) for s in pa["slots"])
+          and all(s["alexTimeZone"] == "Europe/Paris" for s in pa["slots"]),
+          "C6: away times read in Paris time with ET alongside", str([s["Start"] for s in pa["slots"]]))
+    check("Alex works in Paris time 1/11–1/15 (Trip A)." in pa["summaryForEA"], "C6: Kendra is told Alex is away", pa["summaryForEA"])
+    nine = slots(away=[dict(paris, work_start="9:00 AM", work_end="5:00 PM")])
+    check(all(9 <= local(s, "Europe/Paris").hour < 17 for s in nine["slots"]) and
+          any(local(s, "Europe/Paris").hour == 9 for s in nine["slots"]), "C6: away work hours set the window (9-5 Paris)", str([s["Start"] for s in nine["slots"]]))
+    et = slots(away=[dict(paris, work_start="3:00 AM", work_end="11:00 AM", hours_in="ET")])
+    check([s["startISO"] for s in et["slots"]] == [s["startISO"] for s in nine["slots"]],
+          "C6: the same hours written on the ET clock give the same times", str([s["Start"] for s in et["slots"]]))
+    bad = slots(away=[dict(paris, timezone="Paris")])
+    check(all(s["Start"].endswith(" ET") for s in bad["slots"]) and 'Away row "Trip A" needs a time zone name' in bad["summaryForEA"],
+          "C6: an Away row with a bad zone is ignored and named", bad["summaryForEA"])
+    cw = slots(away=[dict(paris, start_date="2027-01-05", end_date="2027-01-08")], start="2027-01-06", end="2027-01-07", conferences=ces)
+    check(cw["slots"] and all(" PT" in s["Start"] for s in cw["slots"]), "C6: a conference day wins over an Away row",
+          str([s["Start"] for s in cw["slots"]]))
+    # --- stretch window and stated hours (Dubai, 9 hours ahead in January) ---
+    dub = {"Counterpart time zone": "Asia/Dubai", "Time zone evidence": "\"I work 8:00am to 6:00pm dubai time\"",
+           "Counterpart work start": "8:00 AM", "Counterpart work end": "6:00 PM"}
+    d = slots(dub)
+    ok = all(8 * 60 <= local(s, "Asia/Dubai").hour * 60 + local(s, "Asia/Dubai").minute and
+             local(s, "Asia/Dubai").hour * 60 + local(s, "Asia/Dubai").minute + 30 <= 18 * 60 for s in d["slots"])
+    check(d["slotCount"] == 3 and ok, "C6: Dubai gets times inside their 8-6 by starting Alex early", str([s["Start"] for s in d["slots"]]))
+    check(all(local(s, "America/New_York").hour >= 8 for s in d["slots"]), "C6: the stretch never starts before 8:00 AM ET")
+    check("outside Alex's usual hours" in d["summaryForEA"] and "as they said" in d["summaryForEA"]
+          and "fall outside their working day" not in d["summaryForEA"], "C6: Kendra is told the times are early for Alex", d["summaryForEA"])
+    sf = slots({"Counterpart time zone": "America/Los_Angeles", "Time zone evidence": "\"in SF\""})
+    check("outside Alex's usual hours" not in sf["summaryForEA"], "C6: no stretch when usual hours already fit", sf["summaryForEA"])
+    check(all(local(s, "America/New_York").hour >= 10 for s in sf["slots"]), "C6: no early times when usual hours fit")
+    nostated = slots(dict(dub, **{"Counterpart work start": "", "Counterpart work end": ""}))
+    check("as they said" not in nostated["summaryForEA"] and nostated["counterpartHours"]["stated"] is False,
+          "C6: without stated hours the Settings day is used", nostated["summaryForEA"])
+    junk = slots(dict(dub, **{"Counterpart work start": "early", "Counterpart work end": "6:00 PM"}))
+    check(junk["counterpartHours"]["stated"] is False, "C6: unreadable stated hours are ignored")
+    # --- both dates when they differ (Singapore) ---
+    sg = slots({"Counterpart time zone": "Asia/Singapore", "Time zone evidence": "\"in Singapore\""})
+    for s in sg["slots"]:
+        theirs, his = local(s, "Asia/Singapore").date(), local(s, "America/New_York").date()
+        check((theirs != his) == ("ET)" in s["Date"]), "C6: a date shows Alex's too only when it differs", s["Date"] + " | " + s["Start"])
+    # --- C1 ---
+    c1 = load("c1-calendar-rule-check.json")
+    by1 = {n["name"]: n for n in c1["nodes"]}
+    check(c1["connections"][SETTINGS_NODE_NAME]["main"][0][0]["node"] == "Get Away"
+          and c1["connections"]["Get Away"]["main"][0][0]["node"] == "Get Day Events"
+          and c1["connections"]["Get Calendar Rules (Brief)"]["main"][0][0]["node"] == "Get Away (Brief)"
+          and by1["Get Away"].get("onError") == "continueRegularOutput" and "Away_Table_Id" in json.dumps(by1["Get Away"]["parameters"]),
+          "C1 reads the Away table on both paths, and a failed read never stops it")
+    def c1_run(events, away):
+        norm, _ = run(code_of(c1, "Normalize Trigger"), inp=events, now=C1_NOW)
+        out, _ = run(code_of(c1, "Check Rules"), nodes={"Normalize Trigger": [norm[0]["json"]], "Get Calendar Rules": RULES,
+                                                          "Get Away": away}, inp=events, now=C1_NOW)
+        return " ".join(o["json"].get("text", "") for o in out)
+    m = ev("m1", "Client call", iso("2026-12-22", "11:00"), iso("2026-12-22", "11:30"))
+    txt = c1_run([m], [{"name": "Holiday", "start_date": "2026-12-22", "end_date": "2026-12-22", "kind": "off", "active": True}])
+    check("a day off (Holiday)" in txt, "C1 flags a meeting booked on an off day", txt)
+    check("day off" not in c1_run([m], []), "C1: no Away rows, no off-day flag")
+    trip = {"name": "Trip B", "start_date": "2026-12-22", "end_date": "2026-12-22", "kind": "working", "timezone": "Europe/Paris",
+            "work_start": "9:00 AM", "work_end": "5:00 PM", "hours_in": "local", "active": True}
+    early = ev("m2", "Client call", iso("2026-12-22", "04:00"), iso("2026-12-22", "04:30"))
+    check("outside Alex's hours while away" not in c1_run([early], [trip]), "C1: 10:00 AM Paris is inside the away hours")
+    late_m = ev("m3", "Client call", iso("2026-12-22", "11:30"), iso("2026-12-22", "12:00"))
+    txt = c1_run([late_m], [trip])
+    check("outside Alex's hours while away" in txt and "Paris time" in txt, "C1 flags a meeting past the away hours, on the Paris clock", txt)
+    # --- C7 ---
+    if HAS_C2:
+        r2d = load("c7-detect-conflicting-events.json")
+        check(r2d["connections"]["Get Conferences"]["main"][0][0]["node"] == "Get Away", "C7 reads Away after Conferences")
+        comp = code_of(r2d, "Compute Conflicts")
+        def c7(trig, other, confs, away):
+            ctx = {"trigId": trig["id"], "trigTitle": trig["summary"], "trigStartRaw": trig["start"]["dateTime"],
+                   "trigEndRaw": trig["end"]["dateTime"], "processTrigger": True}
+            out, _ = run(comp, nodes={"Normalize Trigger": [ctx], "Get Conferences": confs, "Get Away": away}, inp=[trig, other])
+            return out[0]["json"]
+        a = ev("c1", "Client call", "2027-01-12T10:00:00-05:00", "2027-01-12T10:30:00-05:00")
+        b = ev("c2", "Other call", "2027-01-12T10:15:00-05:00", "2027-01-12T10:45:00-05:00")
+        pr = [dict(paris)]
+        check("4:00 PM GMT+1" in c7(a, b, [], pr)["slackSummary"], "C7: on a working-away day, times print in the away zone",
+              c7(a, b, [], pr)["slackSummary"])
+        check("10:00 AM EST" in c7(a, b, [], [dict(paris, kind="off")])["slackSummary"], "C7: an off day prints Eastern")
+        cc = [{"name": "Show", "start_date": "2027-01-12", "end_date": "2027-01-12", "timezone": "America/Los_Angeles", "active": "TRUE"}]
+        check("7:00 AM PST" in c7(a, b, cc, pr)["slackSummary"], "C7: a conference day wins over an Away row")
+    # --- prompts ---
+    by6 = {n["name"]: n for n in wf["nodes"]}
+    schema = json.loads(by6["Extract Parser"]["parameters"]["inputSchema"])
+    check("Counterpart work start" in schema["properties"] and "Counterpart work end" in schema["properties"],
+          "C6 extract returns the hours a person states")
+    sysw = by6["Write Email Draft"]["parameters"]["options"]["systemMessage"]
+    check(sysw.count("NEVER use an em dash") == 1 and sysw.count("A time can show two or three zones") == 1
+          and sysw.count("Copy it exactly.") == 1, "C6 writer: no dashes, both dates copied, each instruction once")
+
+
 def main():
     if shutil.which("node") is None:
         print("SKIP: node not installed")
@@ -2699,7 +2832,7 @@ def main():
                 test_preclose_round4, test_c2_state_table) if HAS_C2 else ()
     if not HAS_C2:
         print("C2 not in this checkout: C2 and R2d checks skipped")
-    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces, test_c6_counterpart_zone,
+    v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces, test_c6_counterpart_zone, test_away_days,
                 test_v2_untyped_list_off, test_calendar_settings, test_fresh_build_inactive) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
         ((test_v2_review_fixes, test_r2d_attendance) if HAS_C2 else ())
     for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,

@@ -3,6 +3,10 @@
 let rows = [];
 try { rows = $('Get Calendar Rules (Brief)').all().map(i => i.json); } catch (e) {}
 const rules = crNormalizeRules(rows);
+// 2026-12-29: away days (off days are flagged; working-away days read windows in that zone).
+let awayRows = [];
+try { awayRows = $('Get Away (Brief)').all().map(i => i.json); } catch (e) {}
+crWithAway(rules, awayRows);
 const events = $input.all().map(i => i.json).filter(e => e && e.id);
 if (!rules.length) {
   return [{ json: { line: 'Calendar: rule check unavailable (Calendar Rules table empty or unreadable).', ruleBreaks: null } }];

@@ -109,6 +109,20 @@ def test_plans():
     check(r == [], "an empty tab writes nothing")
     r, _ = run(code_of(w, "Plan Rules"), base_nodes(**{"Get Calendar Rules": [{}]}))
     check(r == [], "an empty rules table writes nothing (seed first)")
+    # Away tab (2026-12-29): copies into an empty table, every value as text; an empty tab is fine.
+    trip = {"row_number": 2, "name": "Trip A", "start_date": "6/7/2027", "end_date": "2027-06-13", "kind": "working",
+            "timezone": "Europe/Paris", "work_start": "9:00 AM", "work_end": "5:00 PM", "hours_in": "local", "active": True, "notes": ""}
+    aw, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [trip], "Get Away": []}))
+    check(len(aw) == 1 and aw[0]["name"] == "Trip A" and aw[0]["start_date"] == "2027-06-07" and aw[0]["work_start"] == "09:00"
+          and aw[0]["kind"] == "working" and all(isinstance(v, str) for k, v in aw[0].items()),
+          "an Away row copies into an empty table, dates and start time normalized, all text", json.dumps(aw))
+    same = dict((k, v) for k, v in aw[0].items()) if aw else {}
+    aw2, _ = run(code_of(w, "Plan Away"), base_nodes(**{"Read Away Tab": [trip], "Get Away": [dict(same, id=1)]}))
+    check(aw2 == [], "an unchanged Away row is not rewritten", json.dumps(aw2))
+    rep, _ = run(code_of(w, "Mirror Report"), base_nodes(**{"Read Away Tab": [], "Get Away": []}))
+    check(not any("Away" in o["text"] for o in rep), "an empty Away tab is not a problem", json.dumps(rep)[:300])
+    rep2, _ = run(code_of(w, "Mirror Report"), base_nodes(**{"Read Away Tab": [{"error": "tab missing"}], "Get Away": []}))
+    check(any("Away tab is empty or could not be read" in o["text"] for o in rep2), "an unreadable Away tab is reported", json.dumps(rep2)[:300])
 
 
 def test_report():
@@ -195,8 +209,8 @@ def test_structure():
     check(by["Every Day 6 AM"]["parameters"]["rule"]["interval"][0]["expression"] == "0 6 * * *", "runs once a day at 6 AM")
     for t in ("Every Day 6 AM", "Sync Now Form"):
         check(C[t]["main"][0][0]["node"] == "Get Calendar Settings", t + " starts the mirror")
-    fan = sorted(x["node"] for x in C["Get Conferences"]["main"][0])
-    check(fan == ["Mirror Report", "Plan Conferences", "Plan Rules", "Plan Settings"], "one branch per table plus the report", str(fan))
+    fan = sorted(x["node"] for x in C["Get Away"]["main"][0])
+    check(fan == ["Mirror Report", "Plan Away", "Plan Conferences", "Plan Rules", "Plan Settings"], "one branch per table plus the report", str(fan))
     for up, key in (("Upsert Calendar Settings", "key"), ("Upsert Calendar Rules", "rule_id"), ("Upsert Conferences", "name")):
         p = by[up]["parameters"]
         check(p["operation"] == "upsert" and p["filters"]["conditions"][0]["keyName"] == key, up + " matches on " + key)

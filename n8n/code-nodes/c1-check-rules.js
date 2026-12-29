@@ -6,6 +6,10 @@ try { trig = $('Normalize Trigger').first().json; } catch (e) {}
 let rows = [];
 try { rows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}
 const rules = crNormalizeRules(rows);
+// 2026-12-29: away days (off days are flagged; working-away days read windows in that zone).
+let awayRows = [];
+try { awayRows = $('Get Away').all().map(i => i.json); } catch (e) {}
+crWithAway(rules, awayRows);
 const events = $input.all().map(i => i.json).filter(e => e && e.id);
 for (const ev of (trig.triggerEvents || [])) {
   if (!events.some(e => e.id === ev.id)) events.push(ev);   // the list can lag the trigger

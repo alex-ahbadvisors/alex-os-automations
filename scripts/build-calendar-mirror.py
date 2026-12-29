@@ -21,11 +21,12 @@ BCW = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(BCW)
 
 SHEET_ID = BCW.SETTINGS_SHEET_ID
-GID = {"settings": 955719046, "rules": 1659318897, "conferences": 456841303}
+GID = {"settings": 955719046, "rules": 1659318897, "conferences": 456841303, "away": 1469024209}
 SHEETS_CRED = BCW.SHEETS_CRED
 SLACK_CRED = BCW.SLACK_CRED
 RULES_TABLE = BCW.RULES_TABLE
 CONF_TABLE = BCW.CONFERENCES_TABLE
+AWAY_TABLE = BCW.AWAY_TABLE
 SETTINGS_TABLE = BCW.SETTINGS_TABLE
 KENDRA = BCW.KENDRA_SLACK
 S8 = "R13PnWNc00iTwmk7"
@@ -88,7 +89,7 @@ def code(name, pos, js):
     return node(name, "n8n-nodes-base.code", 2, pos, {"jsCode": js})
 
 
-REPORT_JS = """const plans = [SETTINGS_PLAN(), RULES_PLAN(), CONF_PLAN()];
+REPORT_JS = """const plans = [SETTINGS_PLAN(), RULES_PLAN(), CONF_PLAN(), AWAY_PLAN()];
 let manual = false;
 try { manual = $('Sync Now Form').isExecuted; } catch (e) { manual = false; }
 const changed = [];
@@ -175,12 +176,16 @@ def build():
     N.append(tab("Read Conferences Tab", [900, 100], GID["conferences"]))
     N.append(table("Get Calendar Rules", [1120, 100], RULES_TABLE))
     N.append(table("Get Conferences", [1340, 100], CONF_TABLE))
+    N.append(tab("Read Away Tab", [1340, -100], GID["away"]))
+    N.append(table("Get Away", [1340, 300], AWAY_TABLE))
     N.append(code("Plan Settings", [1580, -200], L + "return SETTINGS_PLAN().updates.map(r => ({ json: r }));\n"))
     N.append(upsert("Upsert Calendar Settings", [1800, -200], SETTINGS_TABLE, "key"))
     N.append(code("Plan Rules", [1580, 0], L + "return RULES_PLAN().updates.map(r => ({ json: r }));\n"))
     N.append(upsert("Upsert Calendar Rules", [1800, 0], RULES_TABLE, "rule_id"))
     N.append(code("Plan Conferences", [1580, 200], L + "return CONF_PLAN().updates.map(r => ({ json: r }));\n"))
     N.append(upsert("Upsert Conferences", [1800, 200], CONF_TABLE, "name"))
+    N.append(code("Plan Away", [1580, 600], L + "return AWAY_PLAN().updates.map(r => ({ json: r }));\n"))
+    N.append(upsert("Upsert Away", [1800, 600], AWAY_TABLE, "name"))
     N.append(code("Mirror Report", [1580, 400], L + REPORT_JS))
     N.append(node("Post to #calendar", "n8n-nodes-base.slack", 2.3, [1800, 400], {
         "select": "channel",
@@ -192,13 +197,15 @@ def build():
         link(C, t, "Get Calendar Settings")
     for a, b in (("Get Calendar Settings", "Read Settings Tab"), ("Read Settings Tab", "Read Rules Tab"),
                  ("Read Rules Tab", "Read Conferences Tab"), ("Read Conferences Tab", "Get Calendar Rules"),
-                 ("Get Calendar Rules", "Get Conferences")):
+                 ("Get Calendar Rules", "Get Conferences"), ("Get Conferences", "Read Away Tab"),
+                 ("Read Away Tab", "Get Away")):
         link(C, a, b)
-    for b in ("Plan Settings", "Plan Rules", "Plan Conferences", "Mirror Report"):
-        link(C, "Get Conferences", b)
+    for b in ("Plan Settings", "Plan Rules", "Plan Conferences", "Plan Away", "Mirror Report"):
+        link(C, "Get Away", b)
     link(C, "Plan Settings", "Upsert Calendar Settings")
     link(C, "Plan Rules", "Upsert Calendar Rules")
     link(C, "Plan Conferences", "Upsert Conferences")
+    link(C, "Plan Away", "Upsert Away")
     link(C, "Mirror Report", "Post to #calendar")
     # One-time seed: tables -> empty tabs.
     N.append(node("Seed Sheet From Tables (run once)", "n8n-nodes-base.manualTrigger", 1, [0, 700], {}))
@@ -238,12 +245,39 @@ def build():
     }
 
 
+def graft_live(wf, live):
+    """Copy the live workflow's identity onto a fresh build: the workflow id and,
+    for every node that exists in both by name, its id, position and webhookId."""
+    by = {n["name"]: n for n in live.get("nodes", [])}
+    for n in wf["nodes"]:
+        old = by.get(n["name"])
+        if not old:
+            continue
+        n["id"] = old.get("id", n["id"])
+        if "position" in old:
+            n["position"] = old["position"]
+        if old.get("webhookId"):
+            n["webhookId"] = old["webhookId"]
+    if live.get("id"):
+        wf = dict({"id": live["id"]}, **wf)
+    return wf
+
+
 def main():
     # An optional path writes elsewhere (the tests build into a temp folder, so a
     # test run never overwrites the committed export).
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "n8n-workflows", "c8-calendar-sheet-mirror.json")
+    committed = os.path.join(REPO, "n8n-workflows", "c8-calendar-sheet-mirror.json")
+    out = sys.argv[1] if len(sys.argv) > 1 else committed
+    wf = build()
+    # 2026-12-29: keep what the live workflow already has (S1's export is the
+    # committed file): node ids, positions and above all webhook ids. The Sync now
+    # form's address is its webhookId, so a fresh one would break every Sync now link.
+    if os.path.exists(committed):
+        with open(committed, encoding="utf-8") as fh:
+            live = json.load(fh)
+        wf = graft_live(wf, live)
     with open(out, "w", encoding="utf-8") as fh:
-        json.dump(build(), fh, indent=2, ensure_ascii=False)
+        json.dump(wf, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     print("wrote", out)
 

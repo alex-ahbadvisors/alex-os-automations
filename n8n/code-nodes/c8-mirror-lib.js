@@ -74,7 +74,7 @@ function mShow(v) { return mBlank(v) ? '(blank)' : String(v); }
 // One tab against one table.
 //   fixedCols: the table's columns when it may start empty (Calendar Settings);
 //   rename: sheet header -> table column (Settings: Key -> key, Value -> value).
-function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename) {
+function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpty) {
   const out = { label, updates: [], changes: [], problems: [], skipped: '' };
   if (mFailed(tableNode)) { out.skipped = 'the n8n table ' + label + ' could not be read, so nothing was copied to it'; return out; }
   const table = mRows(tableNode);
@@ -84,6 +84,8 @@ function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename) {
     for (const k of Object.keys(r)) o[ren[k] || k] = r[k];
     return o;
   });
+  // A tab that may be empty (Away: no trips yet) is fine when it was read.
+  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;
   if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }
   if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }
   const cols = fixedCols ? fixedCols.slice() : [];
@@ -134,5 +136,9 @@ function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename) {
 }
 const RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');
 const CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');
+// 2026-12-29: the Away tab (days off, days Alex works from another zone). Fixed
+// columns, so it copies into an empty table; every value is text.
+const AWAY_COLS = ['name', 'start_date', 'end_date', 'kind', 'timezone', 'work_start', 'work_end', 'hours_in', 'active', 'notes'];
+const AWAY_PLAN = () => mPlan('Read Away Tab', 'Get Away', 'name', 'Away', AWAY_COLS, null, true);
 const SETTINGS_PLAN = () => mPlan('Read Settings Tab', 'Get Calendar Settings', 'key', 'Calendar Settings',
   ['key', 'value'], { Key: 'key', Value: 'value' });

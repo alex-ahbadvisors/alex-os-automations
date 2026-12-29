@@ -216,7 +216,8 @@ function crNormalizeRules(rows) {
 
 // Kendra's table-check DM, at most once per ET day (store: workflow static data).
 function crTableDm(rules, store, now, who) {
-  const probs = ((rules && rules.tableProblems) || []).concat((rules && rules.conferenceProblems) || []);
+  const probs = ((rules && rules.tableProblems) || []).concat((rules && rules.conferenceProblems) || [],
+    (rules && rules.awayProblems) || []);
   if (!probs.length || !store) return '';
   const day = crDayKey(now);
   if (store.crTableDay === day) return '';
@@ -413,6 +414,79 @@ function crWithConferences(rules, rows) {
   rules.conferences = crNormalizeConferences(rows, rules.conferenceProblems);
   return rules;
 }
+// ---- Away days (2026-12-29) ------------------------------------------------
+// Rows of the n8n Data Table "Away" (the sheet's Away tab): name, start_date,
+// end_date, kind (off | working), timezone, work_start, work_end, hours_in
+// (local | ET), active. Dates are days on Alex's calendar (ET), both included.
+//   off      Alex isn't working: C6 offers nothing, C1 flags meetings booked then.
+//   working  Alex works from timezone: C6 reads his hours there, C7 shows times
+//            there, C1 reads start windows there. Types and buffers are unchanged.
+// work_start/work_end are optional (blank = the usual day_start/day_end, read in
+// the away zone); hours_in says which clock they are written in (default local).
+// A conference day wins over an away row. Unreadable rows go to rules.awayProblems.
+function crParseClock(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase().replace(/\./g, '');
+  if (!s) return null;
+  const m = s.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)?$/);
+  if (!m) return NaN;
+  let h = Number(m[1]); const mi = Number(m[2] || 0);
+  if (m[3] === 'pm' && h < 12) h += 12;
+  if (m[3] === 'am' && h === 12) h = 0;
+  return h <= 24 && mi < 60 && h * 60 + mi <= 1440 ? h * 60 + mi : NaN;
+}
+function crNormalizeAway(rows, problems) {
+  const out = [];
+  const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
+  for (const r of (rows || [])) {
+    if (!r || r.error || !crBool(r.active)) continue;
+    const name = String(r.name || '').trim() || '?';
+    const start = String(r.start_date || '').trim().slice(0, 10), end = String(r.end_date || '').trim().slice(0, 10);
+    const kind = String(r.kind || '').trim().toLowerCase();
+    const bad = why => { if (problems) problems.push('Away row "' + name + '" ' + why + '; it is ignored.'); };
+    if (!isDay(start) || !isDay(end) || end < start) { bad('has dates that are not YYYY-MM-DD with the end on or after the start'); continue; }
+    if (kind !== 'off' && kind !== 'working') { bad('has kind "' + String(r.kind || '') + '" (use off or working)'); continue; }
+    const row = { name, start, end, kind, timezone: '', workStart: null, workEnd: null, hoursIn: 'local' };
+    if (kind === 'working') {
+      const tz = String(r.timezone || '').trim();
+      try { if (!tz) throw new Error('blank'); new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch (e) {
+        bad('needs a time zone name like Europe/Paris (it has "' + tz + '")'); continue;
+      }
+      row.timezone = tz;
+      const hi = String(r.hours_in || '').trim().toLowerCase();
+      if (hi && hi !== 'local' && hi !== 'et') { bad('has hours_in "' + r.hours_in + '" (use local or ET)'); continue; }
+      row.hoursIn = hi === 'et' ? 'ET' : 'local';
+      const ws = crParseClock(r.work_start), we = crParseClock(r.work_end);
+      if (Number.isNaN(ws) || Number.isNaN(we) || (ws !== null) !== (we !== null) || (ws !== null && we <= ws)) {
+        bad('has work hours that cannot be read (fill both, like 9:00 AM and 5:00 PM, or leave both blank)'); continue;
+      }
+      row.workStart = ws; row.workEnd = we;
+    }
+    out.push(row);
+  }
+  return out;
+}
+function crWithAway(rules, rows) {
+  rules.awayProblems = [];
+  rules.away = crNormalizeAway(rows, rules.awayProblems);
+  return rules;
+}
+// The away row for an ET day key, or null. When rows overlap, off wins, then the first.
+function crAwayForDay(rules, dayKey) {
+  const rows = ((rules && rules.away) || []).filter(a => dayKey >= a.start && dayKey <= a.end);
+  return rows.find(a => a.kind === 'off') || rows[0] || null;
+}
+// Minutes after local midnight, and the weekday, of ms in a time zone.
+function crLocalClock(ms, tz) {
+  const o = {};
+  for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23' }).formatToParts(new Date(ms))) o[q.type] = q.value;
+  return { min: (parseInt(o.hour, 10) % 24) * 60 + parseInt(o.minute, 10), wd: o.weekday };
+}
+function crFmtTimeIn(ms, tz) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
+}
+function crZoneCity(tz) { return String(tz || '').split('/').pop().replace(/_/g, ' '); }
+
 function crWholeWord(text, phrase) {
   if (!phrase) return false;
   return new RegExp('(^|[^a-z0-9])' + crEscape(String(phrase).toLowerCase()) + '(?=$|[^a-z0-9])').test(String(text || '').toLowerCase());
@@ -581,14 +655,33 @@ function crCheck(events, rules, opts) {
         'Move it to ' + pref.join('/') + (extra.length ? ' (' + extra.join('/') + ' if none of those work)' : '') + '.');
     }
 
-    const startMin = p.h * 60 + p.mi;
+    // 2026-12-29: away days. Off: any meeting booked then is flagged. Working from
+    // another zone: the start window (and the away hours, if the row has them) is
+    // read on that zone's clock, and the times in the message say which clock.
+    const away = crAwayForDay(rules, m.day || crDayKey(m.s));
+    if (away && away.kind === 'off') {
+      add('AWAY', m, null, r.type + ' is booked on ' + crFmtDay(m.s) + ', a day off (' + away.name + ').',
+        'Move it to a working day, or check with Alex.');
+    }
+    const awayTz = away && away.kind === 'working' ? away.timezone : '';
+    const startMin = awayTz ? crLocalClock(m.s, awayTz).min : p.h * 60 + p.mi;
+    const tIn = ms => awayTz ? crFmtTimeIn(ms, awayTz) + ' ' + crZoneCity(awayTz) + ' time' : crFmtTime(ms);
+    const atMin = mins => m.s + (mins - startMin) * 60000;      // that clock time on the meeting's day
     if (r.earliest !== null && startMin < r.earliest) {
-      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', before the earliest start of ' +
-        crFmtTime(crMinToMs(m.s, r.earliest)) + '.', 'Start it at ' + crFmtTime(crMinToMs(m.s, r.earliest)) + ' or later.');
+      add('TIME', m, null, r.type + ' starts at ' + tIn(m.s) + ', before the earliest start of ' +
+        tIn(atMin(r.earliest)) + '.', 'Start it at ' + tIn(atMin(r.earliest)) + ' or later.');
     }
     if (r.latest !== null && startMin > r.latest) {
-      add('TIME', m, null, r.type + ' starts at ' + crFmtTime(m.s) + ', after the latest start of ' +
-        crFmtTime(crMinToMs(m.s, r.latest)) + '.', 'Start it by ' + crFmtTime(crMinToMs(m.s, r.latest)) + '.');
+      add('TIME', m, null, r.type + ' starts at ' + tIn(m.s) + ', after the latest start of ' +
+        tIn(atMin(r.latest)) + '.', 'Start it by ' + tIn(atMin(r.latest)) + '.');
+    }
+    if (awayTz && away.workStart !== null && crGuests(m.ev).some(crIsOutside)) {
+      const ws = away.hoursIn === 'ET' ? crMinToMs(m.s, away.workStart) : atMin(away.workStart);
+      const we = away.hoursIn === 'ET' ? crMinToMs(m.s, away.workEnd) : atMin(away.workEnd);
+      if (m.s < ws || m.e > we) {
+        add('AWAY', m, null, r.type + ' runs ' + tIn(m.s) + ' to ' + tIn(m.e) + ', outside Alex\'s hours while away (' +
+          tIn(ws) + ' to ' + tIn(we) + ', ' + away.name + ').', 'Move it inside those hours, or check with Alex.');
+      }
     }
 
     const durMin = Math.round((m.e - m.s) / 60000);

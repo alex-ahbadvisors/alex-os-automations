@@ -36,6 +36,8 @@ KENDRA_SLACK = "U09M2QMJACF"
 CALENDAR_SLACK = "C0CVBCZTPJT"
 RULES_TABLE = "={{ $vars.Calendar_Rules_Table_Id }}"
 CONFERENCES_TABLE = "={{ $vars.Conferences_Table_Id }}"
+# 2026-12-29: the sheet's Away tab (days off, and days Alex works from another zone).
+AWAY_TABLE = "={{ $vars.Away_Table_Id }}"
 UNTYPED_CRON = "0 8 * * 1-5"   # Kendra's morning list, 8:00 ET weekdays (workflow timezone)
 # The Slack morning list was replaced on 2026-12-25 by [C3] Meeting Type Sync and a
 # ClickUp saved view ("Needs a meeting type"). Its code stays in
@@ -170,6 +172,32 @@ def note(name, pos, text, w=520, h=300):
 
 
 # --------------------------------------------------------------------- C1
+def away_table(name, pos):
+    """2026-12-29: the Away Data Table. Optional like Conferences: until
+    Away_Table_Id is set, or if the read fails, the node continues with no rows,
+    and every day counts as a normal working day in Eastern."""
+    n = rules_table(name, pos)
+    n["parameters"]["dataTableId"]["value"] = AWAY_TABLE
+    n["onError"] = "continueRegularOutput"
+    n["id"] = nid(name + "|away")
+    return n
+
+
+def add_away(wf, after, name="Get Away"):
+    """Put an Away read right after `after` (idempotent)."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    if after not in by:
+        sys.exit("%s has no node %r to put %r after; refusing to patch" % (wf.get("name"), after, name))
+    if name not in by:
+        x, y = by[after]["position"]
+        wf["nodes"].append(away_table(name, [x + 40, y + 200]))
+    first = ((wf["connections"].get(after, {}).get("main") or [[]])[0] or [{}])[0].get("node")
+    if first != name:
+        splice_after(wf, after, [name])
+    return wf
+
+
 def build_c1(src):
     N, C = [], {}
     N.append(note("About C1", [-460, -120],
@@ -515,6 +543,9 @@ EXTRACT_SCHEMA = {
         # 2026-12-29: the other person's zone, so the reply reads in their time.
         "Counterpart time zone": {"type": "string", "description": "IANA time zone (e.g. America/Los_Angeles) of the person Alex is replying to, only when the thread shows it; empty otherwise"},
         "Time zone evidence": {"type": "string", "description": "The words in the thread that show that time zone, quoted, at most 15 words; empty when there is no time zone"},
+        # 2026-12-29: the working hours they state, their own clock.
+        "Counterpart work start": {"type": "string", "description": "The time their working day starts, like 8:00 AM, only if they state it; empty otherwise"},
+        "Counterpart work end": {"type": "string", "description": "The time their working day ends, like 6:00 PM, only if they state it; empty otherwise"},
     },
     "required": [],
 }
@@ -536,7 +567,9 @@ EXTRACT_ADDENDUM = (
     "from what the thread shows: a time zone they write (\"2pm Pacific\", \"London time\"), where they say they are "
     "or will be (\"I'm in Austin next week\"), or the city in their email signature. NEVER guess from a name, a "
     "company, an email domain or a phone number. If the thread doesn't show it, return an empty string. When you "
-    "fill it, put the words that show it, quoted from the thread, in \"Time zone evidence\"."
+    "fill it, put the words that show it, quoted from the thread, in \"Time zone evidence\".\n"
+    "And \"Counterpart work start\" / \"Counterpart work end\": only when that person states their working hours "
+    "(\"I work 8:00am to 6:00pm\"), the two times on their own clock, like 8:00 AM and 6:00 PM. Otherwise empty."
 )
 EXTRACT_MARK = "ALSO RETURN \"Meeting type\""
 
@@ -561,6 +594,12 @@ WRITER_FIXES = [
      "- A time can show two or three zones, like \"11:00 AM PT (2:00 PM ET)\": the first is the recipient's own "
      "time. Copy every zone exactly; never convert or drop one.\n"
      "- NEVER include a subject line in the body (this is a reply)."),
+    # 2026-12-29 (Alex): no dashes in his voice; inserted above the zone line, which stays intact.
+    ("- A time can show two or three zones,",
+     "- NEVER use an em dash or an en dash; use a comma, a colon or a full stop.\n"
+     "- A date can show the recipient's date and then Alex's in brackets, like \"Wednesday, January 13 "
+     "(Tuesday, January 12 ET)\". Copy it exactly.\n"
+     "- A time can show two or three zones,"),
 ]
 
 
@@ -708,6 +747,7 @@ R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
 R2D_HOLD_MARK = "R2d hold skip 2026-12-25"
 R2D_ATTEND_MARK = "R2d attendance 2026-12-28"
 R2D_TZ_MARK = "R2d display zone 2026-12-29"
+R2D_AWAY_MARK = "R2d away zone 2026-12-29"
 CLICKUP_WORKSPACE = "9011763462"
 
 
@@ -967,6 +1007,31 @@ def patch_r2d(wf):
             "// (Google's start.timeZone), else the trigger's, else Eastern.\n",
             "// " + R2D_ATTEND_MARK + ": n8n Cloud runs in UTC, so every time names its zone\n"
             "// (see " + R2D_TZ_MARK + " below for which zone).\n")
+    # 2026-12-29 (Alex): on a day Alex works from another zone (Away tab, kind
+    # working) and no conference, times print in that zone. A conference day wins.
+    if R2D_AWAY_MARK not in comp["jsCode"]:
+        old = "function displayTz(dt) {\n"
+        ret = "    return c ? c.tz : DISPLAY_TZ;\n"
+        if comp["jsCode"].count(old) != 1 or comp["jsCode"].count(ret) != 1:
+            sys.exit("[R2d] Compute Conflicts away-zone anchors not found exactly once; refusing to patch")
+        comp["jsCode"] = comp["jsCode"].replace(old,
+            "// " + R2D_AWAY_MARK + ": a working-away day (Away tab) prints in Alex's away zone.\n"
+            "const C7_AWAY = (function () {\n"
+            "  let rows = [];\n"
+            "  try { rows = $('Get Away').all().map(i => i.json || {}); } catch (e) { rows = []; }\n"
+            "  const on = v => v === true || v === 1 || ['true', 'yes', 'y', '1'].includes(String(v == null ? '' : v).trim().toLowerCase());\n"
+            "  const isDay = s => /^\\d{4}-\\d{2}-\\d{2}$/.test(s);\n"
+            "  const okTz = z => { try { new Intl.DateTimeFormat('en-CA', { timeZone: z }); return true; } catch (e) { return false; } };\n"
+            "  return rows.filter(r => r && !r.error && on(r.active) && String(r.kind || '').trim().toLowerCase() === 'working')\n"
+            "    .map(r => ({ start: String(r.start_date || '').trim().slice(0, 10), end: String(r.end_date || '').trim().slice(0, 10),\n"
+            "                 tz: String(r.timezone || '').trim() }))\n"
+            "    .filter(a => a.tz && okTz(a.tz) && isDay(a.start) && isDay(a.end) && a.end >= a.start);\n"
+            "})();\n" + old)
+        comp["jsCode"] = comp["jsCode"].replace(ret,
+            "    if (c) return c.tz;\n"
+            "    const etDay = dayIn('America/New_York');\n"
+            "    const a = C7_AWAY.find(a => etDay >= a.start && etDay <= a.end);\n"
+            "    return a ? a.tz : DISPLAY_TZ;\n")
     # 2026-12-29: the short ClickUp link (/t/<id>) doesn't open for Alex; use the workspace form.
     sl = by["Notify Slack"]["parameters"]
     sl["text"] = sl["text"].replace("https://app.clickup.com/t/{{", "https://app.clickup.com/%s/t/{{" % CLICKUP_WORKSPACE)
@@ -1080,8 +1145,10 @@ def main():
     # them from scratch instead (a new n8n instance).
     fresh_mode = a.fresh
     c1 = build_c1(src)
-    dump(c1 if fresh_mode else patch_settings(live("c1-calendar-rule-check.json"), "Get Calendar Rules", fresh=c1),
-         os.path.join(wfdir, "c1-calendar-rule-check.json"))
+    c1 = c1 if fresh_mode else patch_settings(live("c1-calendar-rule-check.json"), "Get Calendar Rules", fresh=c1)
+    c1 = add_away(c1, SETTINGS_NODE if any(n["name"] == SETTINGS_NODE for n in c1["nodes"]) else "Get Calendar Rules")
+    c1 = add_away(c1, "Get Calendar Rules (Brief)", "Get Away (Brief)")
+    dump(c1, os.path.join(wfdir, "c1-calendar-rule-check.json"))
     if has_c3:
         c3 = build_c3(src)
         dump(c3 if fresh_mode else patch_settings(live("c3-meeting-type-sync.json"), "Get Calendar Rules", fresh=c3),
@@ -1091,12 +1158,12 @@ def main():
         dump(c2 if fresh_mode else patch_settings(live("c2-calendar-buffers.json"), "Get Conferences", fresh=c2),
              os.path.join(wfdir, "c2-calendar-buffers.json"))
     r2c = patch_r2c(live("c6-scheduling-draft-assistant.json"), src)
-    dump(patch_settings(r2c, "Get Conferences", extra_slack=("Slack Ping Kendra",)),
+    dump(add_away(patch_settings(r2c, "Get Conferences", extra_slack=("Slack Ping Kendra",)), SETTINGS_NODE),
          os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
     dump(patch_brief(live("d1-daily-brief.json")), os.path.join(wfdir, "d1-daily-brief.json"))
     if has_c2:
         r2d = patch_r2d(live("c7-detect-conflicting-events.json"))
-        dump(add_c7_conferences(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers")),
+        dump(add_away(add_c7_conferences(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers")), "Get Conferences"),
              os.path.join(wfdir, "c7-detect-conflicting-events.json"))
     print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
 
