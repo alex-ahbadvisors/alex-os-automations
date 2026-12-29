@@ -38,8 +38,18 @@ const CP_WHY = CP_TZ ? (function (w) { return /^["\u201c]/.test(w) ? w : '"' + w
 // Their working day (Calendar Settings rows; defaults 9:00 AM to 6:00 PM their time).
 // Times inside it, on their weekday, are offered first; Alex's rules still decide
 // which times exist at all.
-const CP_START = csTime('counterpart_day_start', 9 * 60);
-const CP_END = csTime('counterpart_day_end', 18 * 60);
+// 2026-12-29: hours the person states in the thread ("I work 8:00am to 6:00pm") win.
+const CP_SAID = (function () {
+  const a = crParseClock(extract['Counterpart work start']), b = crParseClock(extract['Counterpart work end']);
+  return CP_TZ && a !== null && b !== null && !Number.isNaN(a) && !Number.isNaN(b) && b > a ? { a, b } : null;
+})();
+const CP_START = CP_SAID ? CP_SAID.a : csTime('counterpart_day_start', 9 * 60);
+const CP_END = CP_SAID ? CP_SAID.b : csTime('counterpart_day_end', 18 * 60);
+// When nothing in Alex's usual hours lands inside their day (Dubai, Singapore),
+// times may stretch to these, Alex's clock, before falling back to their night.
+// A meeting type's own start window still holds (C1 checks it).
+const STRETCH_START = csTime('counterpart_stretch_start', 8 * 60);
+const STRETCH_END = csTime('counterpart_stretch_end', 20 * 60);
 function cpLocal(ms) {
   const o = {};
   for (const q of new Intl.DateTimeFormat('en-US', { timeZone: CP_TZ, weekday: 'short', hour: '2-digit', minute: '2-digit',
@@ -54,6 +64,8 @@ function cpOutside(s, e) {
 const rules = crNormalizeRules(safeAll('Get Calendar Rules'));
 // v2: Conferences windows classify CONFERENCE meetings the way C2 does.
 crWithConferences(rules, safeAll('Get Conferences'));
+// 2026-12-29: the Away tab (days off; days Alex works from another zone).
+crWithAway(rules, safeAll('Get Away'));
 
 // 2026-12-28: these five come from the Calendar Settings sheet (defaults in brackets).
 const DEFAULT_START_MIN = csTime('day_start', 10 * 60);            // [10:00 AM] ET, or the conference's zone
@@ -85,11 +97,26 @@ const isEurope = extract['Counterpart in Europe'] === true || String(extract['Co
 const europeRule = isEurope ? crRuleByType(rules, 'europe') : null;
 
 const windowRule = europeRule || typeRule;
-let earliestMin = windowRule && windowRule.earliest !== null ? windowRule.earliest : DEFAULT_START_MIN;
-let latestStartMin = windowRule && windowRule.latest !== null ? windowRule.latest : DEFAULT_LATEST_END_MIN - durationMinutes;
-// The type's own start window is a hard limit (C1 checks it on the booked meeting).
-if (typeRule && typeRule.earliest !== null) earliestMin = Math.max(earliestMin, typeRule.earliest);
-if (typeRule && typeRule.latest !== null) latestStartMin = Math.min(latestStartMin, typeRule.latest);
+// Start window on Alex's clock that day. dayStart/dayEnd are day_start/day_end, or
+// an away row's work hours. The type's own window is a hard limit (C1 checks it).
+function startWindow(dayStart, dayEnd) {
+  let e = windowRule && windowRule.earliest !== null ? windowRule.earliest : dayStart;
+  let l = windowRule && windowRule.latest !== null ? windowRule.latest : dayEnd - durationMinutes;
+  if (typeRule && typeRule.earliest !== null) e = Math.max(e, typeRule.earliest);
+  if (typeRule && typeRule.latest !== null) l = Math.min(l, typeRule.latest);
+  return { e, l };
+}
+const baseWindow = startWindow(DEFAULT_START_MIN, DEFAULT_LATEST_END_MIN);
+const earliestMin = baseWindow.e;
+// The stretched window: only the default hours stretch, never a rule's own limits.
+const stretchOk = !!CP_TZ && !europeRule;
+function stretchWindow(w, dayStart, dayEnd) {
+  const ownE = windowRule && windowRule.earliest !== null, ownL = windowRule && windowRule.latest !== null;
+  return {
+    e: ownE ? w.e : Math.min(w.e, Math.min(dayStart, STRETCH_START)),
+    l: ownL ? w.l : Math.max(w.l, Math.max(dayEnd, STRETCH_END) - durationMinutes)
+  };
+}
 const preferredStartMin = windowRule ? windowRule.preferredStart : null;
 const needBefore = typeRule && typeRule.strict ? typeRule.before : 0;
 const needAfter = typeRule && typeRule.strict ? typeRule.after : 0;
@@ -187,29 +214,52 @@ const confForDay = dayKey => confDays.find(c => dayKey >= c.start && dayKey <= c
 // ---- candidates ----
 const earliestStartMs = nowMs + LEAD_MINUTES * 60000;
 const candidates = [];
+const offSeen = {}, awaySeen = {};
 for (let dayMs = dayStartMs(startStr); crDayKey(dayMs) <= endStr; dayMs = dayStartMs(crDayKey(dayMs + 26 * 3600000))) {
   const p = crParts(dayMs);
+  const dk = crDayKey(dayMs);
   if (p.wd > 5) continue;
   // C1 flags a type booked outside its allowed days, so those are never offered.
   if (!allowedDays.includes(p.wdName)) continue;
-  if (dayRefused(crDayKey(dayMs))) continue;
-  const conf = confForDay(crDayKey(dayMs));
-  const off = conf ? tzBehindEtMin(crMinToMs(dayMs, 12 * 60), conf.timezone) : 0;
-  for (let m = earliestMin; m <= latestStartMin; m += STEP) {
+  if (dayRefused(dk)) continue;
+  // A conference day wins over an away row; an off day offers nothing.
+  const conf = confForDay(dk);
+  const away = conf ? null : crAwayForDay(rules, dk);
+  if (away && away.kind === 'off') { offSeen[away.name] = offSeen[away.name] || [dk, dk]; offSeen[away.name][1] = dk; continue; }
+  const zone = conf ? conf.timezone : (away ? away.timezone : '');
+  const off = zone ? tzBehindEtMin(crMinToMs(dayMs, 12 * 60), zone) : 0;
+  let dayStart = DEFAULT_START_MIN, dayEnd = DEFAULT_LATEST_END_MIN;
+  if (away) {
+    awaySeen[away.name] = awaySeen[away.name] || { tz: away.timezone, from: dk, to: dk };
+    awaySeen[away.name].to = dk;
+    // Work hours written on the ET clock are moved onto the away clock.
+    if (away.workStart !== null) {
+      dayStart = away.hoursIn === 'ET' ? away.workStart - off : away.workStart;
+      dayEnd = away.hoursIn === 'ET' ? away.workEnd - off : away.workEnd;
+    }
+  }
+  const w = away ? startWindow(dayStart, dayEnd) : baseWindow;
+  const sw = stretchOk ? stretchWindow(w, dayStart, dayEnd) : w;
+  for (let m = sw.e; m <= sw.l; m += STEP) {
+    const stretched = m < w.e || m > w.l;
     const s = crMinToMs(dayMs, m + off);
     const e = s + durationMinutes * 60000;
     if (s < earliestStartMs) continue;
     if (hardClash(s, e)) continue;
-    const onSoft = clash(soft, s, e);
-    const preferred = preferredDays.includes(p.wdName);
-    // tier: lower is offered first
-    let tier = preferred ? 0 : 2;
-    if (onSoft && !europeRule) tier += 1;
     // Outside the other person's working day: offered only when nothing inside it is left.
     const cpOut = cpOutside(s, e);
-    if (cpOut) tier += 4;
+    // A stretched time is only worth it when it lands inside their day.
+    if (stretched && cpOut) continue;
+    const onSoft = clash(soft, s, e);
+    const preferred = preferredDays.includes(p.wdName);
+    // tier: lower is offered first. Usual hours inside their day, then stretched
+    // hours inside their day, then usual hours outside it.
+    let tier = preferred ? 0 : 2;
+    if (onSoft && !europeRule) tier += 1;
+    if (stretched) tier += 4;
+    if (cpOut) tier += 8;
     const prefStart = preferredStartMin !== null && m === preferredStartMin ? 0 : 1;
-    candidates.push({ s, e, tier, prefStart, day: crDayKey(dayMs), am: m < 12 * 60, tz: conf && off ? conf.timezone : '', cpOut });
+    candidates.push({ s, e, tier, prefStart, day: dk, am: m < 12 * 60, tz: zone && off ? zone : '', cpOut, stretched });
   }
 }
 candidates.sort((a, b) => a.tier - b.tier || a.s - b.s);
@@ -264,10 +314,16 @@ function fmtAt(ms, z) {
   const others = z.rest.map(t => timeIn(ms, t)).filter((s, i, a) => s !== main && a.indexOf(s) === i);
   return others.length ? main + ' (' + others.join(', ') + ')' : main;
 }
+// When their date differs from Alex's (Dubai past midnight), both dates are shown.
+function dateLine(ms, z) {
+  const theirs = fmtLong(ms, z.first), alexTz = z.rest[0];
+  const his = fmtLong(ms, alexTz);
+  return theirs === his ? theirs : theirs + ' (' + his + ' ' + zoneLabel(ms, alexTz).replace(/ time$/, '') + ')';
+}
 const slots = picked.slice(0, 3).map(p => {
   const z = zonesFor(p);
   return {
-    Date: fmtLong(p.s, z.first),
+    Date: dateLine(p.s, z),
     Start: fmtAt(p.s, z),
     End: fmtAt(p.e, z),
     timeZone: z.first,
@@ -290,17 +346,29 @@ const ruleNote = typeRule
 
 // Kendra sees why a reply reads in another zone, so she can check it before sending.
 const cpOutCount = picked.slice(0, 3).filter(p => p.cpOut).length;
+const stretchCount = picked.slice(0, 3).filter(p => p.stretched).length;
+const cpHours = crFmtTime(crMinToMs(nowMs, CP_START)) + ' to ' + crFmtTime(crMinToMs(nowMs, CP_END)) + ' their time' +
+  (CP_SAID ? ', as they said' : '');
 const tzNote = CP_TZ
   ? ' Times shown in ' + zoneLabel(nowMs, CP_TZ) + ' for them: ' + CP_WHY + '.' +
-    (cpOutCount ? ' ' + cpOutCount + ' of them fall outside their working day (' + crFmtTime(crMinToMs(nowMs, CP_START)) +
-      ' to ' + crFmtTime(crMinToMs(nowMs, CP_END)) + ' their time); nothing inside it fits Alex\'s rules.' : '')
+    (stretchCount ? ' ' + stretchCount + ' of them are outside Alex\'s usual hours, to fit their working day (' + cpHours +
+      '); he can stretch to ' + crFmtTime(crMinToMs(nowMs, STRETCH_START)) + '\u2013' + crFmtTime(crMinToMs(nowMs, STRETCH_END)) + ' his time.' : '') +
+    (cpOutCount ? ' ' + cpOutCount + ' of them fall outside their working day (' + cpHours + '); nothing inside it fits Alex\'s rules.' : '')
   : (CP_TZ_RAW ? ' Their time zone ("' + CP_TZ_RAW.slice(0, 40) + '") could not be used, so times read in Alex\'s zone.' : '');
+// Kendra sees which days Alex is away and why no times were offered on them.
+const shortDay = dk => { const [y, mo, d] = dk.split('-').map(Number); return mo + '/' + d; };
+const span = (a, b) => a === b ? shortDay(a) : shortDay(a) + '\u2013' + shortDay(b);
+const awayNote = Object.keys(offSeen).map(n => ' Alex is off ' + span(offSeen[n][0], offSeen[n][1]) + ' (' + n + '), so no times then.').join('') +
+  Object.keys(awaySeen).map(n => ' Alex works in ' + zoneLabel(nowMs, awaySeen[n].tz) + ' ' + span(awaySeen[n].from, awaySeen[n].to) +
+    ' (' + n + ').').join('') +
+  (rules.awayProblems && rules.awayProblems.length ? ' ' + rules.awayProblems.join(' ') : '');
 
 return [{
   json: {
     slots,
     counterpartTimeZone: CP_TZ,
     counterpartTimeZoneEvidence: CP_WHY,
+    counterpartHours: { start: CP_START, end: CP_END, stated: !!CP_SAID },
     proposedTimesText,
     slotCount: slots.length,
     enoughSlots,
@@ -314,7 +382,7 @@ return [{
     searchEndResolved: endStr,
     summaryForEA: (enoughSlots
       ? `${slots.length} available ${durationMinutes}-min slots found between ${startStr} and ${endStr}.`
-      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote + tzNote + (csIgnoredNote() ? ' ' + csIgnoredNote() : ''),
+      : `Only ${slots.length} slot(s) found between ${startStr} and ${endStr}; widen the window or review manually.`) + ' ' + ruleNote + tzNote + awayNote + (csIgnoredNote() ? ' ' + csIgnoredNote() : ''),
     settingsIgnored: CS_IGNORED
   },
   // 2026-12-28: one result for the one email. The table and sheet reads before this node

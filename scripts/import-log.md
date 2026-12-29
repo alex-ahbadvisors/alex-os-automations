@@ -403,3 +403,21 @@
 - **Validator**: C6 0 high, 2 medium (P006, the same as main).
 - **Tests**: `test_calendar_rules.py` 1765 passed, 0 failed (new `test_c6_counterpart_zone`, synthetic threads). `test_calendar_mirror.py` 37 passed.
 - **Go-live** (Alex): import C6 over the existing workflow, check Error workflow = [S8] and the webhook path `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`, Publish. Then Sync now, so the two new Settings rows reach n8n (until then the defaults apply).
+
+## [C1] [C2] [C6] [C7] [C8] Away days, and C6 times that fit far-away people — 2026-12-29
+
+- **JSON files**: `n8n-workflows/c1-calendar-rule-check.json`, `c2-calendar-buffers.json`, `c6-scheduling-draft-assistant.json`, `c7-detect-conflicting-events.json` (built by `scripts/build-calendar-workflows.py`), `c8-calendar-sheet-mirror.json` (`scripts/build-calendar-mirror.py`). Engine `n8n/code-nodes/calendar-rules-engine.js`, `r2c-slot-engine.js`, `c1-check-rules.js`, `c1-brief-line.js`, `c8-mirror-lib.js`. New sheet tab **Away** (gid 1469024209) and two Settings rows.
+- **Why**: Alex, 12/29: "can we add vacation time zones too? like when i work from france before canes", "should be non-working days, and if i'm working from a different time zone, what hours in that time zone (or in eastern time but that should be clear)". And the 12/29 C6 draft to a Dubai contact offered 10:00 PM and 1:30 AM their time; Athena's hand-written 5:00 PM Dubai (8:00 AM ET) was right.
+- **Changes**:
+  1. Away tab (`name, start_date, end_date, kind, timezone, work_start, work_end, hours_in, active, notes`), copied by C8 into a new n8n table **Away** (variable `Away_Table_Id`). `kind` off = not working; working = Alex works from `timezone`, with `work_start`/`work_end` on the clock `hours_in` names (local, the default, or ET); blank hours = `day_start`/`day_end` read locally. Dates are ET days, both included. A conference day wins. An empty Away tab is not a sync problem.
+  2. Not Conferences: C1 and C2 type every meeting inside a conference window as CONFERENCE, so a trip row there would give Paris calls conference buffers.
+  3. C6: no times on off days (Kendra's ping: "Alex is off 6/7–6/13 (…), so no times then."); on working-away days his hours are read in that zone and times show there with ET alongside ("9:00 AM Paris time (3:00 AM ET)"). An unreadable Away row is ignored and named in the ping.
+  4. C6 stretch: when the thread shows a zone and none of Alex's usual hours land inside their working day, start times may stretch to `counterpart_stretch_start` / `counterpart_stretch_end` (Settings, default 8:00 AM / 8:00 PM, Alex's clock) before falling back to their night. A meeting type's own start window never stretches. Order: usual hours inside their day, stretched hours inside their day, usual hours outside it.
+  5. C6: working hours the person states ("I work 8:00am to 6:00pm") override the Settings day (two new extract fields). The date line shows Alex's date too when it differs: "Wednesday, January 13 (Tuesday, January 12 ET)". Writer: no em or en dashes.
+  6. C1: a meeting booked on an off day is flagged; on a working-away day, start windows and the away hours are checked on that clock and the message says so ("… Paris time").
+  7. C7: on a working-away day (no conference), times print in the away zone.
+  8. C2: Code nodes only (the shared engine); behavior unchanged.
+  9. C8 build keeps the live node ids, positions and webhook ids (`graft_live`), so the Sync now form keeps its address (`67fef0ab-…`).
+- **Validator**: C1 and C8 pass; C2 0 high/4 medium, C6 0 high/2 medium, C7 0 high/1 medium, the same as main. `formTrigger 2.2` added to `scripts/n8n-version-overrides.txt` (live in C8).
+- **Tests**: `test_calendar_rules.py` 1797 passed, 0 failed (new `test_away_days`: off days, Paris local and ET hours, bad zone, conference wins, Dubai stretch, stated hours, both dates, C1 off-day and away-hours flags, C7 away zone, prompts). `test_calendar_mirror.py` 42 passed (Away copy, unchanged row, empty tab, unreadable tab).
+- **Go-live** (Alex): create the n8n table **Away** (ten text columns as above) and the variable `Away_Table_Id`; import C8, check the Sync now form URL is unchanged, Publish; import C1, C2, C6 (webhook path back to `d3f7a9c2-6b1e-4a80-9d54-scheduling2c01`), C7; Error workflow = [S8] on each; Publish each; Sync now.
