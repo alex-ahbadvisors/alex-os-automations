@@ -1,10 +1,11 @@
 // [Calendar Settings] 2026-12-28 (Alex: "she shouldn't have to dig through code").
-// Every number and word list Alex or Kendra may tune lives in the Google Sheet
-// "Calendar Settings" (one row per setting; columns Key and Value), read by the
-// node 'Get Calendar Settings'. For each setting: the sheet's Value, else the old
-// n8n variable (if one existed), else the default written here. A Value that
-// can't be read keeps the default and its Key goes into CS_IGNORED, so the
-// workflow can say so instead of failing silently.
+// Every number and word list Alex or Kendra may tune is one row of the Settings tab
+// in the Google Sheet "Calendar Settings". [C8] Calendar Sheet Mirror copies that tab
+// into the n8n table Calendar Settings (columns key, value) once a day and on demand,
+// and the node 'Get Calendar Settings' reads the table. For each setting: the table's
+// value, else the old n8n variable (if one existed), else the default written here.
+// A value that can't be read keeps the default and its key goes into CS_IGNORED, so
+// the workflow can say so instead of failing silently.
 const CS_NODE = 'Get Calendar Settings';
 const CS_IGNORED = [];
 const CS_VALUES = (function () {

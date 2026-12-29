@@ -364,3 +364,15 @@
 - **Validator**: 0 high on all five. Medium: P011 on the new node (only `.all()`/`.first()` cross it; the one `.item` chain, C6, is fixed by change 5), P006 on C6 and P016 on C7, the same as main.
 - **Tests**: `test_calendar_rules.py` 1736 passed, 1 failed (D1 rebuild sync, already failing on main; not touched here). Main after #40 was 20 failed. New: `test_calendar_settings` (reader, seed keys match the code, wiring, channel, C6 and C7 behaviour driven by sheet rows) and `test_fresh_build_inactive`.
 - **Go-live**: import all five (steps on the tailnet page `2026-12-28-calendar-settings/`), check Error workflow = [S8] and C6's webhook path, Save, Publish. This replaces the C6 import from `2026-12-28-c6-before-ces/`.
+## [C8] Calendar Sheet Mirror (new); C1 C2 C3 C6 C7 read Calendar Settings from an n8n table — 2026-12-28
+
+- **JSON files**: `n8n-workflows/c8-calendar-sheet-mirror.json` (new; built by `scripts/build-calendar-mirror.py`, code in `n8n/code-nodes/c8-mirror-lib.js`). C1, C2, C3, C6, C7 rebuilt by `scripts/build-calendar-workflows.py`.
+- **Why**: Alex, 12/28: rules and buffers belong in the same Google Sheet as the settings, mirrored to the n8n tables, with the workflows reading only n8n tables; daily is enough ("I just don't think they'll change that much"), plus an update on demand.
+- **Changes**:
+  1. `Get Calendar Settings` in C1–C7 is now an n8n Data Table read (`$vars.Calendar_Settings_Table_Id`, columns `key`, `value`) instead of a Google Sheets read. The patch also replaces the Sheets node in an export that already has one (C1 was imported with it). A missing table or variable continues with no rows: every setting keeps its default.
+  2. New [C8]: every day at 6:00 AM ET, and from its **Sync Now Form** link, reads the sheet's Settings, Calendar Rules and Conferences tabs and upserts into the Calendar Settings, Calendar Rules and Conferences tables, matched on `key`, `rule_id` and `name`. Never deletes. Values take the type the table column already holds; dates normalize to YYYY-MM-DD and `*_start` times to HH:MM. A row it can't read is skipped and named in #calendar (each problem posted once); a table that can't be read, or an empty tab, is left alone. Sync now always posts a result.
+  3. One-time seed branch (manual): copies the live Calendar Rules and Conferences tables into the empty tabs; refuses if either tab has rows.
+- **Sheet**: tabs Calendar Rules (gid `1659318897`) and Conferences (gid `456841303`) added, empty until the seed.
+- **Validator**: C8 0 high, 1 medium (P019: first form trigger in the repo; check the form fields show after import).
+- **Tests**: `test_calendar_mirror.py` 36 passed. `test_calendar_rules.py` 1733 passed, 1 failed (D1 rebuild sync, already failing on main).
+- **Go-live** (Alex): create the Calendar Settings table (`key`, `value`, both text) and the variable `Calendar_Settings_Table_Id`; import C8, run the seed once, publish C8 and run Sync now; then import C1–C7 (C1 again). Steps on the tailnet page `2026-12-28-calendar-settings/`.
