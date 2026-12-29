@@ -24,7 +24,8 @@ for (const f of (plan.kind === 'booking' ? (plan.flights || []) : [])) {
     f.dep + (f.depTerminal ? ' Terminal ' + f.depTerminal : '') + ' ' + c9FmtLocal(f.s, f.depTz) + ' to ' +
       f.arr + (f.arrTerminal ? ' Terminal ' + f.arrTerminal : '') + ' ' + c9FmtLocal(f.e, f.arrTz) + ' (local times).',
     f.confirmation ? 'Confirmation ' + f.confirmation + '.' : '',
-    'Added by [C9] from the email "' + String(plan.subject || '').slice(0, 120) + '".'].filter(Boolean).join('\n');
+    'Added by [C9] from the email "' + String(plan.subject || '').slice(0, 120) + '".',
+    'Read by: ' + (plan.readBy || 'AI') + '.'].filter(Boolean).join('\n');
   creates.push({ num: f.num, label: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', s: f.s, e: f.e, dep: f.dep, arr: f.arr,
     depTz: f.depTz, arrTz: f.arrTz, unknownAirport: !f.knownDep || !f.knownArr,
     body: { summary: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', location: c9Location(f.dep), description: desc,

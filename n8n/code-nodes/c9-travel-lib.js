@@ -79,7 +79,7 @@ function c9City(code, fallback) { const a = c9Airport(code); return a ? a[1] : (
 function c9StripHtml(html) {
   return String(html || '').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, ' ').replace(/&rarr;|&#8594;|&#x2192;/gi, '\u2192').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 }
 function c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }
@@ -145,5 +145,123 @@ function c9AwayRows(values) {
 function c9Covered(rows, first, last) {
   const iso = s => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : s.slice(0, 10); };
   return rows.find(r => r.name && iso(r.start) <= first && iso(r.end) >= last) || null;
+}
+
+// ---- Known formats, read by code (2026-12-29). The AI extractor is only a fallback. ----
+// Neither format carries schema.org markup, so both are read from the flattened text.
+const C9_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+function c9MonthIdx(s) {
+  const k = String(s || '').toLowerCase().slice(0, 3);
+  return C9_MONTHS.findIndex(m => m.slice(0, 3) === k);
+}
+function c9Pad(n) { return String(n).padStart(2, '0'); }
+function c9Clock(s) {
+  const m = /(\d{1,2}):(\d{2})\s*([AP])\.?M/i.exec(String(s || ''));
+  if (!m) return null;
+  let h = +m[1] % 12; if (/p/i.test(m[3])) h += 12;
+  return c9Pad(h) + ':' + m[2];
+}
+function c9AddDays(day, n) {
+  const [y, mo, d] = day.split('-').map(Number);
+  const t = new Date(Date.UTC(y, mo - 1, d + n));
+  return t.getUTCFullYear() + '-' + c9Pad(t.getUTCMonth() + 1) + '-' + c9Pad(t.getUTCDate());
+}
+function c9TitleCase(s) { return String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).trim(); }
+const C9_NOT_AIRPORT = ['TSA', 'PRE', 'MIN', 'GMT', 'EST', 'EDT', 'PST', 'PDT', 'CST', 'CDT', 'AND', 'THE', 'FOR', 'DAY', 'USA', 'SKY', 'PAY', 'APP'];
+
+// Amex Travel itinerary: per flight a day header "Thursday, June 10, 2027" and an airline
+// line "DELTA AIR LINES - New York - Paris", then From: IATA ... 05:30 PM, To: IATA ...
+// 06:55 AM +1 Day(s), Flight Number: DL 8741, Operated by ..., Airline Confirmation: CODE.
+function c9ParseAmex(text) {
+  const t = String(text || '');
+  if (!/American\s*Express/i.test(t) || !/Flight Number:/i.test(t)) return null;
+  const dayRe = /(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+([A-Z][a-z]+)\s+(\d{1,2}),?\s+(\d{4})/g;
+  const heads = [];
+  let m;
+  while ((m = dayRe.exec(t))) heads.push({ at: m.index, end: dayRe.lastIndex, mo: c9MonthIdx(m[1]), d: +m[2], y: +m[3] });
+  const flights = [];
+  heads.forEach((h, i) => {
+    const seg = t.slice(h.end, i + 1 < heads.length ? heads[i + 1].at : t.length);
+    if (!/Flight Number:/i.test(seg) || h.mo < 0) return;
+    const day = h.y + '-' + c9Pad(h.mo + 1) + '-' + c9Pad(h.d);
+    const fromPart = (/From:([\s\S]*?)To:/i.exec(seg) || [])[1] || '';
+    const toPart = (/To:([\s\S]*?)(?:Flight Number:|$)/i.exec(seg) || [])[1] || '';
+    const dep = (/\b([A-Z]{3})\b/.exec(fromPart) || [])[1] || '';
+    const arr = (/\b([A-Z]{3})\b/.exec(toPart) || [])[1] || '';
+    const dt = c9Clock((/(\d{1,2}:\d{2}\s*[AP]\.?M)/i.exec(fromPart) || [])[1]);
+    const atm = /(\d{1,2}:\d{2}\s*[AP]\.?M)(?:\s*\+\s*(\d+)\s*Day)?/i.exec(toPart);
+    const at = atm ? c9Clock(atm[1]) : null;
+    const plus = atm && atm[2] ? +atm[2] : 0;
+    const airline = (/^\s*\**\s*([A-Z][A-Z .&'-]+?)\s+-\s+/m.exec(seg) || [])[1] || '';
+    flights.push({
+      airline: c9TitleCase(airline), flight_number: (/Flight Number:\s*\**\s*([A-Z0-9]{2}\s?\d{1,4})\b/i.exec(seg) || [])[1] || '',
+      operated_by: c9TitleCase((/Operated by\s+([A-Za-z][A-Za-z .&'-]*?)(?=\s*(?:\n|\||\*|Airline|Duration|$))/i.exec(seg) || [])[1] || ''),
+      dep_iata: dep, arr_iata: arr, dep_local: dt ? day + 'T' + dt : '', arr_local: at ? c9AddDays(day, plus) + 'T' + at : '',
+      dep_terminal: (/Terminal\s+([A-Z0-9]{1,3})\b/i.exec(fromPart) || [])[1] || '',
+      arr_terminal: (/Terminal\s+([A-Z0-9]{1,3})\b/i.exec(toPart) || [])[1] || '',
+      confirmation: (/Airline Confirmation:\s*\**\s*([A-Z0-9]{5,8})\b/i.exec(seg) || [])[1] || ''
+    });
+  });
+  return flights.length ? { email_kind: 'booking', flights, readBy: 'Amex parser' } : null;
+}
+
+// Delta "Trip Details" (pre-trip email): "Sunday, September 27", "ORD→LGA",
+// "CONFIRMATION # CODE", then per leg "Flight 1 of 2", "DL1390", "Boarding Closes 6:50 PM",
+// departure "7:05 PM", a duration, "Sun, Sep 27", arrival "10:33 PM", "ORD- ... LGA".
+// No year is printed: it is the email's year, or the next one for a month before the email's.
+function c9ParseDelta(text, subject, sentIso) {
+  const t = String(text || '');
+  if (!/Trip Details/i.test(String(subject || '')) && !/Flight\s+\d+\s+of\s+\d+/i.test(t)) return null;
+  if (!/Flight\s+\d+\s+of\s+\d+/i.test(t)) return null;
+  const sent = new Date(sentIso || Date.now());
+  const year = mo => sent.getUTCFullYear() + (mo < sent.getUTCMonth() ? 1 : 0);
+  const dateRe = /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+([A-Z][a-z]+)\s+(\d{1,2})\b(?!:)/g;
+  const toDay = m => { const mo = c9MonthIdx(m[1]); return mo < 0 ? '' : year(mo) + '-' + c9Pad(mo + 1) + '-' + c9Pad(+m[2]); };
+  const conf = (/CONFIRMATION\s*#\s*:?\s*([A-Z0-9]{5,8})\b/i.exec(t) || [])[1] || '';
+  const route = /\b([A-Z]{3})\s*\u2192\s*([A-Z]{3})\b/.exec(t);
+  const legRe = /Flight\s+(\d+)\s+of\s+(\d+)/gi;
+  const starts = [];
+  let m;
+  while ((m = legRe.exec(t))) starts.push({ at: m.index, end: legRe.lastIndex, n: +m[1], of: +m[2] });
+  if (!starts.length) return null;
+  const firstDate = (() => { dateRe.lastIndex = 0; const d = dateRe.exec(t.slice(0, starts[0].at)); return d ? toDay(d) : ''; })();
+  const flights = [];
+  let lastDay = firstDate;
+  starts.forEach((s, i) => {
+    const chunk = t.slice(s.end, i + 1 < starts.length ? starts[i + 1].at : t.length);
+    const num = (/\b([A-Z][A-Z0-9]|[A-Z0-9][A-Z])\s?(\d{1,4})\b/.exec(chunk.replace(/Boarding Closes[^\n]*?[AP]\.?M/gi, ' ')) || []);
+    const clean = chunk.replace(/Boarding Closes\s*\d{1,2}:\d{2}\s*[AP]\.?M/gi, ' ');
+    const tm = [];
+    const tre = /(\d{1,2}:\d{2}\s*[AP]\.?M)/gi;
+    let x;
+    while ((x = tre.exec(clean))) tm.push({ at: x.index, v: c9Clock(x[1]) });
+    const dates = [];
+    dateRe.lastIndex = 0;
+    while ((x = dateRe.exec(clean))) dates.push({ at: x.index, v: toDay(x) });
+    const depT = tm[0], arrT = tm[1];
+    const depDay = (dates.filter(d => depT && d.at < depT.at).pop() || {}).v || lastDay;
+    const arrDay = (dates.filter(d => depT && arrT && d.at > depT.at && d.at < arrT.at).pop() || {}).v || depDay;
+    const ap = /\b([A-Z]{3})\s*-/.exec(clean);
+    let dep = ap ? ap[1] : '', arr = '';
+    if (ap) {
+      const after = clean.slice(ap.index + ap[0].length);
+      const toks = after.match(/\b[A-Z]{3}\b/g) || [];
+      arr = toks.find(k => k !== dep && !C9_NOT_AIRPORT.includes(k)) || '';
+    }
+    if ((!dep || !arr) && route && s.of === 1) { dep = route[1]; arr = route[2]; }
+    flights.push({ airline: 'Delta', flight_number: num.length ? num[1] + ' ' + num[2] : '', operated_by: '',
+      dep_iata: dep, arr_iata: arr, dep_local: depT && depDay ? depDay + 'T' + depT.v : '', arr_local: arrT && arrDay ? arrDay + 'T' + arrT.v : '',
+      confirmation: conf });
+    lastDay = arrDay || depDay;
+  });
+  return flights.length ? { email_kind: 'booking', flights, readBy: 'Delta parser' } : null;
+}
+// Try the code parsers in order; null means "let the AI read it".
+function c9ParseKnown(text, subject, from, sentIso) {
+  if (/cancel|schedule change|has changed|changed/i.test(String(subject || ''))) return null;
+  const f = String(from || '').toLowerCase();
+  if (/americanexpress\.com$/.test(f) || /American Express Travel/i.test(text)) { const a = c9ParseAmex(text); if (a) return a; }
+  if (/delta\.com$/.test(f) || /Trip Details/i.test(String(subject || ''))) { const d = c9ParseDelta(text, subject, sentIso); if (d) return d; }
+  return null;
 }
 // ===== end c9-travel-lib =====

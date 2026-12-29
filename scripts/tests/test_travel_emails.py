@@ -233,6 +233,120 @@ def test_pick_and_done():
           "the airline's own message is read, as plain text", bi[0]["text"][:200])
 
 
+# ---- Synthetic fixtures mimicking the two layouts read by code (made-up flights and codes) ----
+def amex_html(legs, trip="Trip to Lisbon", window="Mar 4, 2027 - Mar 12, 2027"):
+    rows = []
+    for L in legs:
+        rows.append(
+            "<table><tr><td>%s</td></tr><tr><td>%s</td></tr></table>"
+            "<table><tr><td><b>From:</b></td></tr><tr><td><b>%s</b></td></tr><tr><td>Terminal %s</td></tr><tr><td>%s</td></tr>"
+            "<tr><td>%s</td></tr><tr><td><b>%s</b></td></tr></table>"
+            "<table><tr><td><b>To:</b></td></tr><tr><td><b>%s</b></td></tr><tr><td>Terminal %s</td></tr><tr><td>%s</td></tr>"
+            "<tr><td>%s</td></tr><tr><td><b>%s</b></td></tr></table>"
+            "<p><b>Flight Number:</b></p><p>%s</p>%s<p><b>Airline Confirmation:</b></p><p>%s</p>"
+            "<p><b>Duration:</b></p><p>07H 10M, Non-Stop</p>"
+            % (L["day"], L["head"], L["dep"], L["dterm"], L["dname"], L["dcity"], L["dtime"],
+               L["arr"], L["aterm"], L["aname"], L["acity"], L["atime"], L["num"],
+               ("<p>Operated by %s</p>" % L["op"]) if L.get("op") else "", L["conf"]))
+    return ("<html><body><p>Thank you for booking through American Express Travel.</p><p>%s</p><p>%s</p>"
+            "<p><b>Test Traveler</b> (Adult)</p>%s<p>Total Trip Cost: $0.00</p></body></html>") % (trip, window, "".join(rows))
+
+
+AMEX_OUT = dict(day="Thursday, March 4, 2027", head="DELTA AIR LINES - New York - Lisbon", dep="JFK", dterm="4", dname="John F Kennedy Intl",
+                dcity="New York, NY, US", dtime="08:15 PM", arr="LIS", aterm="1", aname="Humberto Delgado", acity="Lisbon, PT",
+                atime="08:25 AM +1 Day(s)", num="DL 9471", op="TAP AIR PORTUGAL", conf="QZT8KW")
+AMEX_BACK = dict(day="Friday, March 12, 2027", head="DELTA AIR LINES - Lisbon - New York", dep="LIS", dterm="1", dname="Humberto Delgado",
+                 dcity="Lisbon, PT", dtime="11:40 AM", arr="JFK", aterm="4", aname="John F Kennedy Intl", acity="New York, NY, US",
+                 atime="02:55 PM", num="DL 9472", conf="QZT8KW")
+
+
+def delta_text(legs, header="Thursday, September 23", route="BOS&rarr;SFO", conf="WQ7RPL"):
+    parts = ["<p>Hi Test Traveler, your trip is coming up.</p><p>%s</p><p>%s</p><p>CONFIRMATION #</p><p>%s</p>" % (header, route, conf)]
+    for i, L in enumerate(legs, 1):
+        parts.append("<p>Flight %d of %d</p><p>%s</p><p>Boarding Closes %s</p><p>%s</p><p>%s</p>%s<p>%s</p><p>%s</p><p>%s- %s</p><p>%s</p>"
+                     % (i, len(legs), L["num"], L["board"], L["dep_t"], L["dur"], ("<p>%s</p>" % L["dep_date"]) if L.get("dep_date") else "",
+                        L["arr_date"], L["arr_t"], L["dep"], L.get("dname", "Terminal A"), L["arr"]))
+    parts.append("<p>Check in on the Fly Delta app. TSA PreCheck available.</p>")
+    return "".join(parts)
+
+
+def run_build_and_parse(w, html, subject, sender, sent_unix):
+    msgs = {"messages": [{"id": "m-syn", "subject": subject, "from_field": {"address": sender}, "delivered_at": sent_unix, "body": html}]}
+    bi, _ = run(code_of(w, "Build Extraction Input"), nodes={"Each Travel Email": [{"conversationId": "c-syn", "key": "c-syn:1", "subject": subject}]}, inp=[msgs])
+    pk, _ = run(code_of(w, "Parse Known Formats"), nodes={"Build Extraction Input": bi})
+    return bi[0], pk[0]
+
+
+def test_amex_parser():
+    w = wf()
+    _, pk = run_build_and_parse(w, amex_html([AMEX_OUT, AMEX_BACK]), "Confirmed: your trip to Lisbon",
+                                "americanexpress@welcome.americanexpress.com", 1795000000)
+    f = pk.get("flights", [])
+    check(pk.get("parsed") is True and pk.get("readBy") == "Amex parser" and len(f) == 2, "Amex round trip is read by code, two legs", json.dumps(pk)[:400])
+    if len(f) == 2:
+        a, b = f
+        check(a["flight_number"] == "DL 9471" and a["dep_iata"] == "JFK" and a["arr_iata"] == "LIS" and a["dep_local"] == "2027-03-04T20:15"
+              and a["arr_local"] == "2027-03-05T08:25", "Amex: times on each airport's clock, +1 Day(s) moves the arrival date", json.dumps(a))
+        check(a["operated_by"] == "Tap Air Portugal" and a["airline"] == "Delta Air Lines" and a["confirmation"] == "QZT8KW"
+              and a["dep_terminal"] == "4" and a["arr_terminal"] == "1", "Amex: operator, airline, confirmation and terminals", json.dumps(a))
+        check(b["dep_local"] == "2027-03-12T11:40" and b["arr_local"] == "2027-03-12T14:55" and b["operated_by"] == "",
+              "Amex: return leg, same-day arrival, no operator line", json.dumps(b))
+    _, pk1 = run_build_and_parse(w, amex_html([AMEX_OUT], window="Mar 4, 2027 - Mar 4, 2027"), "Confirmed: your trip to Lisbon",
+                                 "americanexpress@welcome.americanexpress.com", 1795000000)
+    check(pk1.get("parsed") and len(pk1["flights"]) == 1, "Amex one-way is read by code", json.dumps(pk1)[:300])
+    plan, _ = run(code_of(w, "Plan Flights"), nodes={"Build Extraction Input": [{"key": "c-syn:1", "subject": "Confirmed"}], "Parse Known Formats": [pk]}, inp=[pk])
+    check(plan[0]["readBy"] == "Amex parser" and len(plan[0]["flights"]) == 2 and plan[0]["trip"]["tz"] == "Europe/Lisbon",
+          "parsed flights go through the same checks (zones from the airport table)", json.dumps(plan[0])[:300])
+    dec, _ = run(code_of(w, "Decide"), nodes={"Plan Flights": plan, "Read Away Tab": [{"values": [AWAY_HEAD]}]}, inp=[{"items": []}])
+    check(all("Read by: Amex parser." in c["body"]["description"] for c in dec[0]["creates"]) and len(dec[0]["creates"]) == 2,
+          "each event's description says how it was read", dec[0]["creates"][0]["body"]["description"] if dec[0]["creates"] else dec)
+
+
+def test_delta_parser():
+    w = wf()
+    one = [dict(num="DL1390", board="6:50 PM", dep_t="7:05 PM", dur="2h 28m", arr_date="Thu, Sep 23", arr_t="10:33 PM", dep="BOS", arr="SFO")]
+    bi, pk = run_build_and_parse(w, delta_text(one), "Your BOS > SFO Trip Details", "deltaairlines@t.delta.com", 1789700000)  # sent 2026-09-18
+    f = pk.get("flights", [])
+    check("BOS→SFO" in bi["text"], "the HTML arrow entity becomes an arrow in the text", bi["text"][:200])
+    check(pk.get("parsed") is True and pk.get("readBy") == "Delta parser" and len(f) == 1 and f[0]["flight_number"] == "DL 1390"
+          and f[0]["dep_iata"] == "BOS" and f[0]["arr_iata"] == "SFO" and f[0]["dep_local"] == "2026-09-23T19:05"
+          and f[0]["arr_local"] == "2026-09-23T22:33" and f[0]["confirmation"] == "WQ7RPL",
+          "Delta Trip Details: one leg, boarding time ignored, year from the email", json.dumps(pk)[:400])
+    two = [dict(num="DL2201", board="5:40 AM", dep_t="6:00 AM", dur="1h 50m", arr_date="Mon, Jan 11", arr_t="7:50 AM", dep="LGA", arr="ATL"),
+           dict(num="DL 2457", board="9:05 AM", dep_t="9:25 AM", dur="2h 40m", arr_date="Mon, Jan 11", arr_t="10:05 AM", dep="ATL", arr="AUS",
+                dep_date="Mon, Jan 11")]
+    _, pk2 = run_build_and_parse(w, delta_text(two, header="Monday, January 11", route="LGA&rarr;AUS"), "Your LGA > AUS Trip Details",
+                                 "deltaairlines@t.delta.com", 1798500000)  # sent 2026-12-28
+    f2 = pk2.get("flights", [])
+    check(len(f2) == 2 and [x["flight_number"] for x in f2] == ["DL 2201", "DL 2457"] and [x["dep_iata"] + x["arr_iata"] for x in f2] == ["LGAATL", "ATLAUS"],
+          "Delta multi-leg: each leg read", json.dumps(f2)[:400])
+    check(len(f2) == 2 and f2[0]["dep_local"] == "2027-01-11T06:00" and f2[1]["arr_local"] == "2027-01-11T10:05",
+          "Delta: a January flight in a December email rolls to next year", json.dumps(f2)[:300])
+    plan, _ = run(code_of(w, "Plan Flights"), nodes={"Build Extraction Input": [{"key": "k", "subject": "s"}], "Parse Known Formats": [pk2]}, inp=[pk2])
+    check(len(plan[0]["flights"]) == 2 and not plan[0]["unreadable"], "Delta legs pass the deterministic checks", json.dumps(plan[0]["unreadable"]))
+
+
+def test_ai_only_as_fallback():
+    w = wf()
+    C = w["connections"]
+    nxt = lambda a, o=0: [x["node"] for x in C[a]["main"][o]]
+    check(nxt("Build Extraction Input") == ["Parse Known Formats"] and nxt("Parse Known Formats") == ["Read By Code?"]
+          and nxt("Read By Code?", 0) == ["Plan Flights"] and nxt("Read By Code?", 1) == ["Extract Flights"] and nxt("Extract Flights") == ["Plan Flights"],
+          "the AI extractor is only on the 'not read by code' branch")
+    cond = next(n for n in w["nodes"] if n["name"] == "Read By Code?")["parameters"]["conditions"]["conditions"][0]["leftValue"]
+    check(cond == "={{ $json.parsed === true }}", "Read By Code? tests the parser's flag", cond)
+    _, pk = run_build_and_parse(w, amex_html([AMEX_OUT]), "Confirmed: your trip to Lisbon", "americanexpress@welcome.americanexpress.com", 1795000000)
+    check(pk["parsed"] is True, "a matching Amex email takes the code branch, so the AI node is not reached")
+    _, pk = run_build_and_parse(w, "<p>Your United itinerary: UA 9123 EWR to DEN, Jan 5, 8:00 AM</p>", "Your United itinerary",
+                                "unitedairlines@united.com", 1798500000)
+    check(pk["parsed"] is False and pk["readBy"] == "AI", "another airline's email goes to the AI fallback", pk)
+    _, pk = run_build_and_parse(w, amex_html([AMEX_OUT]), "Cancelled: your trip to Lisbon", "americanexpress@welcome.americanexpress.com", 1795000000)
+    check(pk["parsed"] is False, "a cancellation or change is left to the AI (it classifies the email)", pk)
+    plan, _ = run(code_of(w, "Plan Flights"), nodes={"Build Extraction Input": [{"key": "k", "subject": "s"}], "Parse Known Formats": [{"parsed": False, "readBy": "AI"}]},
+                  inp=[{"output": {"email_kind": "booking", "flights": [leg("UA 9123", "EWR", "DEN", "2027-01-05T08:00", "2027-01-05T10:15")]}}])
+    check(plan[0]["readBy"] == "AI" and len(plan[0]["flights"]) == 1, "the AI branch's output is validated the same way", json.dumps(plan[0])[:200])
+
+
 def test_structure():
     w = wf()
     by = {n["name"]: n for n in w["nodes"]}
@@ -268,7 +382,7 @@ def test_structure():
 
 def main():
     for t in (test_round_trip, test_one_way_connection_redeye, test_unknown_and_unreadable, test_duplicates_and_cover,
-              test_change_cancel_other, test_pick_and_done, test_structure):
+              test_change_cancel_other, test_pick_and_done, test_amex_parser, test_delta_parser, test_ai_only_as_fallback, test_structure):
         try:
             t()
         except Exception as e:

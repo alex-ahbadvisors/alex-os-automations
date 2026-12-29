@@ -51,7 +51,7 @@ EXTRACT_SCHEMA = {
     "required": ["email_kind", "flights"],
 }
 EXTRACT_PROMPT = (
-    "=Read this travel email and return its flights.\n"
+    "=Read this travel email (only emails the code parsers could not read reach you) and return its flights.\n"
     "- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a schedule change to flights already booked), "
     "cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, receipts without flights).\n"
     "- flights: every flight leg in this email, in order, one entry per leg (a connection is two legs). Use the times "
@@ -139,6 +139,8 @@ def build():
                   "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/messages?limit=10",
                   "httpBearerAuth", MISSIVE_CRED))
     N.append(code("Build Extraction Input", [1760, 0], "c9-build-input.js"))
+    N.append(code("Parse Known Formats", [1980, -200], "c9-parse-known.js"))
+    N.append(if_node("Read By Code?", [2200, -200], "={{ $json.parsed === true }}"))
     N.append(node("Extract Flights", "@n8n/n8n-langchain.agent".replace("n8n-langchain", "n8n-nodes-langchain"), 2.2, [1980, 0],
                   {"promptType": "define", "text": EXTRACT_PROMPT, "hasOutputParser": True, "options": {}},
                   retryOnFail=True, maxTries=2))
@@ -147,7 +149,7 @@ def build():
                   credentials=OPENAI_CRED))
     N.append(node("Flights Parser", "@n8n/n8n-nodes-langchain.outputParserStructured", 1.2, [2100, 220],
                   {"schemaType": "manual", "inputSchema": json.dumps(EXTRACT_SCHEMA, indent=2)}))
-    N.append(code("Plan Flights", [2200, 0], "c9-plan.js"))
+    N.append(code("Plan Flights", [2420, -200], "c9-plan.js", each=True, executeOnce=True))
     N.append(http("Read Trip Window", [2420, 0], "GET",
                   "=https://www.googleapis.com/calendar/v3/calendars/%s/events?singleEvents=true&maxResults=250"
                   "&timeMin={{ encodeURIComponent($json.windowMin) }}&timeMax={{ encodeURIComponent($json.windowMax) }}" % CAL_ID,
@@ -174,12 +176,15 @@ def build():
     N.append(code("Mark Done", [4620, 0], "c9-mark-done.js", each=True, executeOnce=True))
     for a, b in (("Every 30 Min", BCW.SETTINGS_NODE), (BCW.SETTINGS_NODE, "Travel Senders"), ("Travel Senders", "Missive Search"),
                  ("Missive Search", "Read Away Tab"), ("Read Away Tab", "Pick New Messages"), ("Pick New Messages", "Each Travel Email"),
-                 ("Missive Get Messages", "Build Extraction Input"), ("Build Extraction Input", "Extract Flights"),
+                 ("Missive Get Messages", "Build Extraction Input"), ("Build Extraction Input", "Parse Known Formats"),
+                 ("Parse Known Formats", "Read By Code?"),
                  ("Extract Flights", "Plan Flights"), ("Plan Flights", "Read Trip Window"), ("Read Trip Window", "Decide"),
                  ("Decide", "Anything To Create?"), ("Flights To Create", "Create Flight Event"), ("Create Flight Event", "Report"),
                  ("Report", "Away Row?"), ("Write Away Row", "Anything To Say?"), ("Post to #calendar", "Mark Done"),
                  ("Mark Done", "Each Travel Email")):
         link(C, a, b)
+    link(C, "Read By Code?", "Plan Flights", 0)
+    link(C, "Read By Code?", "Extract Flights", 1)
     link(C, "Each Travel Email", "All Emails Checked", 0)
     link(C, "Each Travel Email", "Missive Get Messages", 1)
     link(C, "Anything To Create?", "Flights To Create", 0)
