@@ -439,6 +439,21 @@
 
 - **Live 12/29 13:5x ET**: C8 imported into `meln5oc640YvAO9l` and published. The import gave the form a new webhookId (`8d7641fe-…`); Alex set **Form Path** = `67fef0ab-a213-4aea-8221-53e1243596e9` before publishing, so the Sync now address held (Sync now 13:56 ET: "no changes"). The committed file now carries that Form Path, and the builder checks it instead of the webhookId.
 
+## [F3] Money Line, and the Monday money line in [8] Daily Brief — 2026-12-29
+
+- **JSON files**: `n8n-workflows/f3-money-line.json` (new, built by `scripts/build-money-line.py`; code `n8n/code-nodes/f3-money-line.js`), `n8n-workflows/d1-daily-brief.json` (patched by `scripts/build-calendar-workflows.py` `patch_brief`).
+- **Why**: Alex, 12/29: a weekly money line from the AR and AP tasks [F2] and [F1] already file; nothing summed them.
+- **Changes**:
+  1. F3 (called by D1): pages through the open tasks on Accounts Receivable (`901112285837`) and AP Accounts Payable (`901107582230`), 100 per page, up to 20 pages, read-only. One Code node returns a line plus up to two sub-lines.
+  2. AR: open = status not closed or done, and Invoice Status (`e510392e…`) not Payment Received or Write-off. Amount = Amount Due (`70137b89…`); issue date = the `[YYYY-MM-DD]` the task name starts with, else date created; due = Due Date (`2471a30f…`), else the task due date. Ages 0–30, 31–60, 61–90, 90+ by ET day; over 60 days; past due; due this week (today to today+6); oldest age; a task without an amount still counts and is noted.
+  3. AP: only invoice tasks ([F1]'s name `[date] Vendor – amount CUR`, or the Expense field filled); other to-dos on the list are left out. Amount from Expense, else the name. Only USD goes in the total; other currencies are noted. Due in 7 days uses the task due date; past due is noted.
+  4. A list that can't be read is named ("AR unavailable (list unreadable)"); the brief never fails because of F3.
+  5. D1: new node **Money Line** (Execute Workflow, `$vars.Money_Line_F3_Workflow_Id`, continue on error) between Calendar Rule Line and Wait for All Data; the Assembly prints the line on Mondays in ET only, or "Money: unavailable ([F3] did not answer)." D1 decides the day, so a missing F3 still gives an honest Monday line.
+  6. Example (synthetic): "Money: AR $27,900 open (4), $2,400 over 60 days (1), $9,000 past due (1); AP $4,600 waiting (2), $3,400 due in 7 days (1)." then "AR by age: 0–30 $16,500 (2) · 31–60 $9,000 (1) · 61–90 $0 (0) · 90+ $2,400 (1); oldest 120 days; 1 without an amount."
+- **Validator**: F3 passes; D1 0 high, 3 medium (P011, the same three as main).
+- **Tests**: `test_money_line.py` 29 passed, 0 failed (empty and unreadable lists, paging with a repeated task, bucket edges 30/31/60/61/90/91, missing amount and dates, closed/paid/written-off left out, past due vs due this week edges, AP currencies and to-dos, rounding, ET day at Monday 9 PM ET, D1 Monday-only, no-answer line, Sunday evening ET). `test_calendar_rules.py` 1800/0, `test_calendar_mirror.py` 55/0. `test_daily_brief_contract.py` and the daily-brief `.cjs` test fail as on main (D1 export has no `timezone`; `.cjs` needs luxon).
+- **Go-live** (Alex): import F3 as a new workflow ("[F3] Money Line"); check Error workflow = [S8] and the ClickUp credential on both reads; Publish; copy its workflow ID into a new variable `Money_Line_F3_Workflow_Id`; then import D1 over [8] Daily Brief and Publish. The line appears in Monday's brief.
+
 ## [C9] Travel Emails → Calendar (new) — 2026-12-29
 
 - **JSON file**: `n8n-workflows/c9-travel-emails-to-calendar.json`, built by `scripts/build-travel-emails.py`; logic `n8n/code-nodes/c9-*.js` (`c9-travel-lib.js` is prepended to every Code node). Tests `scripts/tests/test_travel_emails.py`.

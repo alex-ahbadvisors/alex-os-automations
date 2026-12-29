@@ -688,6 +688,22 @@ BRIEF_SNIPPET = (
     "md += '- ' + (calendarRuleLine || 'Calendar: rule check unavailable ([C1] did not answer).') + '\\n';\n"
 )
 BRIEF_ANCHOR = "md += '\\n';\n\n// --- My Action Items ---"
+# 2026-12-29 (Alex): Monday money line from [F3] Money Line (scripts/build-money-line.py).
+# D1 decides the day (Monday in ET), so a missing or failed F3 still prints an
+# honest line on Mondays and nothing on other days.
+F3_WORKFLOW_VAR = "={{ $vars.Money_Line_F3_Workflow_Id }}"
+MONEY_SNIPPET_MARK = "// --- Money line (from [F3], Mondays) ---"
+MONEY_SNIPPET = (
+    MONEY_SNIPPET_MARK + "\n"
+    "var f3Monday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date()) === 'Mon';\n"
+    "if (f3Monday) {\n"
+    "  var f3 = {};\n"
+    "  try { f3 = $('Money Line').first().json || {}; } catch (e) { f3 = {}; }\n"
+    "  md += '- ' + (f3.line || 'Money: unavailable ([F3] did not answer).') + '\\n';\n"
+    "  var f3d = Array.isArray(f3.details) ? f3.details.slice(0, 2) : [];\n"
+    "  for (var f3i = 0; f3i < f3d.length; f3i++) md += '  - ' + f3d[f3i] + '\\n';\n"
+    "}\n"
+)
 
 
 def patch_brief(wf):
@@ -701,6 +717,10 @@ def patch_brief(wf):
         if asm["jsCode"].count(BRIEF_ANCHOR) != 1:
             sys.exit("[8] Deterministic Assembly anchor not found exactly once; refusing to patch")
         asm["jsCode"] = asm["jsCode"].replace(BRIEF_ANCHOR, BRIEF_SNIPPET + BRIEF_ANCHOR)
+    if MONEY_SNIPPET_MARK not in asm["jsCode"]:
+        if asm["jsCode"].count(BRIEF_ANCHOR) != 1:
+            sys.exit("[8] Deterministic Assembly anchor not found exactly once; refusing to add the money line")
+        asm["jsCode"] = asm["jsCode"].replace(BRIEF_ANCHOR, MONEY_SNIPPET + BRIEF_ANCHOR)
     fc = by["Format Calendar"]
     if "Calendar Rule Line" not in by:
         x, y = fc["position"]
@@ -710,10 +730,20 @@ def patch_brief(wf):
                                "attemptToConvertTypes": False, "convertFieldsToString": True},
             "options": {"waitForSubWorkflow": True}},
             seed="brief", executeOnce=True, alwaysOutputData=True, onError="continueRegularOutput"))
-    # Format Calendar -> Calendar Rule Line -> Wait for All Data (input 0). Assembly
-    # reads $('Format Calendar').all() directly, so the merge input only gates order.
+    if "Money Line" not in {n["name"] for n in wf["nodes"]}:
+        x, y = fc["position"]
+        wf["nodes"].append(node("Money Line", "n8n-nodes-base.executeWorkflow", 1.3, [x + 336, y - 176], {
+            "workflowId": {"__rl": True, "mode": "id", "value": F3_WORKFLOW_VAR},
+            "workflowInputs": {"mappingMode": "defineBelow", "value": {}, "matchingColumns": [], "schema": [],
+                               "attemptToConvertTypes": False, "convertFieldsToString": True},
+            "options": {"waitForSubWorkflow": True}},
+            seed="money", executeOnce=True, alwaysOutputData=True, onError="continueRegularOutput"))
+    # Format Calendar -> Calendar Rule Line -> Money Line -> Wait for All Data (input 0).
+    # Assembly reads $('Format Calendar').all() directly, so the merge input only gates order;
+    # both sub-workflow calls have always run (or failed softly) by the time it assembles.
     wf["connections"]["Format Calendar"] = {"main": [[{"node": "Calendar Rule Line", "type": "main", "index": 0}]]}
-    wf["connections"]["Calendar Rule Line"] = {"main": [[{"node": "Wait for All Data", "type": "main", "index": 0}]]}
+    wf["connections"]["Calendar Rule Line"] = {"main": [[{"node": "Money Line", "type": "main", "index": 0}]]}
+    wf["connections"]["Money Line"] = {"main": [[{"node": "Wait for All Data", "type": "main", "index": 0}]]}
     # 2026-12-26 (Alex): the wiki copy links to the day's ClickUp task and Drive file,
     # so the commit runs after both exist: Build Metadata -> Upload -> Create a task
     # -> Collect Artifact URLs -> [Flatten Metrics, Commit brief to alex-wiki].
