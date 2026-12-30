@@ -18,11 +18,21 @@ const link = (c, i) => {
   return ev.htmlLink ? '<' + ev.htmlLink + '|' + c.label + '>' : c.label;
 };
 const body = [];
-if ((d.kind === 'change' || d.kind === 'cancellation') && (d.mentioned || []).length) {
-  const which = d.mentioned.join(', ');
-  body.push((d.kind === 'cancellation' ? 'The airline says ' + which + ' was cancelled.' : 'The airline says ' + which + ' changed.') +
-    ' C9 never edits or deletes an event, so please check the calendar and update it by hand.');
+if (d.kind === 'change' || d.kind === 'cancellation') {
+  const which = [...new Set(d.mentioned || [])].join(', ');
+  const hand = ' C9 never edits or deletes an event, so please check the calendar and update it by hand.';
+  if (which) body.push((d.kind === 'cancellation' ? 'The airline says ' + which + ' was cancelled.' : 'The airline reports a change, delay or warning for ' + which + '.') + hand);
+  // No flight named: say so rather than stay silent. A cancelled stay has its own line below.
+  else if (!(d.stayKind === 'cancellation' && (d.stays || []).length)) {
+    body.push((d.kind === 'cancellation' ? 'This email reports a cancellation' : 'This email reports a change, delay or warning') +
+      ', but C9 could not tell for which flight or booking. Please open the email.' + hand);
+  }
 }
+if (d.modified) body.push('• :warning: This itinerary replaces an earlier one. C9 did not remove the old flights: please delete any that no longer apply.');
+for (const m of (d.moved || [])) {
+  body.push('• :warning: *different time for ' + m.num + '*: the calendar says ' + m.calendar + ', this email says ' + m.email + '. C9 did not change it. Please check which is right.');
+}
+for (const n of (d.notOn || [])) body.push('• ' + n.num + ' is not on the calendar: ' + n.email + '. If this is the new flight, please add it by hand.');
 (d.creates || []).forEach((c, i) => {
   if (clash(i)) {
     body.push('• skipped ' + c.num + ': C9 already added it once. If it is not on the calendar (deleted by hand), please add it by hand.');

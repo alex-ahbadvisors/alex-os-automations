@@ -43,6 +43,8 @@ const C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaa
 // receipts; never promotions. Marriott Bonvoy promos come from email-marriott.com,
 // which is not searched; Soho House reminders come from each house's own domain.
 const C9_DOMAIN_SUBJECT = {
+  // Card mail comes from here too: only trip and flight emails are read.
+  'americanexpress.com': /\b(trip|flight|itinerary)\b/i,
   'res-marriott.com': /Reservation (Confirmation|Cancellation)/i,
   'sohohouse.com': /Booking Confirmation/i,
   'airbnb.com': /Reservation (confirmed|cancel|change|altered)|receipt|refund/i,
@@ -52,13 +54,15 @@ const C9_DOMAIN_SUBJECT = {
 function c9SenderOk(address) {
   const a = String(address || '').toLowerCase();
   if (/@email-marriott\.com$|marriottbonvoy@/.test(a)) return false;
+  // Amex Travel writes from two addresses; member. and email. are promotions.
+  if (/americanexpress\.com$/.test(a)) return /@(welcome|myamextravel)\.americanexpress\.com$/.test(a);
   if (/airbnb\.com$/.test(a)) return /^(automated|express)@airbnb\.com$/.test(a);
   if (/sohohouse\.com$/.test(a)) return /^bedrooms@sohohouse\.com$/.test(a);
   if (/marriott\.com$/.test(a)) return /@res-marriott\.com$/.test(a);
   return true;
 }
 // A conversation is a candidate only when its subject looks like a booking or a change.
-const C9_SUBJECT_RE = /\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|refund|flight|cancel(led|ed|lation)?|schedule change|changed?)\b/i;
+const C9_SUBJECT_RE = /\b(itinerary|confirm(ed|ation)?|e-?ticket|ticket|trip|booking|reservation|receipt|refund|flight|cancel(led|ed|lation)?|schedule change|changed?|travel|delay(s|ed)?|updated?|rebook(ed|ing)?|advisory)\b/i;
 const C9_LOOKBACK_DAYS = 3;          // only conversations active in the last 3 days
 const C9_KEEP_DAYS = 120;            // processed-message memory
 
@@ -259,6 +263,47 @@ function c9ParseAmex(text) {
   return flights.length ? { email_kind: 'booking', flights, readBy: 'Amex parser' } : null;
 }
 
+// Amex Travel change notice (noreply@myamextravel.americanexpress.com, "Notification of Changes
+// to Your 02/01/2027 Flight"): per leg "Delta Air Lines 1166", "MON, FEB 1, 2027", the two airport
+// codes, "Departure Arrival", then times. A changed time is printed twice, the old one first; an
+// unchanged one once. The printed duration belongs to the new times, so it decides which is which:
+// when it does not fit, nothing is guessed and the AI reads the email (real notices, 10/24 and 11/21).
+const C9_AIRLINE_CODES = { 'delta air lines': 'DL', 'united airlines': 'UA', 'american airlines': 'AA', 'jetblue airways': 'B6', 'jetblue': 'B6',
+  'alaska airlines': 'AS', 'air france': 'AF', 'british airways': 'BA', 'latam airlines': 'LA', 'klm royal dutch airlines': 'KL', 'virgin atlantic': 'VS' };
+function c9LocalIso(ms, tz) {
+  const o = {};
+  for (const q of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23' }).formatToParts(new Date(ms))) o[q.type] = q.value;
+  return o.year + '-' + o.month + '-' + o.day + 'T' + o.hour + ':' + o.minute;
+}
+function c9ParseAmexChange(text) {
+  const t = String(text || '');
+  const headRe = /([A-Za-z][A-Za-z ]+?)[ \t]+(\d{1,4})\s+(?:MON|TUE|WED|THU|FRI|SAT|SUN),?\s+([A-Z]{3})\s+(\d{1,2}),?\s+(\d{4})/g;
+  const heads = [];
+  let m;
+  while ((m = headRe.exec(t))) heads.push({ at: m.index, end: headRe.lastIndex, airline: m[1].trim(), num: m[2], day: m[5] + '-' + c9Pad(c9MonthIdx(m[3]) + 1) + '-' + c9Pad(+m[4]) });
+  if (!heads.length) return null;
+  const flights = [];
+  for (let i = 0; i < heads.length; i++) {
+    const h = heads[i], seg = t.slice(h.end, i + 1 < heads.length ? heads[i + 1].at : t.length);
+    const code = C9_AIRLINE_CODES[h.airline.toLowerCase()];
+    const ports = (seg.split(/Departure/)[0].match(/\b[A-Z]{3}\b/g) || []).filter(c9Airport);
+    const dur = /Estimated Time:\s*(\d+)\s*hour\(?s?\)?(?:\s*and\s*(\d+)\s*minute)?/i.exec(seg);
+    const span = /Departure\s*\|?\s*Arrival([\s\S]*?)(?:Status:|Estimated Time)/i.exec(seg);
+    const times = span ? (span[1].match(/\d{1,2}:\d{2}\s*[AP]\.?M/gi) || []).map(c9Clock) : [];
+    if (!code || ports.length < 2 || !dur || times.length < 2 || times.length > 4 || /Status:\s*\|?\s*(cancel|unconfirmed)/i.test(seg)) return null;
+    const depTz = c9Airport(ports[0])[2], arrTz = c9Airport(ports[1])[2];
+    const ms = (+dur[1] * 60 + +(dur[2] || 0)) * 60000;
+    // [new departure, new arrival] for each way the printed times can be read.
+    const ways = times.length === 2 ? [[times[0], times[1]]] : times.length === 4 ? [[times[1], times[3]]] : [[times[0], times[2]], [times[1], times[2]]];
+    const fit = ways.map(w => ({ dep: h.day + 'T' + w[0], arr: c9LocalIso(c9WallToMs(h.day + 'T' + w[0], depTz) + ms, arrTz), clock: w[1] })).filter(x => x.arr.slice(11) === x.clock);
+    if (fit.length !== 1) return null;
+    flights.push({ airline: c9TitleCase(h.airline), flight_number: code + ' ' + h.num, operated_by: '', dep_iata: ports[0], arr_iata: ports[1],
+      dep_local: fit[0].dep, arr_local: fit[0].arr, confirmation: (/Airline Booking Reference:\s*\|?\s*([A-Z0-9]{5,8})\b/i.exec(seg) || [])[1] || '' });
+  }
+  return { email_kind: 'change', flights, stays: [], readBy: 'Amex change parser' };
+}
+
 // Delta "Trip Details" (pre-trip email): "Sunday, September 27", "ORD→LGA",
 // "CONFIRMATION # CODE", then per leg "Flight 1 of 2", "DL1390", "Boarding Closes 6:50 PM",
 // departure "7:05 PM", a duration, "Sun, Sep 27", arrival "10:33 PM", "ORD- ... LGA".
@@ -427,10 +472,11 @@ function c9ParseKnown(text, subject, from, sentIso) {
   const f = String(from || '').toLowerCase();
   // Marriott's own cancellation subject is a known layout; read it before the change/cancel guard.
   if (/@res-marriott\.com$/.test(f)) { const mm = c9ParseMarriott(text, subject); if (mm) return mm; }
-  if (/cancel|schedule change|has changed|changed/i.test(String(subject || ''))) return null;
+  if (/@myamextravel\.americanexpress\.com$/.test(f)) return c9ParseAmexChange(text);
+  if (/cancel|schedule change|change[ds]?\b|delay|update|rebook|advisory/i.test(String(subject || ''))) return null;
   if (/^bedrooms@sohohouse\.com$/.test(f)) { const so = c9ParseSoho(text); if (so) return so; }
   if (/chasetravel\.com$/.test(f)) { const ch = c9ParseChase(text); if (ch) return ch; }
-  if (/americanexpress\.com$/.test(f) || /American Express Travel/i.test(text)) { const a = c9ParseAmex(text); if (a) return Object.assign({ stays: [] }, a); }
+  if (/americanexpress\.com$/.test(f) || /American Express Travel/i.test(text)) { const a = c9ParseAmex(text); if (a) return Object.assign({ stays: [], modified: /modif/i.test(String(subject || '')) }, a); }
   if (/delta\.com$/.test(f) || /Trip Details/i.test(String(subject || ''))) { const d = c9ParseDelta(text, subject, sentIso); if (d) return Object.assign({ stays: [] }, d); }
   return null;
 }

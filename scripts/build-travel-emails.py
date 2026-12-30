@@ -35,7 +35,7 @@ EXTRACT_SCHEMA = {
     "type": "object",
     "properties": {
         "email_kind": {"type": "string", "enum": ["booking", "change", "cancellation", "other"],
-                       "description": "booking: a new or confirmed itinerary; change: a schedule or seat change to existing flights; cancellation: flights cancelled; other: anything else (marketing, statements, check-in reminders)"},
+                       "description": "booking: a new or confirmed itinerary; change: a new time, date, flight number or airport for flights already booked, a delay, or a warning they may be affected; cancellation: flights cancelled; other: anything else (marketing, statements, check-in reminders, seat, gate, meal or upgrade notices)"},
         "flights": {"type": "array", "items": {"type": "object", "properties": {
             "airline": {"type": "string"},
             "flight_number": {"type": "string", "description": "Marketing carrier code and number, e.g. DL 8741"},
@@ -58,8 +58,10 @@ EXTRACT_SCHEMA = {
 }
 EXTRACT_PROMPT = (
     "=Read this travel email (only emails the code parsers could not read reach you) and return its flights.\n"
-    "- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a schedule change to flights already booked), "
-    "cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, receipts without flights).\n"
+    "- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a new time, date, flight number or airport for flights already booked, "
+    "a delay, or a travel advisory saying they may be affected), "
+    "cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, seat, gate, meal or upgrade notices, receipts without flights).\n"
+    "- For a change, give the new times, not the old ones. When two times are printed for one departure or arrival, the first is the old one and the second is the new one.\n"
     "- flights: every flight leg in this email, in order, one entry per leg (a connection is two legs). Use the times "
     "exactly as printed, which are local to each airport. A red-eye arrives on the next day: give that date.\n"
     "- Use the marketing flight number (e.g. DL 8741) even when another airline operates it; put the operator in operated_by.\n"
@@ -128,7 +130,7 @@ def build():
                    "else, Airbnb included, by the AI fallback) become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location "
                    "\"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip or stay (merged when they overlap) is proposed, active "
                    "unticked, for Kendra to confirm. Kendra is told in #calendar.\n\nNever edits or deletes an event: "
-                   "changes and cancellations are reported. A flight already on the calendar (any source) is skipped.\n\n"
+                   "changes, delays and cancellations are reported. A flight already on the calendar (any source) is skipped, and a different time is flagged.\n\n"
                    "Logic: `scripts/build-travel-emails.py`, `n8n/code-nodes/c9-*.js` in alex-os-automations.",
         "height": 440, "width": 560}))
     N.append(node("Missive Travel Rule", "n8n-nodes-base.webhook", 2.1, [-440, -100],

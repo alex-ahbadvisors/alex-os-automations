@@ -4,12 +4,15 @@
 const plan = c9First('Plan Flights');
 const events = ((($input.first() || {}).json || {}).items || []).filter(e => e && e.status !== 'cancelled');
 const store = c9Store();
-const creates = [], skipped = [];
-// Only a booking puts flights on the calendar; a change or cancellation is reported.
-for (const f of (plan.kind === 'booking' ? (plan.flights || []) : [])) {
+const creates = [], skipped = [], moved = [], notOn = [];
+const C9_SAME_MS = 5 * 60000;          // calendar and email agree within 5 minutes
+const when = (s, e, f) => c9FmtLocal(s, f.depTz) + ' ' + f.dep + ' → ' + c9FmtLocal(e, f.arrTz) + ' ' + f.arr;
+// Only a booking puts flights on the calendar. A change is compared with the calendar and
+// reported; a cancellation is reported.
+for (const f of (plan.kind === 'booking' || plan.kind === 'change' ? (plan.flights || []) : [])) {
   const tag = (plan.key || '') + '|' + f.num;
   const re = c9FlightRe(f.num);
-  const dup = events.find(e => {
+  const dups = events.filter(e => {
     const priv = ((e.extendedProperties || {}).private) || {};
     if (priv.aosTravelMsg && priv.aosTravelMsg.split('|')[1] === f.num) {
       const st = new Date((e.start || {}).dateTime || (e.start || {}).date || 0).getTime();
@@ -19,7 +22,16 @@ for (const f of (plan.kind === 'booking' ? (plan.flights || []) : [])) {
     const st = new Date((e.start || {}).dateTime || (e.start || {}).date || 0).getTime();
     return Math.abs(st - f.s) < 36 * 3600000;
   });
-  if (dup) { skipped.push({ num: f.num, why: 'already on the calendar ("' + String(dup.summary || '').slice(0, 60) + '")' }); continue; }
+  if (dups.length) {
+    // An event with no clock time (all-day) can't be compared.
+    const timed = dups.filter(e => (e.start || {}).dateTime && (e.end || {}).dateTime)
+      .map(e => ({ s: new Date(e.start.dateTime).getTime(), e: new Date(e.end.dateTime).getTime() }));
+    const agrees = !timed.length || timed.some(t => Math.abs(t.s - f.s) < C9_SAME_MS && Math.abs(t.e - f.e) < C9_SAME_MS);
+    if (agrees) skipped.push({ num: f.num, why: 'already on the calendar ("' + String(dups[0].summary || '').slice(0, 60) + '")' + (plan.kind === 'change' ? (timed.length ? ', with the time this email gives: ' : ', all day, so check the time: ') + when(f.s, f.e, f) : '') });
+    else moved.push({ num: f.num, calendar: when(timed[0].s, timed[0].e, f), email: when(f.s, f.e, f) });
+    continue;
+  }
+  if (plan.kind === 'change') { notOn.push({ num: f.num, email: when(f.s, f.e, f) }); continue; }
   const desc = [((f.airline ? f.airline + ' ' : '') + f.num + (f.operatedBy ? ', operated by ' + f.operatedBy : '')) + '.',
     f.dep + (f.depTerminal ? ' Terminal ' + f.depTerminal : '') + ' ' + c9FmtLocal(f.s, f.depTz) + ' to ' +
       f.arr + (f.arrTerminal ? ' Terminal ' + f.arrTerminal : '') + ' ' + c9FmtLocal(f.e, f.arrTz) + ' (local times).',
@@ -43,7 +55,7 @@ store.c9Proposed = store.c9Proposed || {};
 const writes = [], awayNotes = [];
 const props = [];
 const t = plan.trip;
-if (plan.kind === 'booking' && t && !t.home && (creates.length || skipped.length)) {
+if (plan.kind === 'booking' && t && !t.home && (creates.length || skipped.length || moved.length)) {
   props.push({ label: 'Trip', place: t.city, first: t.first, last: t.last, tz: t.tz, oneWay: t.oneWay,
     detail: 'from ' + (plan.flights || []).map(f => f.num + ' ' + f.dep + '-' + f.arr).join(', ') });
 }
@@ -92,5 +104,5 @@ if (plan.stayKind === 'cancellation') {
 const away = writes.length ? writes : null, awayNote = awayNotes.join(' ');
 const say = plan.kind !== 'other' || (plan.flights || []).length > 0 || (plan.unreadable || []).length > 0 ||
   plan.stayKind === 'cancellation' || writes.length > 0 || awayNotes.length > 0;
-return [{ json: { kind: plan.kind, creates, skipped, unreadable: plan.unreadable || [], mentioned: plan.mentioned || [],
+return [{ json: { kind: plan.kind, creates, skipped, moved, notOn, modified: !!plan.modified, unreadable: plan.unreadable || [], mentioned: plan.mentioned || [],
   away, awayNote, say, stayKind: plan.stayKind, stays: plan.stays || [], subject: plan.subject, url: plan.url, key: plan.key } }];

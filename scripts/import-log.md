@@ -492,7 +492,14 @@
   3. **From Missive Rule?** chooses the path. Pick New Messages applies the same subject and sender checks to both, and a rule run needs a known sender domain and a plain conversation id.
   4. Handled messages are remembered by message id as well as conversation activity, so the catch-up never repeats an email the rule handled.
   5. Overlapping runs: two emails for one flight arriving together (Amex and Delta) now run side by side. Each flight's event id comes from its number, airport and day, so Google refuses the second (409) and C9 reports it as skipped. Any other calendar error stops the run: S8 alerts, the email is not marked done and the catch-up retries it.
+  6. Changes (Alex, 12/29: "What happens if the flight changes or gets canceled by an airline?"). C9 still never edits an event; Kendra is told.
+     - A flight on the calendar at another time (5 minutes or more, start or end) is flagged with both times, whether the email calls itself a booking or a change. Before, it was reported as "already on the calendar".
+     - A change or cancellation that names no flight still posts, with the email link. A change to a flight not on the calendar says so and is not added.
+     - Subject words added: travel, delay, update, rebook, advisory.
+     - Amex Travel change notices (`noreply@myamextravel.americanexpress.com`) are read by code. They print the old time then the new one; the printed duration confirms which is new, and anything that does not fit goes to the AI. Checked against the text of three real notices (10/24 twice, 11/21).
+     - "Modification confirmed" itineraries add their flights and say the old ones were not removed.
+     - Amex is read only from `welcome.` and `myamextravel.`, and only for trip, flight or itinerary subjects. Card mail and promotions are dropped, in the rule and in C9.
 - **Known limits**: two different trips arriving within seconds could propose the same Away row number, and the later one would win. If an event C9 made is deleted by hand, C9 can't add that same flight again and says so.
-- **Validator**: PASS. **Tests**: `test_travel_emails.py` 105/0, `test_calendar_rules.py` 1800/0, `test_calendar_mirror.py` 55/0.
-- **Not verified here**: the live Missive payload for this rule (field names are those C6, F1 and H1 read, plus `latest_message`, with a fallback to the conversation), and Google's 409 text through the HTTP node.
+- **Validator**: PASS. **Tests**: `test_travel_emails.py` 127/0, `test_calendar_rules.py` 1800/0, `test_calendar_mirror.py` 55/0.
+- **Not verified here**: the Amex change notice's raw HTML (only its text was read, so a different layout would fall back to the AI), the live Missive payload for this rule (field names are those C6, F1 and H1 read, plus `latest_message`, with a fallback to the conversation), and Google's 409 text through the HTTP node.
 - **Go-live** (Alex): import over the draft `gLW1bPw3Ts5WyFHU`; check the webhook Path above; Error workflow = [S8]; Publish; then switch on rule 127 in Missive.

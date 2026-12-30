@@ -202,7 +202,7 @@ def test_change_cancel_other():
     check(not d["creates"] and d["away"] is None and "DL 9101 was cancelled" in rep["text"] and "never edits or deletes" in rep["text"],
           "cancellation: nothing written, Kendra told to check the calendar", rep["text"])
     _, d, rep, _ = pipeline(w, "change", [leg("DL 9101", "JFK", "CDG", "2027-03-10T19:30", "2027-03-11T08:55")])
-    check(not d["creates"] and "DL 9101 changed" in rep["text"], "schedule change: nothing written, Kendra told", rep["text"])
+    check(not d["creates"] and "change, delay or warning for DL 9101" in rep["text"], "schedule change: nothing written, Kendra told", rep["text"])
     _, d, rep, _ = pipeline(w, "other", [])
     check(not d["creates"] and rep["say"] is False, "a non-flight email (card statement, marketing) posts nothing")
 
@@ -315,6 +315,94 @@ def test_missive_rule_start():
     msgs["messages"].append(dict(msgs["messages"][0], id="msg-2", subject="Schedule change", delivered_at=NOW // 1000))
     bi, _ = run(code_of(w, "Build Extraction Input"), nodes=item, inp=[msgs], static=st)
     check(bi[0]["messageId"] == "msg-2" and bi[0]["alreadyDone"] is False, "a later email in the thread is still read")
+
+
+def ev(num, start, end, summary=None):
+    return {"summary": summary or "Flight to Paris (" + num + ")", "status": "confirmed", "start": {"dateTime": start}, "end": {"dateTime": end}}
+
+
+def test_changes_flagged():
+    w = wf()
+    new = [leg("DL 9101", "JFK", "CDG", "2027-03-10T21:10", "2027-03-11T10:35")]
+    old = ev("DL 9101", "2027-03-10T18:30:00-05:00", "2027-03-11T07:55:00+01:00")
+    same = ev("DL 9101", "2027-03-10T21:10:00-05:00", "2027-03-11T10:35:00+01:00")
+    for kind in ("booking", "change"):
+        _, d, rep, _ = pipeline(w, kind, new, events=[old])
+        check(not d["creates"] and len(d["moved"]) == 1 and not d["skipped"] and "different time for DL 9101" in rep["text"]
+              and "6:30 PM" in rep["text"] and "9:10 PM" in rep["text"] and "already on the calendar" not in rep["text"],
+              kind + ": a new time for a flight on the calendar is flagged with both times, never 'already on the calendar'", rep["text"])
+    _, d, rep, _ = pipeline(w, "booking", new, events=[same])
+    check(not d["moved"] and "already on the calendar" in rep["text"], "the same time is still just skipped", rep["text"])
+    _, d, rep, _ = pipeline(w, "booking", new, events=[old, same])
+    check(not d["moved"] and len(d["skipped"]) == 1, "two copies on the calendar: one with the right time is enough")
+    allday = {"summary": "DL 9101", "status": "confirmed", "start": {"date": "2027-03-10"}, "end": {"date": "2027-03-11"}}
+    _, d, _, _ = pipeline(w, "booking", new, events=[allday])
+    check(not d["moved"] and not d["creates"], "an all-day event has no time to compare")
+    _, d, rep, _ = pipeline(w, "change", [leg("DL 9333", "JFK", "CDG", "2027-03-10T21:10", "2027-03-11T10:35")])
+    check(not d["creates"] and not d["away"] and "DL 9333 is not on the calendar" in rep["text"], "change to a new flight number: not added, Kendra told to add it", rep["text"])
+    for kind, words in (("change", "reports a change, delay or warning"), ("cancellation", "reports a cancellation")):
+        _, d, rep, _ = pipeline(w, kind, [])
+        check(rep["say"] and words in rep["text"] and "could not tell for which" in rep["text"] and "conv-test-1" in rep["text"],
+              kind + " with no flight number still posts, with the email link", rep["text"])
+    ai = {"output": {"email_kind": "cancellation", "flights": [], "stays": [{"hotel": "Sunny Test Flat", "check_in": "2027-06-13", "check_out": "2027-06-20", "city": "Cannes", "country": "France"}]}}
+    _, _, rep = decide_for(w, ai, "Reservation cancelled")
+    check("Sunny Test Flat" in rep["text"] and "could not tell" not in rep["text"], "a cancelled stay keeps its own line only", rep["text"])
+    pick = code_of(w, "Pick New Messages")
+    go = lambda s, a="noreply@t.delta.com": len(run(pick, nodes={"Missive Travel Rule": hook(subject=s, sender=a)})[0])
+    check(all(go(s) == 1 for s in ("Important information about your upcoming travel", "Winter storm travel advisory", "Your departure is delayed",
+                                   "Update from Delta", "You have been rebooked")), "vaguer change subjects are read")
+    check(go("Update your account details", "alerts@welcome.americanexpress.com") == 0 and go("Alexander, explore your next trip", "americanexpress@member.americanexpress.com") == 0
+          and go("Merchant credit/refund was issued", "americanexpress@welcome.americanexpress.com") == 0
+          and all(go(s, a) == 1 for s, a in (("Confirmed: your trip to Lisbon", "AmericanExpress@welcome.americanexpress.com"),
+                                             ("Modification confirmed: your trip to Lisbon", "AmericanExpress@welcome.americanexpress.com"),
+                                             ("Notification of Changes to Your 03/04/2027 Flight", "noreply@myamextravel.americanexpress.com"))),
+          "Amex: trip and flight mail from its two travel addresses is read, card mail and promotions are not")
+    _, pk = run_build_and_parse(w, "<p>x</p>", "Updated: your trip", "x@welcome.americanexpress.com", 1798500000)
+    check(pk["parsed"] is False, "an update goes to the AI, which can tell a change from a booking")
+
+
+def amex_change_html(legs):
+    out = "<p>American ExpressTravel has received notification that there has been a change to your upcoming flight.</p><ul><li>Minor time change</li></ul>"
+    for L in legs:
+        cell = lambda ts: "<br>".join(ts)
+        out += ("<table><tr><td>%s</td></tr></table><table><tr><td><img></td><td>%s<br>%s</td></tr></table><p>Schedule Change Information</p>"
+                "<table><tr><td>%s</td><td><img></td><td>%s</td></tr><tr><td>Airport A<br>United States<br>TERMINAL 4</td><td>Airport B<br>TERMINAL A</td></tr>"
+                "<tr><td>Departure</td><td>Arrival</td></tr><tr><td>%s</td><td>%s</td></tr></table><p>Status: Confirmed</p><p>Airline Booking Reference: TQ8ZWX</p>"
+                "<p>Class: Economy</p><p>Estimated Time: %s Non-stop</p>") % (L[0], L[1], L[2], L[3], L[4], cell(L[5]), cell(L[6]), L[7])
+    return out
+
+
+def test_amex_change_notice():
+    w = wf()
+    subj, who = "Notification of Changes to Your 03/01/2027 Flight", "noreply@myamextravel.americanexpress.com"
+    legs = [("Monday, 01 March 2027", "Delta Air Lines 9166", "MON, MAR 1, 2027", "JFK", "SAT", ["8:30 AM", "8:35 AM"], ["12:12 PM", "12:17 PM"], "4 hour(s) and 42 minute(s)"),
+            ("Thursday, 04 March 2027", "Delta Air Lines 9167", "THU, MAR 4, 2027", "JFK", "LAS", ["4:59 PM"], ["7:47 PM", "7:46 PM"], "5 hour(s) and 47 minute(s)")]
+    _, pk = run_build_and_parse(w, amex_change_html(legs), subj, who, 1798500000)
+    f = pk.get("flights") or [{}, {}]
+    check(pk.get("readBy") == "Amex change parser" and pk["email_kind"] == "change" and len(f) == 2, "Amex change notice is read by code", json.dumps(pk)[:300])
+    check(f[0].get("flight_number") == "DL 9166" and f[0]["dep_local"] == "2027-03-01T08:35" and f[0]["arr_local"] == "2027-03-01T12:17" and f[0]["confirmation"] == "TQ8ZWX",
+          "both times changed: the second of each pair is the new one", json.dumps(f[0]))
+    check(f[1].get("dep_local") == "2027-03-04T16:59" and f[1].get("arr_local") == "2027-03-04T19:46", "only the arrival changed: the duration decides", json.dumps(f[1]))
+    one = lambda L: run_build_and_parse(w, amex_change_html([L]), subj, who, 1798500000)[1]
+    dep = one(legs[1][:5] + (["4:49 PM", "4:59 PM"], ["7:46 PM"], legs[1][7]))
+    check(dep["flights"][0]["dep_local"] == "2027-03-04T16:59", "only the departure changed: the duration decides", json.dumps(dep)[:300])
+    red = one(("x", "Delta Air Lines 9168", "THU, MAR 4, 2027", "LAS", "JFK", ["9:30 PM", "9:45 PM"], ["5:30 AM", "5:44 AM"], "4 hour(s) and 59 minute(s)"))
+    check(red["flights"][0]["arr_local"] == "2027-03-05T05:44", "a red-eye lands the next day", json.dumps(red)[:300])
+    check(one(legs[0][:7] + ("9 hour(s) and 1 minute(s)",))["parsed"] is False, "a duration that does not fit goes to the AI, never a guess")
+    check(one(("x", "Some Regional Air 12") + legs[0][2:])["parsed"] is False, "an unknown airline goes to the AI")
+    plan, _ = run(code_of(w, "Plan Flights"), nodes={"Build Extraction Input": [{"key": "k", "subject": subj, "url": "u", "text": ""}], "Parse Known Formats": [pk]}, inp=[pk])
+    stale = {"summary": "Flight to San Antonio (DL 9166)", "status": "confirmed", "start": {"dateTime": "2027-03-01T08:30:00-05:00"}, "end": {"dateTime": "2027-03-01T13:12:00-05:00"}}
+    good = {"summary": "DL 9167", "status": "confirmed", "start": {"dateTime": "2027-03-04T16:59:00-05:00"}, "end": {"dateTime": "2027-03-04T22:46:00-05:00"}}
+    dec, _ = run(code_of(w, "Decide"), nodes={"Plan Flights": plan, "Read Away Tab": [{"values": [AWAY_HEAD]}]}, inp=[{"items": [stale, good]}])
+    rep, _ = run(code_of(w, "Report"), nodes={"Decide": dec}, inp=[dec[0]])
+    check("different time for DL 9166" in rep[0]["text"] and "8:30 AM JFK" in rep[0]["text"] and "8:35 AM JFK" in rep[0]["text"]
+          and "with the time this email gives" in rep[0]["text"], "a 5-minute change is flagged; an unchanged leg shows the time that was checked", rep[0]["text"])
+    _, pk = run_build_and_parse(w, amex_html([AMEX_OUT]), "Modification confirmed: your trip to Lisbon", "AmericanExpress@welcome.americanexpress.com", 1795000000)
+    _, d, rep = decide_for(w, pk, "Modification confirmed: your trip to Lisbon")
+    check(len(d["creates"]) == 1 and "replaces an earlier one" in rep["text"], "a modified itinerary adds its flights and says the old ones stay", rep["text"])
+    _, pk = run_build_and_parse(w, amex_html([AMEX_OUT]), "Confirmed: your trip to Lisbon", "AmericanExpress@welcome.americanexpress.com", 1795000000)
+    _, d, rep = decide_for(w, pk, "Confirmed: your trip to Lisbon")
+    check("replaces an earlier" not in rep["text"], "a plain confirmation does not")
 
 
 def test_overlapping_runs():
@@ -595,7 +683,7 @@ def test_structure():
 
 def main():
     for t in (test_round_trip, test_one_way_connection_redeye, test_unknown_and_unreadable, test_duplicates_and_cover,
-              test_change_cancel_other, test_pick_and_done, test_missive_rule_start, test_overlapping_runs, test_amex_parser, test_delta_parser, test_ai_only_as_fallback,
+              test_change_cancel_other, test_pick_and_done, test_missive_rule_start, test_changes_flagged, test_amex_change_notice, test_overlapping_runs, test_amex_parser, test_delta_parser, test_ai_only_as_fallback,
               test_chase, test_marriott, test_soho_and_airbnb, test_stays_merge_and_ny, test_structure):
         try:
             t()
