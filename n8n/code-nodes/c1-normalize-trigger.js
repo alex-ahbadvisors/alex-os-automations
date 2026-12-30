@@ -6,6 +6,7 @@ for (const it of $input.all()) {
   const ev = it.json || {};
   if (!ev.id || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || !crIsLive(ev)) continue;
   if (Array.isArray(ev.recurrence) && ev.recurrence.length) continue;
+  if (crBulkTouched(ev)) continue;   // C2's "Check upcoming meetings" run touched it, nobody changed it
   triggerEvents.push(ev);
 }
 let minS = Infinity, maxE = -Infinity;

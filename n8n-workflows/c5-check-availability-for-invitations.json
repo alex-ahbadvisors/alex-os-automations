@@ -380,7 +380,7 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"notification\": {\n      \"title\": \"Scheduling - Not an invite\",\n      \"body\": \"Not an event/meeting invite\"\n    },\n    \"markdown\": \"Not an event/meeting invite we need to confirm\"\n  }\n}",
+        "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"organization\": \"c7be17b4-c416-4d3a-b20d-62a89a261016\",\n    \"team\": \"62883701-3030-4bdf-8968-d4565073d1e4\",\n    \"add_to_team_inbox\": true,\n    \"remove_shared_labels\": [\"0e8d8577-ffa9-4972-849a-e55dc5c7da7b\"],\n    \"notification\": {\n      \"title\": \"Scheduling - Not an invite\",\n      \"body\": \"Not an event/meeting invite\"\n    },\n    \"markdown\": \"Not an event/meeting invite we need to confirm\"\n  }\n}",
         "options": {}
       },
       "id": "5abf1f83-c5e5-4645-bd39-70dc84fc2816",
@@ -389,58 +389,6 @@
       "typeVersion": 4.3,
       "position": [
         2272,
-        1344
-      ],
-      "credentials": {
-        "httpBearerAuth": {
-          "id": "naMGpImlvunQE8Zi",
-          "name": "Missive"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $('Flatten Messages').item.json.conversationId }}/labels",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"conversation\": {\n    \"remove_shared_labels\": [\"0e8d8577-ffa9-4972-849a-e55dc5c7da7b\"]\n  }\n}",
-        "options": {}
-      },
-      "id": "28a69808-a7c5-4721-8ed6-fb4a19a94e7c",
-      "name": "Remove Confirm-Attendance Label",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
-      "position": [
-        2560,
-        1344
-      ],
-      "credentials": {
-        "httpBearerAuth": {
-          "id": "naMGpImlvunQE8Zi",
-          "name": "Missive"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $('Flatten Messages').item.json.conversationId }}/team",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"conversation\": {\n    \"team\": \"62883701-3030-4bdf-8968-d4565073d1e4\",\n    \"organization\": \"\"\n  }\n}",
-        "options": {}
-      },
-      "id": "a0c64396-3f79-4aa4-a40b-2a98df505360",
-      "name": "Move To Team Inbox",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
-      "position": [
-        2784,
         1344
       ],
       "credentials": {
@@ -480,7 +428,7 @@
     },
     {
       "parameters": {
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/comments?limit=10",
+        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/posts?limit=10",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "options": {}
@@ -513,7 +461,7 @@
           "conditions": [
             {
               "id": "b2b00000-0000-4000-8000-0000000006a1",
-              "leftValue": "={{ (($json.comments || []).some(c => (c.body || '').includes('_Checked '))) ? 'dup' : 'new' }}",
+              "leftValue": "={{ ([].concat($json.posts || [], $json.comments || []).some(p => String(p.markdown || p.text || p.body || '').includes('_Checked '))) ? 'dup' : 'new' }}",
               "rightValue": "new",
               "operator": {
                 "type": "string",
@@ -702,28 +650,6 @@
         [
           {
             "node": "Check Conflict (Code)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Post Not-An-Invite Comment": {
-      "main": [
-        [
-          {
-            "node": "Remove Confirm-Attendance Label",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Remove Confirm-Attendance Label": {
-      "main": [
-        [
-          {
-            "node": "Move To Team Inbox",
             "type": "main",
             "index": 0
           }

@@ -663,7 +663,9 @@ def test_structure():
     check(not any("delete" in json.dumps(n["parameters"]).lower() and n["type"].endswith("httpRequest") for n in w["nodes"])
           and by["Create Flight Event"]["parameters"]["method"] == "POST" and "sendUpdates=none" in by["Create Flight Event"]["parameters"]["url"],
           "C9 never deletes; creates without notifications")
-    check("aosAgent" not in json.dumps(w) and "aosBufferOwner" not in json.dumps(w), "never tags events as holds or C2 buffers")
+    src = json.dumps(w)
+    check("aosAgent" not in src and src.count("aosBufferOwner") == 1 and "if (priv.aosBufferOwner ||" in src,
+          "never tags events as holds or C2 buffers (it only reads the buffer tag, to skip buffers)")
     for n in w["nodes"]:
         if n["type"] == "n8n-nodes-base.code":
             p = subprocess.run(["node", "-e", "new Function(require('fs').readFileSync(0,'utf8'))"], input=n["parameters"]["jsCode"], capture_output=True, text=True)
@@ -681,8 +683,30 @@ def test_structure():
     check(r.returncode == 0 and strip(built) == strip(w), "committed C9 matches a fresh build")
 
 
+def test_golive_2026_12_30():
+    """An unread Away tab, C2's buffers and connections."""
+    w = wf()
+    legs = [leg("DL 9101", "JFK", "CDG", "2027-03-10T18:30", "2027-03-11T07:55"), leg("DL 9102", "CDG", "JFK", "2027-03-20T10:30", "2027-03-20T12:45")]
+    plan, _, _, _ = pipeline(w, "booking", legs)
+    for label, read in (("an error", {"error": {"message": "quota"}}), ("no values", {}), ("no header", {"values": [["", ""]]})):
+        dec, _ = run(code_of(w, "Decide"), nodes={"Plan Flights": [plan], "Read Away Tab": [read]}, inp=[{"items": []}])
+        check(not dec[0]["away"] and "could not read the Away tab" in dec[0]["awayNote"] and len(dec[0]["creates"]) == 2,
+              "Away tab not read (%s): no row written, Kendra told, flights still added" % label, json.dumps(dec[0])[:300])
+    buf = {"summary": "Buffer: Flight to Paris (DL 9101) (75 to JFK + 150 at airport)", "status": "confirmed",
+           "start": {"dateTime": "2027-03-10T14:45:00-05:00"}, "end": {"dateTime": "2027-03-10T18:30:00-05:00"}}
+    for b in (buf, dict(buf, summary="DL 9101 travel", extendedProperties={"private": {"aosBufferOwner": "c2-calendar-buffers"}})):
+        _, d, _, _ = pipeline(w, "booking", legs[:1], events=[b])
+        check(len(d["creates"]) == 1 and not d["moved"], "a C2 buffer is not taken for the flight", json.dumps(d["skipped"]))
+    _, d, _, _ = pipeline(w, "booking", [leg("AF 9001", "JFK", "CDG", "2027-06-10T18:00", "2027-06-11T07:30"),
+                                         leg("AF 9002", "CDG", "ATH", "2027-06-11T10:00", "2027-06-11T14:15", arr_tz="Europe/Athens"),
+                                         leg("DL 9003", "ATH", "JFK", "2027-06-18T11:00", "2027-06-18T15:00", dep_tz="Europe/Athens")])
+    v = d["away"]["values"]
+    check(v[1:3] == ["2027-06-11", "2027-06-18"] and v[4] == "Europe/Athens" and "Paris" not in v[0],
+          "a connection within a day is not the destination", json.dumps(v))
+
+
 def main():
-    for t in (test_round_trip, test_one_way_connection_redeye, test_unknown_and_unreadable, test_duplicates_and_cover,
+    for t in (test_golive_2026_12_30, test_round_trip, test_one_way_connection_redeye, test_unknown_and_unreadable, test_duplicates_and_cover,
               test_change_cancel_other, test_pick_and_done, test_missive_rule_start, test_changes_flagged, test_amex_change_notice, test_overlapping_runs, test_amex_parser, test_delta_parser, test_ai_only_as_fallback,
               test_chase, test_marriott, test_soho_and_airbnb, test_stays_merge_and_ny, test_structure):
         try:

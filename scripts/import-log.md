@@ -503,3 +503,17 @@
 - **Validator**: PASS. **Tests**: `test_travel_emails.py` 127/0, `test_calendar_rules.py` 1800/0, `test_calendar_mirror.py` 55/0.
 - **Not verified here**: the Amex change notice's raw HTML (only its text was read, so a different layout would fall back to the AI), the live Missive payload for this rule (field names are those C6, F1 and H1 read, plus `latest_message`, with a fallback to the conversation), and Google's 409 text through the HTTP node.
 - **Go-live** (Alex): import over the draft `gLW1bPw3Ts5WyFHU`; check the webhook Path above; Error workflow = [S8]; Publish; then switch on rule 040 in Missive.
+
+## Calendar go-live fixes: [C1], [C2], [C3], [C5], [C6], [C7], [C8], [C9] — 2026-12-30
+
+- **Why**: Alex, 12/30: "would love to have calendar sooner". The new C2 was run on this Mac over the real calendar for 1/1 to 1/22: 47 buffers on 38 meetings (63 before these fixes).
+- **[C2]** `c2-calendar-buffers.json`: holds (`hold_title_prefixes`) get no buffer; a block of Alex's own no longer shortens airport time; meetings that start or end together share one buffer. New form **Check Upcoming Meetings** (path `b5d0c2a7-3e41-4c69-9f7a-c2upcoming0001`): in dry run it posts the full list to approve, live it adds the buffers existing meetings lack. Ten requests a second.
+- **[C3]**: two tasks on one event are counted over every task read, so an already-synced type is never overwritten or cleared.
+- **[C5], [C6]**: the "not an invite" / "not scheduling" post removes the label and moves the thread to AHB Whole Team. The two calls to `/labels` and `/team` (404, runs 99121 and 100110) are removed. C5 looks for its `_Checked` note among posts, where it writes it.
+- **[C7]**: Reclaim Travel blocks, all-day events and "P: ALEX TIME" never conflict; both Code nodes read the hold words from the sheet.
+- **[C1], [C7]** skip a meeting only touched by C2's form run (`aosBufferBulk`, 10 minutes).
+- **[C8]** reports an active Away row missing from the tab. **[C9]**: an unread Away tab writes nothing and says so; a C2 buffer is not the flight; a connection within 24 hours is not the destination.
+- C2 and C3 posts that need a person now mention Kendra.
+- **Tests**: `test_calendar_rules.py`, `test_calendar_mirror.py` 58/0, `test_travel_emails.py` 133/0. The new calendar checks were also run against main's workflows: 24 of 34 failed there. `test_validate_node_versions.py` has two failures that main has too.
+- **Not verified here**: the Missive post against a live thread, and the form run inside n8n.
+- **Go-live** (Alex): import C1, C7, C9, C8, C3, C5, C6, then C2, each over its live workflow; Error workflow = [S8]; Publish. C2 stays in dry run until the list is approved, then `Calendar_Buffers_Dry_Run` = `false` and the form once more.

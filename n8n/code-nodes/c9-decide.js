@@ -14,6 +14,8 @@ for (const f of (plan.kind === 'booking' || plan.kind === 'change' ? (plan.fligh
   const re = c9FlightRe(f.num);
   const dups = events.filter(e => {
     const priv = ((e.extendedProperties || {}).private) || {};
+    // 2026-12-30: C2's buffer carries the flight's title; it is not the flight.
+    if (priv.aosBufferOwner || /^\s*buffer:/i.test(String(e.summary || ''))) return false;
     if (priv.aosTravelMsg && priv.aosTravelMsg.split('|')[1] === f.num) {
       const st = new Date((e.start || {}).dateTime || (e.start || {}).date || 0).getTime();
       return Math.abs(st - f.s) < 36 * 3600000;
@@ -67,6 +69,11 @@ if (plan.stayKind === 'booking') {
     if (same) { same.first = same.first < s.first ? same.first : s.first; same.last = same.last > s.last ? same.last : s.last; same.detail += '; stay ' + det; same.oneWay = false; continue; }
     props.push({ label: 'Stay', place: s.hotel, first: s.first, last: s.last, tz: s.tz, detail: 'stay ' + det });
   }
+}
+if (!sheet.ok && props.length) {
+  awayNotes.push('C9 could not read the Away tab, so it proposed no row for ' +
+    props.map(p => p.place + ' ' + c9Md(p.first) + '–' + c9Md(p.last)).join(', ') + '. Please add it by hand.');
+  props.length = 0;
 }
 let nextRow = Math.max(sheet.nextRow, store.c9LastRow && Date.now() - (store.c9LastRow.at || 0) < 15 * 60000 ? store.c9LastRow.row + 1 : 0);
 const span = p => c9Md(p.first) + '–' + c9Md(p.last);

@@ -78,6 +78,19 @@ function optionOf(field) {
   return byId || byIdx || { id: String(v), name: '' };
 }
 
+// 2026-12-30: which tasks name each event, counted over every task read. Counting only
+// the planned ones missed a pair whose first task was already synced (skipped below as
+// done), and the second task then overwrote or cleared the type.
+const tasksPerEvent = {}, typedPerEvent = {};
+for (const t of tasks) {
+  const f = (Array.isArray((t || {}).custom_fields) ? t.custom_fields : []).find(x => x && x.id === GCAL_ID_FIELD);
+  const g = String((f && f.value) || '').trim();
+  if (!g) continue;
+  tasksPerEvent[g] = (tasksPerEvent[g] || 0) + 1;
+  const ty = t.custom_fields.find(x => x && x.id === fieldId);
+  if (ty && optionOf(ty)) typedPerEvent[g] = true;
+}
+
 const out = [];
 for (const t of tasks) {
   try {
@@ -123,10 +136,16 @@ for (const t of tasks) {
   }
 }
 // Two agenda tasks naming one event: write neither, tell Kendra.
-const byEvent = {};
-for (const x of out) if (!x.problem && x.gcalId) (byEvent[x.gcalId] = byEvent[x.gcalId] || []).push(x);
-for (const g of Object.keys(byEvent)) {
-  if (byEvent[g].length < 2) continue;
-  for (const x of byEvent[g]) { x.problem = 'two agenda tasks point at the same calendar event'; x.ruleId = ''; }
-}
-return out.map(j => ({ json: j }));
+// When the type is empty on all of them they agree, so the first one stands for the rest.
+const emptyPair = {};
+const plan = out.filter(x => {
+  if (x.problem || !x.gcalId || (tasksPerEvent[x.gcalId] || 0) < 2) return true;
+  if (!typedPerEvent[x.gcalId]) {
+    if (emptyPair[x.gcalId]) return false;
+    emptyPair[x.gcalId] = true;
+    return true;
+  }
+  x.problem = 'two agenda tasks point at the same calendar event'; x.ruleId = '';
+  return true;
+});
+return plan.map(j => ({ json: j }));

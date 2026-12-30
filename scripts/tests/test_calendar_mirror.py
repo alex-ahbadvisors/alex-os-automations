@@ -256,8 +256,26 @@ def test_structure():
           "committed C8 matches a refresh from c8-mirror-lib.js (ignoring what S1's backup adds)", r.stderr[-300:])
 
 
+def test_missing_away_row():
+    """2026-12-30: an active Away row deleted or renamed on the tab keeps running in n8n, so C8 says so."""
+    w = wf()
+    row = lambda n, a, e, act: {"id": 1, "name": n, "start_date": a, "end_date": e, "kind": "off", "timezone": "", "work_start": "",
+                                "work_end": "", "hours_in": "", "active": act, "notes": ""}
+    keep = row("Kept", "2099-01-01", "2099-01-05", "true")
+    table = [keep, row("Deleted trip", "2099-02-01", "2099-02-05", "true"), row("Switched off", "2099-03-01", "2099-03-02", "false"),
+             row("Long over", "2020-01-01", "2020-01-05", "true")]
+    code = code_of(w, "Mirror Report").split("// ===== end c8-mirror-lib =====")[0] + "\nreturn [{ json: AWAY_PLAN() }];"
+    for label, tab in (("one row gone", [dict(keep, row_number=2)]), ("every row gone", [])):
+        out, _ = run(code, base_nodes(**{"Read Away Tab": tab, "Get Away": table}))
+        said = " ".join(out[0]["problems"])
+        check("Deleted trip" in said and "no longer on the tab" in said and "Switched off" not in said and "Long over" not in said,
+              "a missing active Away row is reported, others are not (%s)" % label, said)
+    out, _ = run(code, base_nodes(**{"Read Away Tab": [{"error": "quota"}], "Get Away": table}))
+    check(not out[0]["problems"] and "could not be read" in out[0]["skipped"], "an unreadable tab is not mistaken for deleted rows", json.dumps(out))
+
+
 def main():
-    for t in (test_plans, test_report, test_seed, test_structure):
+    for t in (test_plans, test_missing_away_row, test_report, test_seed, test_structure):
         try:
             t()
         except Exception as e:

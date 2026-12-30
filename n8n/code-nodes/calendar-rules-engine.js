@@ -11,6 +11,11 @@ const CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const CR_BUFFER_OWNER = 'c2-calendar-buffers';
 const CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way
 const CR_DEFAULT_PRIORITY = 4;    // unclassified meetings
+// 2026-12-30: Alex's own holds (the settings sheet's hold_title_prefixes, or an
+// agent-made block) get no buffers, even with Kendra invited. C7 uses the same list.
+const CR_HOLD_PREFIXES = (typeof csList === 'function')
+  ? csList('hold_title_prefixes', null, 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:')
+  : ['a:', 'content:', 'w: work block', 'work block', 'alex time', 'buffer:'];
 const CR_MIN_BUFFER_MIN = (typeof csNum === 'function') ? csNum('min_buffer_min', null, 5, 0, 240) : 5;      // a trimmed buffer shorter than this is skipped
 // v2 (2026-12-25): every address Alex is invited under counts as Alex, never
 // as a guest (alexander.brownstein@mastercard.com: the MCM client invites).
@@ -636,6 +641,25 @@ function crIsLive(ev) {
   return true;
 }
 
+// 2026-12-30: C2's form "Check upcoming meetings" writes to many meetings at once. The
+// meeting carries the time of that run (aosBufferBulk); an update within 10 minutes of
+// it is C2's own, so C1 and C7 do not treat the meeting as changed.
+function crBulkTouched(ev) {
+  const b = Date.parse(crPriv(ev || {}).aosBufferBulk || ''), u = Date.parse((ev && ev.updated) || '');
+  return isFinite(b) && isFinite(u) && u >= b && u - b < 10 * 60000;
+}
+
+// A hold: tagged by an agent, or its title starts with a hold prefix, with or
+// without a one-letter lead ("P: ALEX TIME"). A type picked by hand wins.
+function crIsHold(ev) {
+  const p = crPriv(ev || {});
+  if (p.aosMeetingType) return false;
+  if (p.aosAgent) return true;
+  const t = String((ev && ev.summary) || '').trim().toLowerCase();
+  const bare = t.replace(/^[a-z]:\s*/, '');
+  return CR_HOLD_PREFIXES.some(x => t.startsWith(x) || bare.startsWith(x));
+}
+
 function crYields(rule) { return !!rule && rule.priority >= CR_YIELD_PRIORITY; }
 
 // Events that matter to the rules: live, not ours, not Reclaim's, one copy each.
@@ -853,7 +877,7 @@ function crBriefLine(vs) {
 // Returns { rule, kind, before: { min, label }, after: { min, label }, notes }.
 function crBufferNeeds(ev, rules) {
   const none = { rule: null, kind: 'none', before: { min: 0, label: '' }, after: { min: 0, label: '' }, notes: [] };
-  if (!ev || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || !crIsLive(ev) || crIsSpecialEventType(ev)) return none;
+  if (!ev || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || crIsHold(ev) || !crIsLive(ev) || crIsSpecialEventType(ev)) return none;
   const rule = crClassify(ev, rules);
   if (rule && crYields(rule)) return Object.assign(none, { rule });
   if (rule && rule.strict && rule.before === 0 && rule.after === 0) return Object.assign(none, { rule });
@@ -921,15 +945,30 @@ function crDesiredBuffers(parent, rules, dayEvents) {
   if (!need.before.min && !need.after.min) return [];
   const t = crEventMs(parent);
   const title = String(parent.summary || '').trim();
-  const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&
+  const all = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&
     !(o.s === t.s && o.e === t.e && String(o.ev.summary || '').trim() === title));   // not its own mirror copy
+  // 2026-12-30: airport time is not cut short by a block of Alex's own that needs
+  // no travel ("Course Work" had cut DL 795's 150 minutes to 25).
+  const others = need.kind !== 'flight' ? all
+    : all.filter(o => crIsRealMeeting(o.ev) || crIsInPerson(o.ev.location) || crFlightInfo(o.ev));
+  // 2026-12-30: two meetings that start (or end) together, such as a dinner and its
+  // reservation, share one buffer: the one that needs more minutes keeps it, then
+  // the one with guests, then the lower id. Both sides reach the same answer.
+  const rankOf = (ev, min) => [-min, crIsRealMeeting(ev) ? 0 : 1, String(ev.id)];
+  const beats = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+  const shared = side => all.some(o => {
+    if (side === 'before' ? o.s !== t.s : o.e !== t.e) return false;
+    if ((Array.isArray(o.ev.recurrence) && o.ev.recurrence.length) || crIsMirrorCopy(o.ev, dayEvents)) return false;
+    const m = crBufferNeeds(o.ev, rules)[side].min;
+    return m > 0 && beats(rankOf(o.ev, m), rankOf(parent, need[side].min));
+  });
   const out = [];
-  if (need.before.min > 0) {
+  if (need.before.min > 0 && !shared('before')) {
     let s = t.s - need.before.min * 60000;
     for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);
     if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: need.before.min, label: need.before.label });
   }
-  if (need.after.min > 0) {
+  if (need.after.min > 0 && !shared('after')) {
     let e = t.e + need.after.min * 60000;
     for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);
     // The next meeting's before-buffer is served first.
@@ -960,7 +999,11 @@ function crNeighbours(span, events, rules, excludeId) {
   const withNeed = o => { const n = crBufferNeeds(o.ev, rules); return n.before.min > 0 || n.after.min > 0; };
   const before = ms.filter(o => o.e <= span.s && near(o, span.s - o.e) && withNeed(o)).sort((a, b) => b.e - a.e)[0];
   const after = ms.filter(o => o.s >= span.e && near(o, o.s - span.e) && withNeed(o)).sort((a, b) => a.s - b.s)[0];
-  return [before, after].filter(Boolean).map(o => ({ id: o.id, title: o.title }));
+  // 2026-12-30: also the meetings that share this span's start or end, since one of
+  // the pair holds the buffer for both.
+  const paired = ms.filter(o => (o.s === span.s || o.e === span.e) && withNeed(o));
+  const ids = {};
+  return [before, after].concat(paired).filter(o => o && !ids[o.id] && (ids[o.id] = true)).map(o => ({ id: o.id, title: o.title }));
 }
 
 // Tags C2 keeps on the meeting itself (extendedProperties.private), so all
@@ -1057,7 +1100,8 @@ function crPlanBuffers(parentId, desired, existing, o) {
 // Meeting tag write (PATCH merges private keys; untouched keys stay).
 function crTagBody(tags) { return { extendedProperties: { private: tags } }; }
 
-function crBufferBody(parentId, a) {
+// bulk: the time of a "Check upcoming meetings" run; C1 and C7 skip meetings it touched.
+function crBufferBody(parentId, a, bulk) {
   return {
     summary: a.summary,
     start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },
@@ -1066,7 +1110,7 @@ function crBufferBody(parentId, a) {
     colorId: '8',
     description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',
     reminders: { useDefault: false, overrides: [] },
-    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side } }
+    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side, ...(bulk ? { aosBufferBulk: bulk } : {}) } }
   };
 }
 

@@ -9,11 +9,13 @@ so no npm install is needed. No network, no n8n, no calendar.
 
 Run: python3 scripts/tests/test_calendar_rules.py   (exit 0 = all pass)
 """
+import atexit
 import copy
 import csv
 import filecmp
 import json
 import os
+import multiprocessing
 import shutil
 import re
 import subprocess
@@ -26,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WF = os.path.join(REPO, "n8n-workflows")
 SEED = os.path.join(REPO, "n8n", "calendar-rules", "calendar-rules-seed.csv")
+NODE = [None, None]   # the node process and the pid that started it
 FAILS = []
 PASSES = [0]
 # C2 can ship as its own PR: without its workflow, the C2 and R2d checks are skipped.
@@ -41,9 +44,9 @@ _spec.loader.exec_module(BCW)
 CHANNEL_EXPR = BCW.SLACK_CHANNEL_EXPR
 
 RUNNER = r"""
-const fs = require('fs');
-const spec = JSON.parse(fs.readFileSync(0, 'utf8'));
-if (spec.now) { const NOW = spec.now; Date.now = () => NOW; }
+const REAL_NOW = Date.now;
+function one(spec) {
+Date.now = spec.now ? () => spec.now : REAL_NOW;
 const nodes = spec.nodes || {};
 const ref = name => {
   if (!(name in nodes)) throw new Error("Node '" + name + "' hasn't been executed");
@@ -55,7 +58,13 @@ const $input = { all: () => input.map(j => ({ json: j })), first: () => ({ json:
 const store = spec.staticData || {};
 const fn = new Function('$', '$input', '$vars', '$getWorkflowStaticData', '$json', spec.code);
 const out = fn(ref, $input, spec.vars || {}, () => store, input[0] || {});
-process.stdout.write(JSON.stringify({ out, staticData: store }));
+return JSON.stringify({ out, staticData: store });
+}
+require('readline').createInterface({ input: process.stdin }).on('line', line => {
+  let r;
+  try { r = one(JSON.parse(line)); } catch (e) { r = JSON.stringify({ crash: String((e && e.stack) || e) }); }
+  process.stdout.write(r + '\n');
+});
 """
 
 
@@ -81,10 +90,21 @@ def code_of(wf, name):
 def run(code, nodes=None, inp=None, vars=None, static=None, now=None):
     spec = {"code": code, "nodes": nodes or {}, "input": inp or [], "vars": vars or {},
             "staticData": static if static is not None else {}, "now": now}
-    p = subprocess.run(["node", "-e", RUNNER], input=json.dumps(spec), capture_output=True, text=True, timeout=60)
-    if p.returncode != 0:
-        raise RuntimeError(p.stderr[-2000:])
-    res = json.loads(p.stdout)
+    # One node process per test process (2026-12-30), not one per call: starting node
+    # was most of the suite's time. Each call still gets fresh inputs, static data and clock.
+    if NODE[0] is None or NODE[1] != os.getpid():
+        NODE[0] = subprocess.Popen(["node", "-e", RUNNER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        NODE[1] = os.getpid()
+        atexit.register(NODE[0].kill)
+    NODE[0].stdin.write(json.dumps(spec) + "\n")
+    NODE[0].stdin.flush()
+    line = NODE[0].stdout.readline()
+    if not line:
+        NODE[0] = None
+        raise RuntimeError("node stopped")
+    res = json.loads(line)
+    if "crash" in res:
+        raise RuntimeError(res["crash"][-2000:])
     return res["out"], res["staticData"]
 
 
@@ -157,7 +177,7 @@ def test_build_in_sync():
         r = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build-calendar-workflows.py"),
                             "--src", REPO, "--base", REPO, "--out", tmp], capture_output=True, text=True)
         check(r.returncode == 0, "build script runs", r.stderr[-500:])
-        for f in ("c1-calendar-rule-check.json", "c6-scheduling-draft-assistant.json", "d1-daily-brief.json") + C2_FILES + C3_FILES:
+        for f in ("c1-calendar-rule-check.json", "c5-check-availability-for-invitations.json", "c6-scheduling-draft-assistant.json", "d1-daily-brief.json") + C2_FILES + C3_FILES:
             with open(os.path.join(tmp, "n8n-workflows", f), encoding="utf-8") as fh:
                 built = json.load(fh)
             same = canon(built) == canon(load(f))
@@ -2842,6 +2862,186 @@ def test_away_days():
           and sysw.count("Copy it exactly.") == 1, "C6 writer: no dashes, both dates copied, each instruction once")
 
 
+def test_golive_2026_12_30():
+    """The fixes made before C2 writes to the calendar (Alex, 12/30: calendar sooner)."""
+    if not (HAS_C2 and HAS_C3):
+        return
+    c2 = load("c2-calendar-buffers.json")
+    plan_js, norm_js = code_of(c2, "Plan Buffers"), code_of(c2, "Normalize Trigger")
+    now = int(datetime.fromisoformat("2027-01-07T12:00:00+00:00").timestamp() * 1000)
+    d = "2027-01-14"
+    KEN = [{"email": "alex@ahbadvisors.com", "self": True, "responseStatus": "accepted"},
+           {"email": "kendra@ahbadvisors.com", "responseStatus": "accepted"}]
+    # The mock has no isExecuted; this stands in for a run started by the form.
+    FORM = ("const real$ = $; $ = n => n === 'Check Upcoming Meetings' ? { isExecuted: true } : real$(n);\n")
+
+    def plan(trigs, nearby, form=False, live=False, static=None):
+        nodes = {"Normalize Trigger": [{"parentId": e["id"], "parent": e, "cancelled": e["status"] == "cancelled"} for e in trigs],
+                 "Get Calendar Rules": RULES, "Get Conferences": [], "Get Away": [],
+                 "Find Existing Buffers": [{"items": []} for _ in trigs], "Get Meeting": trigs}
+        out, st = run((FORM if form else "") + plan_js, nodes=nodes, inp=nearby,
+                      vars={"Calendar_Buffers_Dry_Run": "false" if live else "true"}, static=static, now=now)
+        return out[0]["json"], st
+
+    def mins(b):
+        t = lambda x: datetime.fromisoformat(b[x]["dateTime"].replace("Z", "+00:00"))
+        return int((t("end") - t("start")).total_seconds() // 60)
+
+    def made(e, nearby):
+        _, st = plan([e], nearby)
+        got = st["c2DryRun"].get(e["id"]) or {"buffers": []}
+        return {b["extendedProperties"]["private"]["aosBufferSide"]: mins(b) for b in got["buffers"]}
+
+    # 1. Holds get no buffers, with or without the one-letter lead; a type picked by hand wins.
+    for title in ("Content: approve tomorrow's news card (15 min)", "A: Athena inbox", "P: ALEX TIME"):
+        h = ev("h", title, iso(d, "21:00"), iso(d, "21:15"), attendees=KEN)
+        check(made(h, [h]) == {}, "golive: a hold gets no buffer (%s)" % title, str(made(h, [h])))
+    typed = ev("h", "Content: Acme review", iso(d, "21:00"), iso(d, "22:00"),
+               extendedProperties={"private": {"aosMeetingType": "READOUT"}})
+    check(made(typed, [typed]) == {"before": 30, "after": 60}, "golive: a type picked by hand beats the hold words", str(made(typed, [typed])))
+    plain = ev("m", "Acme / AHB", iso(d, "19:00"), iso(d, "20:00"))
+    check(made(plain, [plain]) == {"after": 10}, "golive: an ordinary meeting still gets its 10 minutes", str(made(plain, [plain])))
+
+    # 2. Airport time is not cut by Alex's own block, but is by a real meeting.
+    fl = ev("f", "Flight DL 795 | LAS to JFK", iso(d, "20:25"), iso(d, "23:59"), solo=True)
+    course = ev("c", "Course Work", iso(d, "19:00"), iso(d, "20:00"), solo=True)
+    full = made(fl, [fl]).get("before", 0)
+    check(full >= 135 and made(fl, [fl, course]).get("before") == full, "golive: a solo block does not shorten airport time", str(made(fl, [fl, course])))
+    check(made(fl, [fl, plain]).get("before") == 25, "golive: a real meeting still does", str(made(fl, [fl, plain])))
+
+    # 3. A dinner and its reservation share one buffer on each side they share.
+    loc = "3730 S Las Vegas Blvd, Las Vegas, NV 89158"
+    dinner = ev("a-din", "Dinner at Gymkhana", iso(d, "22:00"), iso(d, "23:00"), location=loc)
+    res = ev("b-res", "Reservation at Gymkhana", iso(d, "22:00"), iso(d, "23:30"), solo=True, location=loc)
+    b1, b2 = made(dinner, [dinner, res]), made(res, [dinner, res])
+    check(("before" in b1) != ("before" in b2), "golive: same start, one before-buffer", str((b1, b2)))
+    same = dict(res, end={"dateTime": iso(d, "23:00")})
+    b1, b2 = made(dinner, [dinner, same]), made(same, [dinner, same])
+    check(set(b1) == {"before", "after"} and b2 == {}, "golive: same start and end, the meeting with guests keeps both", str((b1, b2)))
+    _, st = plan([dinner], [dinner, same], live=True, static={})
+    p, _ = plan([dict(dinner, status="cancelled")], [same], live=True, static=st)
+    check(any(a["op"] == "nudge" and a["parentId"] == "b-res" for a in p["actions"]),
+          "golive: deleting the meeting that held the shared buffer re-checks the other", str([a["op"] for a in p["actions"]]))
+
+    # 4. The form: what goes in, the list in dry run, the writes when live.
+    allday = {"id": "ad", "summary": "Hotel", "status": "confirmed", "start": {"date": d}, "end": {"date": "2027-01-15"}}
+    hold = ev("h", "W: Work Block 1", iso(d, "13:00"), iso(d, "13:25"), solo=True)
+    buf = ev("bf", "Buffer: x", iso(d, "20:00"), iso(d, "20:10"), solo=True,
+             extendedProperties={"private": {"aosBufferOwner": "c2-calendar-buffers"}})
+    rec = ev("rt", "\U0001f68c Travel", iso(d, "16:00"), iso(d, "16:30"), solo=True)
+    ids = lambda out: [o["json"]["parentId"] for o in out]
+    out, _ = run(FORM + norm_js, inp=[allday, hold, buf, rec, plain, fl])
+    check(ids(out) == ["m", "f"], "golive: the form looks only at meetings that can have a buffer", str(ids(out)))
+    out, _ = run(norm_js, inp=[allday, hold, buf, plain])
+    check(ids(out) == ["ad", "h", "m"], "golive: an ordinary trigger is unchanged", str(ids(out)))
+    early = dict(plain, start={"dateTime": iso(d, "14:00")}, end={"dateTime": iso(d, "15:00")})   # well clear of the flight
+    p, st = plan([early, fl], [early, fl], form=True)
+    p2, _ = plan([early, fl], [early, fl], form=True, static=st)
+    dry = c2["connections"]["Dry Run?"]["main"]   # planned actions reach the writers only through its false side
+    check([x["node"] for x in dry[0]] == ["DM Kendra (Dry Run)"] and "DM Kendra (Dry Run)" not in c2["connections"],
+          "golive: in dry run the list is posted and the run ends there", str(dry))
+    check(p["dryRun"] and p["anyChanges"] and all(x in p["dmText"] for x in
+          ("the list to approve", "Acme / AHB", "DL 795", "2 meetings")), "golive: dry run posts one list and writes nothing", p["dmText"][:300])
+    check(p2["dmText"] == p["dmText"], "golive: pressing it again posts the full list again", p2["dmText"][:200])
+    p, _ = plan([plain], [plain], form=True, live=True)
+    ops = [a["op"] for a in p["actions"]]
+    priv = p["actions"][0]["body"]["extendedProperties"]["private"] if ops[:1] == ["create"] else {}
+    check(ops == ["create", "notify"] and priv.get("aosBufferBulk") and "making these changes to 1" in p["actions"][-1]["line"],
+          "golive: live, it adds the buffers and posts one report", str(ops))
+    p, _ = plan([plain], [plain], live=True)
+    check("aosBufferBulk" not in json.dumps(p), "golive: an ordinary run carries no bulk stamp")
+    C, by = c2["connections"], {n["name"]: n for n in c2["nodes"]}
+    check("Check Upcoming Meetings" in C and C["Check Upcoming Meetings"]["main"][0][0]["node"] == "Get Upcoming Events" and
+          C["Get Upcoming Events"]["main"][0][0]["node"] == "Normalize Trigger", "golive: the form is wired in")
+    check("aosBufferBulk" in by["Mark Buffer Made"]["parameters"]["jsonBody"] and
+          "batching" in by["Create Buffer"]["parameters"]["options"], "golive: bulk stamp and pacing on the writes")
+
+    # 5. C1 and C7 ignore a meeting C2's bulk run touched, and nothing else.
+    r2d = load("c7-detect-conflicting-events.json")
+    n7, comp = code_of(r2d, "Normalize Trigger"), code_of(r2d, "Compute Conflicts")
+    n1 = code_of(load("c1-calendar-rule-check.json"), "Normalize Trigger")
+    stamp = {"private": {"aosBufferBulk": "2027-01-07T12:00:00.000Z"}}
+    just = dict(plain, extendedProperties=stamp, updated="2027-01-07T12:01:00.000Z")
+    later = dict(plain, extendedProperties=stamp, updated="2027-01-07T12:30:00.000Z")
+
+    def c7(e):
+        o, _ = run(n7, inp=[e], now=now)
+        return (o if isinstance(o, dict) else o[0])["json"]["processTrigger"]
+
+    c1 = lambda e: run(n1, inp=[e], now=now)[0][0]["json"]["process"]
+    check(not c7(just) and not c1(just), "golive: C1 and C7 skip C2's own bulk touch")
+    check(c7(later) and c1(later) and c7(plain) and c1(plain), "golive: a later change to the same meeting is checked")
+
+    # 6. C7: Travel blocks, all-day events and "P: ALEX TIME" never conflict.
+    check(not c7(rec), "golive: a Reclaim Travel block raises nothing")
+    check(c7(ev("tr", "Travel planning with Acme", iso(d, "16:00"), iso(d, "16:30"))), "golive: a meeting about travel is still checked")
+    trig = ev("t", "Acme / AHB", iso(d, "16:00"), iso(d, "17:00"))
+    ctx = {"trigId": "t", "trigTitle": trig["summary"], "trigStartRaw": trig["start"]["dateTime"],
+           "trigEndRaw": trig["end"]["dateTime"], "processTrigger": True}
+
+    def hits(others):
+        o, _ = run(comp, nodes={"Normalize Trigger": [ctx]}, inp=[trig] + others)
+        return [c["title"] for c in o[0]["json"]["conflicts"]]
+    me = ev("p", "P: ALEX TIME", iso(d, "16:15"), iso(d, "16:45"), solo=True)
+    real = ev("r", "Beta call", iso(d, "16:30"), iso(d, "17:30"))
+    check(hits([rec, allday, me]) == [], "golive: none of the three counts as a conflict", str(hits([rec, allday, me])))
+    check(hits([rec, allday, me, real]) == ["Beta call"], "golive: a real overlap still does", str(hits([real])))
+
+    # 7. C3: a pair is seen even when one of the two is already synced.
+    c3js = code_of(load("c3-meeting-type-sync.json"), "Plan Type Sync")
+
+    def c3(tasks, static=None):
+        o, _ = run(c3js, nodes={"Get Agenda Tasks": [{"tasks": tasks}], "Get Calendar Rules": RULES},
+                   vars={"ClickUp_Meeting_Type_Field_Id": C3_FIELD}, static=static or {}, now=1800000000000)
+        return [x["json"] for x in o]
+    done = {"c3Done": {"t1": {"v": "STEERCO", "u": "1700000000000", "g": "same", "x": 9000000000000}},
+            "c3Seen": {"t1": {"v": "STEERCO", "g": "same", "x": 9000000000000}}}
+    for label, other in (("another type", 1), ("no type", None)):
+        p = c3([c3_task("t1", 0, "same"), c3_task("t2", other, "same")], static=copy.deepcopy(done))
+        check([x["taskId"] for x in p] == ["t2"] and "two agenda tasks" in p[0].get("problem", "") and p[0]["ruleId"] == "",
+              "golive: C3 leaves a synced type alone when a second task has " + label, str(p))
+    p = c3([c3_task("t1", None, "same"), c3_task("t2", None, "same")])
+    check(len(p) == 1 and not p[0].get("problem"), "golive: two untyped tasks on one event are not a problem", str(p))
+
+    # 8. C5 and C6: the comment removes the label and moves the thread; no dead addresses.
+    for f, post, label in (("c5-check-availability-for-invitations.json", "Post Not-An-Invite Comment", "0e8d8577-ffa9-4972-849a-e55dc5c7da7b"),
+                           ("c6-scheduling-draft-assistant.json", "Post Not-Scheduling Comment", "dcb38c89-f619-41c8-962c-07fec6852644")):
+        w, code = load(f), f[:2].upper()
+        by = {n["name"]: n for n in w["nodes"]}
+        pst = json.loads(re.sub(r"\{\{.*?\}\}", "conv", by[post]["parameters"]["jsonBody"].lstrip("=")))["posts"]
+        check(pst.get("remove_shared_labels") == [label] and pst.get("add_to_team_inbox") is True and pst.get("team") and
+              pst.get("organization") and pst["conversation"] == "conv" and pst["markdown"] and pst["notification"]["title"],
+              "golive: %s changes the label through its post" % code, str(pst))
+        urls = " ".join(str(n["parameters"].get("url", "")) for n in w["nodes"])
+        check("/labels" not in urls and "/team" not in urls, "golive: %s calls no address Missive lacks" % code)
+        refs = {c["node"] for v in w["connections"].values() for outs in v.values() for o in outs for c in (o or [])}
+        check(refs | set(w["connections"]) <= set(by), "golive: %s has no link to a removed node" % code)
+    c5 = {n["name"]: n for n in load("c5-check-availability-for-invitations.json")["nodes"]}
+    check("/posts?" in c5["Check Avails Marker"]["parameters"]["url"] and "$json.posts" in json.dumps(c5["Avails Already Checked?"]["parameters"]),
+          "golive: C5 looks for its note among posts, where it writes it")
+
+
+SLOW_TESTS = ("test_c2_state_table", "test_v2_review_fixes", "test_preclose_round4", "test_v2_c2_state_rows")
+
+
+def _run_one(t):
+    """One test, counted on its own: (checks passed, failures)."""
+    PASSES[0] = 0
+    del FAILS[:]
+    try:
+        t()
+    except Exception as e:  # a crash is a failure, not a skip
+        FAILS.append("%s crashed: %s" % (t.__name__, e))
+    if NODE[0] is not None and NODE[1] == os.getpid():
+        NODE[0].stdin.close()
+        NODE[0].wait(timeout=10)
+        NODE[0] = None
+    out = (PASSES[0], list(FAILS))
+    PASSES[0] = 0
+    del FAILS[:]
+    return out
+
+
 def main():
     if shutil.which("node") is None:
         print("SKIP: node not installed")
@@ -2852,15 +3052,27 @@ def main():
         print("C2 not in this checkout: C2 and R2d checks skipped")
     v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces, test_c6_counterpart_zone, test_away_days,
                 test_v2_untyped_list_off, test_calendar_settings, test_fresh_build_inactive) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
-        ((test_v2_review_fixes, test_r2d_attendance) if HAS_C2 else ())
-    for t in (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
-              test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
-              test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,
-              test_preclose_round3, test_dst) + c2_tests + v2_tests:
-        try:
-            t()
-        except Exception as e:  # a crash is a failure, not a skip
-            FAILS.append("%s crashed: %s" % (t.__name__, e))
+        ((test_v2_review_fixes, test_r2d_attendance, test_golive_2026_12_30) if HAS_C2 else ())
+    tests = (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
+                  test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
+                  test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,
+                  test_preclose_round3, test_dst) + c2_tests + v2_tests
+    # Each test runs in its own process (2026-12-30): they share no state, and the
+    # suite took 77 s one after another. JOBS=1 runs them in order, as before.
+    # Six at a time by default, so a run leaves room for the other jobs on the Mac.
+    jobs = int(os.environ.get("JOBS") or min(6, max(1, (os.cpu_count() or 2) // 2)))
+    if jobs > 1:
+        ctx = multiprocessing.get_context("fork")
+        with ctx.Pool(jobs, maxtasksperchild=1) as pool:
+            # Longest first, so the slowest test is not left running alone at the end.
+            slow = [t for t in tests if t.__name__ in SLOW_TESTS]
+            order = slow + [t for t in tests if t not in slow]
+            results = pool.map(_run_one, order, chunksize=1)
+    else:
+        results = [_run_one(t) for t in tests]
+    for passed, fails in results:
+        PASSES[0] += passed
+        FAILS.extend(fails)
     print("%d checks passed, %d failed" % (PASSES[0], len(FAILS)))
     for f in FAILS:
         print("FAIL:", f)
