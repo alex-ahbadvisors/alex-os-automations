@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build [C9] Travel Emails -> Calendar (2026-12-29).
 
-A Missive rule ("127 [HOOK] Travel bookings -> n8n C9") sends C9 each booking email as it
+A Missive rule ("040 [HOOK] Travel bookings -> n8n C9") sends C9 each booking email as it
 arrives. Once a day C9 also searches Missive for anything the rule missed. It reads each
 confirmation by code, or with an AI extractor when no parser fits, checks the result, and puts each flight on Alex's AHB calendar in Google's own format
 ("Flight to Paris (DL 8741)", location "Kennedy Intl JFK"), so [C2] reads it as a
@@ -125,7 +125,7 @@ def link(C, a, b, out=0, inp=0, kind="main"):
 def build():
     N, C = [], {}
     N.append(node("About C9", "n8n-nodes-base.stickyNote", 1, [-60, -560], {
-        "content": "## About this workflow\n**[C9] Travel Emails → Calendar**\n\n**When it runs:** when a booking email arrives (Missive rule 127), and once a day at "
+        "content": "## About this workflow\n**[C9] Travel Emails → Calendar**\n\n**When it runs:** when a booking email arrives (Missive rule 040), and once a day at "
                    "6:30 AM ET to catch anything the rule missed.\n\nFlight and stay confirmations (Amex Travel, Chase Travel and Delta flights, Marriott and Soho House stays read by code; anything "
                    "else, Airbnb included, by the AI fallback) become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location "
                    "\"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip or stay (merged when they overlap) is proposed, active "

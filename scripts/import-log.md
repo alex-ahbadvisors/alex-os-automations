@@ -487,7 +487,7 @@
 - **Why**: Alex, 12/29: "can it use missive labels that i already have? or at least be triggered by one of my missive rules so it's not constantly pinging missive?", then "you can have it alternatively trigger once a day ... if it misses anything". The 30-minute schedule searched 17 domains each time, about 816 Missive requests a day. The first version was imported as a draft (`gLW1bPw3Ts5WyFHU`) and never published.
 - **Why not labels**: Travel - Delta goes on everything from delta.com (rule 128) and Travel - Lodging on Marriott promotions (rule 270), while the Marriott, Airbnb and Amex trip rules match only the personal Gmail.
 - **Changes**:
-  1. New webhook **Missive Travel Rule** (path `c9b7e2d4-5a16-4f83-8d0c-travelemails01`), called by Missive rule "127 [HOOK] Travel bookings → n8n C9". It sits before rule 128 because later travel rules end in "stop"; it has no "stop" itself, so labels and notifications are unchanged. A rule run reads only the conversation it was sent.
+  1. New webhook **Missive Travel Rule** (path `c9b7e2d4-5a16-4f83-8d0c-travelemails01`), called by Missive rule "040 [HOOK] Travel bookings → n8n C9". It was created as 127 and renumbered 040 the same night (127 was taken). It sits before rule 128 because later travel rules end in "stop"; it has no "stop" itself, so labels and notifications are unchanged. A rule run reads only the conversation it was sent.
   2. **Daily Catch-Up 6:30 AM** (ET) replaces Every 30 Min and is the only path that searches Missive: 17 requests a day. The 3-day lookback is unchanged, so a missed morning is covered.
   3. **From Missive Rule?** chooses the path. Pick New Messages applies the same subject and sender checks to both, and a rule run needs a known sender domain and a plain conversation id.
   4. Handled messages are remembered by message id as well as conversation activity, so the catch-up never repeats an email the rule handled.
@@ -502,4 +502,4 @@
 - **Known limits**: two different trips arriving within seconds could propose the same Away row number, and the later one would win. If an event C9 made is deleted by hand, C9 can't add that same flight again and says so.
 - **Validator**: PASS. **Tests**: `test_travel_emails.py` 127/0, `test_calendar_rules.py` 1800/0, `test_calendar_mirror.py` 55/0.
 - **Not verified here**: the Amex change notice's raw HTML (only its text was read, so a different layout would fall back to the AI), the live Missive payload for this rule (field names are those C6, F1 and H1 read, plus `latest_message`, with a fallback to the conversation), and Google's 409 text through the HTTP node.
-- **Go-live** (Alex): import over the draft `gLW1bPw3Ts5WyFHU`; check the webhook Path above; Error workflow = [S8]; Publish; then switch on rule 127 in Missive.
+- **Go-live** (Alex): import over the draft `gLW1bPw3Ts5WyFHU`; check the webhook Path above; Error workflow = [S8]; Publish; then switch on rule 040 in Missive.

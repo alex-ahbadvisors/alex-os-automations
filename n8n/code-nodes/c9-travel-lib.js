@@ -34,7 +34,7 @@ const C9_AIRPORTS = {
   DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],
   HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']
 };
-// Senders read. The Missive rule "127 [HOOK] Travel bookings" lists the same domains (keep both in
+// Senders read. The Missive rule "040 [HOOK] Travel bookings" lists the same domains (keep both in
 // step); the daily catch-up searches each one (Missive "conversations with this domain").
 const C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',
   'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com',
