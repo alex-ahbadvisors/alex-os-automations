@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build [C9] Travel Emails -> Calendar (2026-12-29).
 
-Every 30 minutes C9 asks Missive for recent conversations from airline and travel-agency
-senders, reads each new flight confirmation with an AI extractor, checks the result
-deterministically, and puts each flight on Alex's AHB calendar in Google's own format
+A Missive rule ("040 [HOOK] Travel bookings -> n8n C9") sends C9 each booking email as it
+arrives. Once a day C9 also searches Missive for anything the rule missed. It reads each
+confirmation by code, or with an AI extractor when no parser fits, checks the result, and puts each flight on Alex's AHB calendar in Google's own format
 ("Flight to Paris (DL 8741)", location "Kennedy Intl JFK"), so [C2] reads it as a
 flight. It proposes one Away-tab row per trip (active unticked) and tells Kendra in
 #calendar. It never edits or deletes an event; changes and cancellations are reported.
@@ -28,13 +28,14 @@ SRC = os.path.join(REPO, "n8n", "code-nodes")
 MISSIVE_CRED = {"httpBearerAuth": {"id": "naMGpImlvunQE8Zi", "name": "Missive"}}
 OPENAI_CRED = {"openAiApi": {"id": "FPFFI1NvOtGMoh30", "name": "OpenAi account 3"}}
 S8 = "R13PnWNc00iTwmk7"
+WEBHOOK_PATH = "c9b7e2d4-5a16-4f83-8d0c-travelemails01"  # the Missive rule posts here
 CAL_ID = "alex%40ahbadvisors.com"
 SHEET_ID = BCW.SETTINGS_SHEET_ID
 EXTRACT_SCHEMA = {
     "type": "object",
     "properties": {
         "email_kind": {"type": "string", "enum": ["booking", "change", "cancellation", "other"],
-                       "description": "booking: a new or confirmed itinerary; change: a schedule or seat change to existing flights; cancellation: flights cancelled; other: anything else (marketing, statements, check-in reminders)"},
+                       "description": "booking: a new or confirmed itinerary; change: a new time, date, flight number or airport for flights already booked, a delay, or a warning they may be affected; cancellation: flights cancelled; other: anything else (marketing, statements, check-in reminders, seat, gate, meal or upgrade notices)"},
         "flights": {"type": "array", "items": {"type": "object", "properties": {
             "airline": {"type": "string"},
             "flight_number": {"type": "string", "description": "Marketing carrier code and number, e.g. DL 8741"},
@@ -57,8 +58,10 @@ EXTRACT_SCHEMA = {
 }
 EXTRACT_PROMPT = (
     "=Read this travel email (only emails the code parsers could not read reach you) and return its flights.\n"
-    "- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a schedule change to flights already booked), "
-    "cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, receipts without flights).\n"
+    "- email_kind: booking (a new or confirmed itinerary or e-ticket), change (a new time, date, flight number or airport for flights already booked, "
+    "a delay, or a travel advisory saying they may be affected), "
+    "cancellation (flights cancelled), or other (marketing, card statements, check-in reminders, seat, gate, meal or upgrade notices, receipts without flights).\n"
+    "- For a change, give the new times, not the old ones. When two times are printed for one departure or arrival, the first is the old one and the second is the new one.\n"
     "- flights: every flight leg in this email, in order, one entry per leg (a connection is two legs). Use the times "
     "exactly as printed, which are local to each airport. A red-eye arrives on the next day: give that date.\n"
     "- Use the marketing flight number (e.g. DL 8741) even when another airline operates it; put the operator in operated_by.\n"
@@ -121,20 +124,23 @@ def link(C, a, b, out=0, inp=0, kind="main"):
 
 def build():
     N, C = [], {}
-    N.append(node("About C9", "n8n-nodes-base.stickyNote", 1, [-60, -420], {
-        "content": "## [C9] Travel Emails → Calendar\nEvery 30 min: new flight confirmations from airline and travel-agency "
-                   "senders in Missive (Amex Travel, Chase Travel and Delta flights, Marriott and Soho House stays read by code; anything "
+    N.append(node("About C9", "n8n-nodes-base.stickyNote", 1, [-60, -560], {
+        "content": "## About this workflow\n**[C9] Travel Emails → Calendar**\n\n**When it runs:** when a booking email arrives (Missive rule 040), and once a day at "
+                   "6:30 AM ET to catch anything the rule missed.\n\nFlight and stay confirmations (Amex Travel, Chase Travel and Delta flights, Marriott and Soho House stays read by code; anything "
                    "else, Airbnb included, by the AI fallback) become calendar events in Google's format (\"Flight to Paris (DL 8741)\", location "
                    "\"Kennedy Intl JFK\"), so [C2] adds airport buffers. One Away-tab row per trip or stay (merged when they overlap) is proposed, active "
                    "unticked, for Kendra to confirm. Kendra is told in #calendar.\n\nNever edits or deletes an event: "
-                   "changes and cancellations are reported. A flight already on the calendar (any source) is skipped.\n\n"
+                   "changes, delays and cancellations are reported. A flight already on the calendar (any source) is skipped, and a different time is flagged.\n\n"
                    "Logic: `scripts/build-travel-emails.py`, `n8n/code-nodes/c9-*.js` in alex-os-automations.",
-        "height": 340, "width": 560}))
-    N.append(node("Every 30 Min", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 0],
-                  {"rule": {"interval": [{"field": "minutes", "minutesInterval": 30}]}}))
-    N.append(BCW.settings_node([220, 0], "c9"))
-    N.append(code("Travel Senders", [440, 0], "c9-senders.js"))
-    N.append(http("Missive Search", [660, 0], "GET",
+        "height": 440, "width": 560}))
+    N.append(node("Missive Travel Rule", "n8n-nodes-base.webhook", 2.1, [-440, -100],
+                  {"httpMethod": "POST", "path": WEBHOOK_PATH, "options": {}}, webhookId=nid("missive-webhook")))
+    N.append(node("Daily Catch-Up 6:30 AM", "n8n-nodes-base.scheduleTrigger", 1.2, [-440, 100],
+                  {"rule": {"interval": [{"field": "cronExpression", "expression": "30 6 * * *"}]}}))
+    N.append(BCW.settings_node([-220, 0], "c9"))
+    N.append(if_node("From Missive Rule?", [0, 0], "={{ $('Missive Travel Rule').isExecuted }}"))
+    N.append(code("Travel Senders", [220, 120], "c9-senders.js"))
+    N.append(http("Missive Search", [440, 120], "GET",
                   "=https://public.missiveapp.com/v1/conversations?all=true&limit=10&domain={{ encodeURIComponent($json.domain) }}",
                   "httpBearerAuth", MISSIVE_CRED, onError="continueRegularOutput"))
     N.append(http("Read Away Tab", [880, 0], "GET",
@@ -167,7 +173,7 @@ def build():
     N.append(code("Flights To Create", [3080, -120], "c9-to-create.js"))
     N.append(http("Create Flight Event", [3300, -120], "POST",
                   "https://www.googleapis.com/calendar/v3/calendars/%s/events?sendUpdates=none" % CAL_ID,
-                  "googleCalendarOAuth2Api", BCW.CAL_CRED, body="={{ JSON.stringify($json.body) }}"))
+                  "googleCalendarOAuth2Api", BCW.CAL_CRED, body="={{ JSON.stringify($json.body) }}", onError="continueRegularOutput"))
     N.append(code("Report", [3520, 0], "c9-report.js", each=True, executeOnce=True))
     N.append(if_node("Away Row?", [3740, 0], "={{ !!$json.away }}"))
     N.append(code("Away Writes", [3960, -120], "c9-away-writes.js"))
@@ -183,7 +189,8 @@ def build():
         "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
     }, credentials=BCW.SLACK_CRED, webhookId=nid("slack-webhook"), executeOnce=True))
     N.append(code("Mark Done", [4840, 0], "c9-mark-done.js", each=True, executeOnce=True))
-    for a, b in (("Every 30 Min", BCW.SETTINGS_NODE), (BCW.SETTINGS_NODE, "Travel Senders"), ("Travel Senders", "Missive Search"),
+    for a, b in (("Missive Travel Rule", BCW.SETTINGS_NODE), ("Daily Catch-Up 6:30 AM", BCW.SETTINGS_NODE),
+                 (BCW.SETTINGS_NODE, "From Missive Rule?"), ("Travel Senders", "Missive Search"),
                  ("Missive Search", "Read Away Tab"), ("Read Away Tab", "Pick New Messages"), ("Pick New Messages", "Each Travel Email"),
                  ("Missive Get Messages", "Build Extraction Input"), ("Build Extraction Input", "Parse Known Formats"),
                  ("Parse Known Formats", "Read By Code?"),
@@ -192,6 +199,8 @@ def build():
                  ("Report", "Away Row?"), ("Write Away Row", "Anything To Say?"), ("Post to #calendar", "Mark Done"),
                  ("Mark Done", "Each Travel Email")):
         link(C, a, b)
+    link(C, "From Missive Rule?", "Read Away Tab", 0)
+    link(C, "From Missive Rule?", "Travel Senders", 1)
     link(C, "Read By Code?", "Plan Flights", 0)
     link(C, "Read By Code?", "Extract Flights", 1)
     link(C, "Each Travel Email", "All Emails Checked", 0)

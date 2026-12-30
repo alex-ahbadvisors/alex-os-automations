@@ -24,7 +24,7 @@ const wMax = es.length ? Math.max(...es) + 36 * 3600000 : now + 60000;
 // Runs once per item with Execute Once on (two exclusive inputs), so it returns one item.
 return { json: {
   kind, flights: plan.flights, unreadable: plan.unreadable.concat(stayKind === 'booking' ? st.unreadable : []), trip,
-  stays: st.stays, stayKind,
+  stays: st.stays, stayKind, modified: !!x.modified,
   mentioned: (Array.isArray(x.flights) ? x.flights : []).map(f => c9NormFlight(f && f.flight_number)).filter(Boolean),
   windowMin: new Date(wMin).toISOString(), windowMax: new Date(wMax).toISOString(),
   key: input.key, messageId: input.messageId, subject: input.subject, url: input.url, readBy

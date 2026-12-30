@@ -3,8 +3,13 @@ const store = c9Store();
 const d = c9First('Decide');
 const now = Date.now();
 store.c9Done = store.c9Done || {};
+store.c9DoneMsgs = store.c9DoneMsgs || {};
 if (d.key) store.c9Done[d.key] = now;
-for (const k of Object.keys(store.c9Done)) if (now - store.c9Done[k] > C9_KEEP_DAYS * 86400000) delete store.c9Done[k];
+const msgId = c9First('Build Extraction Input').messageId;
+if (msgId) store.c9DoneMsgs[msgId] = now;
+for (const memo of [store.c9Done, store.c9DoneMsgs]) {
+  for (const k of Object.keys(memo)) if (now - memo[k] > C9_KEEP_DAYS * 86400000) delete memo[k];
+}
 const writes = Array.isArray(d.away) ? d.away : (d.away ? [d.away] : []);
 if (writes.length) {
   store.c9Proposed = store.c9Proposed || {};
