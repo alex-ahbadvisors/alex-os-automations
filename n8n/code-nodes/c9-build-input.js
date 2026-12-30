@@ -12,6 +12,7 @@ const text = ('Subject: ' + String(m.subject || conv.subject || '') + '\nFrom: '
   '\nSent: ' + (m.delivered_at ? new Date(Number(m.delivered_at) * 1000).toISOString() : '') + '\n\n' +
   c9StripHtml(m.body || m.preview || '')).slice(0, 15000);
 return [{ json: { conversationId: conv.conversationId || '', key: conv.key || '', url: conv.url || '', messageId: m.id || '',
+  alreadyDone: !!(m.id && (c9Store().c9DoneMsgs || {})[m.id]),
   subject: String(m.subject || conv.subject || ''), text, hasMessage: !!m.id,
   from: String(((m.from_field) || {}).address || '').toLowerCase(),
   senderOk: c9SenderOk(((m.from_field) || {}).address),

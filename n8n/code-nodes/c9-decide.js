@@ -28,7 +28,7 @@ for (const f of (plan.kind === 'booking' ? (plan.flights || []) : [])) {
     'Read by: ' + (plan.readBy || 'AI') + '.'].filter(Boolean).join('\n');
   creates.push({ num: f.num, label: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', s: f.s, e: f.e, dep: f.dep, arr: f.arr,
     depTz: f.depTz, arrTz: f.arrTz, unknownAirport: !f.knownDep || !f.knownArr,
-    body: { summary: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', location: c9Location(f.dep), description: desc,
+    body: { id: c9EventId(f.num, f.dep, f.depLocal), summary: 'Flight to ' + c9City(f.arr) + ' (' + f.num + ')', location: c9Location(f.dep), description: desc,
       start: { dateTime: f.depLocal.slice(0, 16) + ':00', timeZone: f.depTz },
       end: { dateTime: f.arrLocal.slice(0, 16) + ':00', timeZone: f.arrTz },
       transparency: 'opaque', reminders: { useDefault: true },

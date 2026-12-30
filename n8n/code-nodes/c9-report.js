@@ -3,6 +3,16 @@
 const d = c9First('Decide');
 let made = [];
 try { if ($('Create Flight Event').isExecuted) made = $('Create Flight Event').all().map(i => i.json || {}); } catch (e) { made = []; }
+// Create Flight Event continues on error so a refused duplicate (409: another run added this
+// flight seconds ago) can be told apart. Any other failure stops here: S8 alerts, the email is
+// not marked done, and the daily catch-up tries it again.
+const clash = i => {
+  const err = (made[i] || {}).error;
+  if (!err) return false;
+  const s = typeof err === 'string' ? err : JSON.stringify(err) + ' ' + String(err.message || '');
+  if (/\b409\b|already exists|duplicate/i.test(s)) return true;
+  throw new Error('[C9] could not add ' + d.creates[i].num + ' to the calendar: ' + s.slice(0, 300));
+};
 const link = (c, i) => {
   const ev = made[i] || {};
   return ev.htmlLink ? '<' + ev.htmlLink + '|' + c.label + '>' : c.label;
@@ -14,6 +24,10 @@ if ((d.kind === 'change' || d.kind === 'cancellation') && (d.mentioned || []).le
     ' C9 never edits or deletes an event, so please check the calendar and update it by hand.');
 }
 (d.creates || []).forEach((c, i) => {
+  if (clash(i)) {
+    body.push('• skipped ' + c.num + ': C9 already added it once. If it is not on the calendar (deleted by hand), please add it by hand.');
+    return;
+  }
   body.push('• added ' + link(c, i) + ': ' + c9FmtLocal(c.s, c.depTz) + ' ' + c.dep + ' → ' + c9FmtLocal(c.e, c.arrTz) + ' ' + c.arr +
     (c.unknownAirport ? ' (airport not in C9\'s list: check the time zone)' : ''));
 });

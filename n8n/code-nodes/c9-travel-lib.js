@@ -34,7 +34,8 @@ const C9_AIRPORTS = {
   DXB: ['Dubai Intl', 'Dubai', 'Asia/Dubai'], SIN: ['Singapore Changi', 'Singapore', 'Asia/Singapore'],
   HND: ['Tokyo Haneda', 'Tokyo', 'Asia/Tokyo'], NRT: ['Tokyo Narita', 'Tokyo', 'Asia/Tokyo'], HKG: ['Hong Kong Intl', 'Hong Kong', 'Asia/Hong_Kong']
 };
-// Senders searched every run (Missive "conversations with this domain").
+// Senders read. The Missive rule "127 [HOOK] Travel bookings" lists the same domains (keep both in
+// step); the daily catch-up searches each one (Missive "conversations with this domain").
 const C9_DOMAINS = ['delta.com', 'united.com', 'aa.com', 'jetblue.com', 'alaskaair.com', 'airfrance.com', 'airfrance.fr',
   'ba.com', 'britishairways.com', 'latam.com', 'americanexpress.com', 'expedia.com', 'navan.com',
   'chasetravel.com', 'res-marriott.com', 'sohohouse.com', 'airbnb.com'];
@@ -105,6 +106,17 @@ function c9StripHtml(html) {
 }
 function c9Store() { try { return $getWorkflowStaticData('global'); } catch (e) { return {}; } }
 function c9Safe(node) { try { return $(node).all().map(i => i.json || {}); } catch (e) { return []; } }
+// Which of C9_DOMAINS an address belongs to ('' when none).
+function c9DomainOf(address) {
+  const a = String(address || '').toLowerCase();
+  return C9_DOMAINS.find(d => a.endsWith('@' + d) || a.endsWith('.' + d)) || '';
+}
+// A calendar event id made from the flight itself (number, airport, local day), so two runs
+// that overlap cannot both add it: Google refuses the second (409). Hex is within the allowed a-v, 0-9.
+function c9EventId(num, dep, depLocal) {
+  const s = String(num) + '|' + String(dep) + '|' + String(depLocal).slice(0, 10);
+  return 'c9' + Array.from(s.toLowerCase()).map(ch => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+}
 function c9First(node) { const a = c9Safe(node); return a.length ? a[0] : {}; }
 
 // Validate the extractor's flights. Returns { flights, unreadable } with times as epoch ms.

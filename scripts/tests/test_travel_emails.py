@@ -279,6 +279,65 @@ def run_build_and_parse(w, html, subject, sender, sent_unix):
     return bi[0], pk[0]
 
 
+def hook(cid="11111111-2222-3333-4444-555555555555", subject="Your trip confirmation", sender="noreply@t.delta.com", mid="msg-1"):
+    return [{"body": {"rule": {"id": "r"}, "conversation": {"id": cid, "subject": "older subject", "last_activity_at": NOW // 1000},
+                      "latest_message": {"id": mid, "subject": subject, "from_field": {"address": sender}}}}]
+
+
+def test_missive_rule_start():
+    w = wf()
+    pick = code_of(w, "Pick New Messages")
+    go = lambda h, **kw: run(pick, nodes={"Missive Travel Rule": h}, **kw)[0]
+    out = go(hook())
+    check(len(out) == 1 and out[0]["conversationId"].startswith("11111111") and out[0]["key"].endswith(":msg-1")
+          and out[0]["subject"] == "Your trip confirmation", "rule: the one conversation it sent is picked, keyed by message", out)
+    check(go(hook(subject="Earn double miles this winter")) == [], "rule: a promotion is dropped by the subject check")
+    check(go(hook(subject="Reservation Confirmation #3 for X", sender="marriottbonvoy@email-marriott.com")) == [], "rule: a promo sender is dropped")
+    check(go(hook(subject="Your reservation discount awaits", sender="reservations@res-marriott.com")) == [], "rule: per-sender subject rules apply")
+    check(len(go(hook(subject="Reservation Confirmation #3 for X", sender="reservations@res-marriott.com"))) == 1, "rule: a Marriott confirmation is picked")
+    check(go(hook(cid="../../x?y=1")) == [] and go([{"body": {}}]) == [] and go([{}]) == [], "rule: a bad or empty payload picks nothing")
+    check(go(hook(subject="Order confirmation", sender="a@alibaba.com")) == [] and len(go(hook(sender="a@ba.com"))) == 1,
+          "rule: only a known sender domain is picked (alibaba.com is not ba.com)")
+    no_msg = hook()
+    del no_msg[0]["body"]["latest_message"]
+    no_msg[0]["body"]["conversation"].update({"latest_message_subject": "Your itinerary", "authors": [{"address": "x@delta.com"}]})
+    check(len(go(no_msg)) == 1, "rule: works from the conversation when the payload has no message")
+    # The rule handles the email; the next morning's catch-up finds it with a new activity stamp.
+    _, st = run(code_of(w, "Mark Done"), nodes={"Decide": [{"key": out[0]["key"], "away": None}], "Build Extraction Input": [{"messageId": "msg-1"}]})
+    check(go(hook(), static=st) == [], "rule: the same message sent twice is handled once")
+    msgs = {"messages": [{"id": "msg-1", "subject": "Your trip confirmation", "from_field": {"address": "noreply@t.delta.com"}, "delivered_at": NOW // 1000 - 600, "body": "x"}]}
+    item = {"Each Travel Email": [{"conversationId": "c", "key": "c:999", "subject": "s"}]}
+    bi, _ = run(code_of(w, "Build Extraction Input"), nodes=item, inp=[msgs], static=st)
+    pk, _ = run(code_of(w, "Parse Known Formats"), nodes={"Build Extraction Input": bi}, static=st)
+    check(bi[0]["alreadyDone"] is True and pk[0]["parsed"] is True and pk[0]["readBy"] == "already handled", "catch-up: an email the rule handled is not read again", pk)
+    _, d, rep = decide_for(w, pk[0], "Your trip confirmation")
+    check(rep["say"] is False and not d["creates"] and not d["away"], "catch-up: and nothing is posted about it", rep["text"])
+    msgs["messages"].append(dict(msgs["messages"][0], id="msg-2", subject="Schedule change", delivered_at=NOW // 1000))
+    bi, _ = run(code_of(w, "Build Extraction Input"), nodes=item, inp=[msgs], static=st)
+    check(bi[0]["messageId"] == "msg-2" and bi[0]["alreadyDone"] is False, "a later email in the thread is still read")
+
+
+def test_overlapping_runs():
+    w = wf()
+    L = [leg("DL 9101", "JFK", "CDG", "2027-03-10T18:30", "2027-03-11T07:55"), leg("DL 9102", "CDG", "JFK", "2027-03-20T10:30", "2027-03-20T12:45")]
+    _, a, _, _ = pipeline(w, "booking", L)
+    _, b, _, _ = pipeline(w, "booking", [dict(L[0], flight_number="DL9101", confirmation="OTHER1")])
+    ids = [c["body"]["id"] for c in a["creates"]]
+    check(ids[0] == b["creates"][0]["body"]["id"] and ids[0] != ids[1], "the same flight from two emails gets the same event id; another flight does not", ids)
+    check(all(5 <= len(i) <= 1024 and set(i) <= set("0123456789abcdefghijklmnopqrstuv") for i in ids), "event ids use only Google's allowed characters", ids)
+    _, c, _, _ = pipeline(w, "booking", [dict(L[0], dep_local="2027-03-11T18:30", arr_local="2027-03-12T07:55")])
+    check(c["creates"][0]["body"]["id"] != ids[0], "the same flight number on another day gets its own id")
+    dec = dict(a, away=None)
+    ok = {"id": "x", "htmlLink": "https://calendar.google.com/event?eid=ok"}
+    rep, _ = run(code_of(w, "Report"), nodes={"Decide": [dec], "Create Flight Event": [{"error": {"message": "409 - The requested identifier already exists."}}, ok]}, inp=[ok])
+    check("skipped DL 9101" in rep[0]["text"] and "added <https://calendar.google.com/event?eid=ok|" in rep[0]["text"], "a refused duplicate is reported as skipped, the other flight as added", rep[0]["text"])
+    try:
+        run(code_of(w, "Report"), nodes={"Decide": [dec], "Create Flight Event": [{"error": {"message": "403 - Forbidden"}}, ok]}, inp=[ok])
+        check(False, "any other calendar error stops the run")
+    except RuntimeError as e:
+        check("could not add DL 9101" in str(e), "any other calendar error stops the run (S8 alerts, catch-up retries)", e)
+
+
 def test_amex_parser():
     w = wf()
     _, pk = run_build_and_parse(w, amex_html([AMEX_OUT, AMEX_BACK]), "Confirmed: your trip to Lisbon",
@@ -499,7 +558,16 @@ def test_structure():
     nxt = lambda a, o=0: [x["node"] for x in C[a]["main"][o]]
     check(w["active"] is False and w["settings"]["errorWorkflow"] == "R13PnWNc00iTwmk7" and w["settings"]["timezone"] == "America/New_York",
           "C9 builds inactive, with S8 and Eastern time")
-    check(by["Every 30 Min"]["parameters"]["rule"]["interval"][0] == {"field": "minutes", "minutesInterval": 30}, "runs every 30 minutes")
+    trig = [n for n in w["nodes"] if n["type"].endswith("Trigger") or n["type"].endswith(".webhook")]
+    check(len(trig) == 2 and by["Missive Travel Rule"]["parameters"]["path"] == "c9b7e2d4-5a16-4f83-8d0c-travelemails01"
+          and by["Missive Travel Rule"]["parameters"]["httpMethod"] == "POST"
+          and by["Daily Catch-Up 6:30 AM"]["parameters"]["rule"]["interval"] == [{"field": "cronExpression", "expression": "30 6 * * *"}],
+          "starts from the Missive rule, plus one catch-up a day (never a short poll)")
+    check(nxt("Missive Travel Rule") == nxt("Daily Catch-Up 6:30 AM") == ["Get Calendar Settings"] and nxt("Get Calendar Settings") == ["From Missive Rule?"]
+          and nxt("From Missive Rule?", 0) == ["Read Away Tab"] and nxt("From Missive Rule?", 1) == ["Travel Senders"]
+          and nxt("Travel Senders") == ["Missive Search"] and nxt("Missive Search") == ["Read Away Tab"],
+          "a rule run never searches Missive; only the daily catch-up does")
+    check(by["Create Flight Event"]["onError"] == "continueRegularOutput", "a refused duplicate does not stop the run")
     check(nxt("Each Travel Email", 1) == ["Missive Get Messages"] and nxt("Mark Done") == ["Each Travel Email"]
           and by["Each Travel Email"]["parameters"]["batchSize"] == 1, "one email per pass of the loop")
     check(C["Extract Model"]["ai_languageModel"][0][0]["node"] == "Extract Flights" and C["Flights Parser"]["ai_outputParser"][0][0]["node"] == "Extract Flights",
@@ -527,7 +595,7 @@ def test_structure():
 
 def main():
     for t in (test_round_trip, test_one_way_connection_redeye, test_unknown_and_unreadable, test_duplicates_and_cover,
-              test_change_cancel_other, test_pick_and_done, test_amex_parser, test_delta_parser, test_ai_only_as_fallback,
+              test_change_cancel_other, test_pick_and_done, test_missive_rule_start, test_overlapping_runs, test_amex_parser, test_delta_parser, test_ai_only_as_fallback,
               test_chase, test_marriott, test_soho_and_airbnb, test_stays_merge_and_ny, test_structure):
         try:
             t()
