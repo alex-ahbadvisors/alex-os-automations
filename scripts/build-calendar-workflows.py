@@ -1375,7 +1375,9 @@ def add_c2_upcoming(wf):
         "$json.extendedProperties.private.aosBufferBulk ? { aosBufferBulk: $json.extendedProperties.private.aosBufferBulk } : {}) } }) }}")
     about = by["About C2"]["parameters"]
     about["content"] = about["content"].replace("its \"Buffer: <meeting>\" events before and after.",
-        "the buffers before and after: 🚌 Travel, ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress (the meeting is named in the description).")
+        "the buffers before and after: 🚌 Travel to or from the meeting with its address (🎪 during a conference), ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress.")
+    about["content"] = about["content"].replace("the buffers before and after: 🚌 Travel, ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress (the meeting is named in the description).",
+        "the buffers before and after: 🚌 Travel to or from the meeting with its address (🎪 during a conference), ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress.")
     if "Check upcoming meetings" not in about["content"]:
         about["content"] = about["content"].replace("Kill switch:",
             "**Check upcoming meetings** (the form): runs the check over every meeting in the next 14 days, or the "

@@ -166,7 +166,7 @@ parents.forEach((p, idx) => {
       store.c2DryRun[p.parentId] = { expires: desired[desired.length - 1].e + 2 * 86400000, buffers: desired.map(d => ({
         id: 'dryrun-' + p.parentId + '-' + d.side, summary: d.summary,
         start: { dateTime: new Date(d.s).toISOString() }, end: { dateTime: new Date(d.e).toISOString() },
-        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side, aosBufferFor: d.forTitle } }
+        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side, aosBufferFor: d.forTitle, aosBufferPlace: d.place || '' } }
       })) };
     } else {
       delete store.c2DryRun[p.parentId];

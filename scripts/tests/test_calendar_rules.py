@@ -425,9 +425,9 @@ def test_c2_live_never_touches_foreign_events():
     check(set(plan["refused"]) == {"F1", "F2"}, "foreign events are refused, not touched")
     create = [a for a in plan["actions"] if a["op"] == "create"][0]
     priv = create["body"]["extendedProperties"]["private"]
-    check(priv == {"aosBufferOwner": "c2-calendar-buffers", "aosBufferParent": "L2", "aosBufferSide": "after", "aosBufferFor": "Client Lunch"},
+    check(priv == {"aosBufferOwner": "c2-calendar-buffers", "aosBufferParent": "L2", "aosBufferSide": "after", "aosBufferFor": "Client Lunch", "aosBufferPlace": ""},
           "created buffer is linked to its parent")
-    check(create["body"]["transparency"] == "opaque" and create["body"]["summary"] == "🚌 Travel",
+    check(create["body"]["transparency"] == "opaque" and create["body"]["summary"] == "🚌 Travel from Client Lunch" and create["body"]["location"] == "",
           "buffer is busy and titled for what it is")
     check("id" not in create["body"], "create leaves the buffer id to Google")
     mv = [a for a in plan["actions"] if a["op"] == "move"][0]
@@ -793,7 +793,7 @@ def c2_steps_full(cal, plan, by_node=True):
     def move(a):
         def f():
             # Move Buffer PATCHes the whole body; Google merges the private properties.
-            cal.ev[a["bufferId"]].update(copy.deepcopy({k: a["body"][k] for k in ("summary", "start", "end", "description")}))
+            cal.ev[a["bufferId"]].update(copy.deepcopy({k: a["body"][k] for k in ("summary", "start", "end", "description", "location")}))
             cal.priv(a["bufferId"]).update(a["body"]["extendedProperties"]["private"])
         return f
 
@@ -1096,7 +1096,7 @@ def test_c2_state_table():
     cal = copy.deepcopy(base)
     cal.ev["L"]["summary"] = "Client Lunch (Acme)"
     c2_converge(cal, "L")
-    check(all(b["summary"] == "🚌 Travel" and b["extendedProperties"]["private"]["aosBufferFor"] == "Client Lunch (Acme)" and b["description"].startswith("For: Client Lunch (Acme)") for b in cal.buffers("L")) and len(cal.buffers("L")) == 2,
+    check(sorted(b["summary"] for b in cal.buffers("L")) == ["🚌 Travel from Client Lunch (Acme)", "🚌 Travel to Client Lunch (Acme)"] and all(b["extendedProperties"]["private"]["aosBufferFor"] == "Client Lunch (Acme)" and b["description"].startswith("For: Client Lunch (Acme)") for b in cal.buffers("L")) and len(cal.buffers("L")) == 2,
           "S04 rename updates the meeting name in both buffers", str([b["summary"] for b in cal.buffers("L")]))
     # S05 gap shrinks partly: trimmed
     cal = settled([lunch, ev("m", "Client call", iso(d, "11:30"), iso(d, "12:15"))])
@@ -1768,13 +1768,13 @@ def test_v2_c2_state_rows():
     s = ev("ST", "Acme steerco", iso(d, "13:00"), iso(d, "14:00"), attendees=GUEST, location=addr)
     plan, _ = c2_plan([s], [s], None, vars=C2_LIVE, static={})
     bodies = {a["side"]: a["body"]["summary"] + "|" + a["body"]["extendedProperties"]["private"]["aosBufferFor"] for a in plan["actions"] if a["op"] == "create"}
-    check(bodies == {"before": "🚌 Travel|Acme steerco (30 travel + 30)", "after": "🚌 Travel|Acme steerco (30 travel + 60)"},
+    check(bodies == {"before": "🚌 Travel to Acme steerco|Acme steerco (30 travel + 30)", "after": "🚌 Travel from Acme steerco|Acme steerco (30 travel + 60)"},
           "S48 in-person steerco: travel + type in one buffer per side, labelled", str(bodies))
     check("12:00 PM–1:00 PM (60 min)" in plan["dmText"] and "2:00 PM–3:30 PM (90 min)" in plan["dmText"],
           "S48 in-person steerco: 60 before, 90 after", plan["dmText"])
     l = ev("LU", "Lunch with Pat", iso(d, "12:30"), iso(d, "13:30"), location=addr)
     plan, _ = c2_plan([l], [l], None, vars=C2_LIVE, static={})
-    check(sorted(a["body"]["summary"] for a in plan["actions"]) == ["🚌 Travel"] * 2 and
+    check(sorted(a["body"]["summary"] for a in plan["actions"]) == ["🚌 Travel from Lunch with Pat", "🚌 Travel to Lunch with Pat"] and
           "12:00 PM–12:30 PM (30 min)" in plan["dmText"] and "1:30 PM–2:15 PM (45 min)" in plan["dmText"],
           "S48 lunch at an address keeps 30/45 (travel included)", plan["dmText"])
     # S49 an address is added to a meeting that already has its buffers: same sides, moved and retitled.
@@ -1785,7 +1785,8 @@ def test_v2_c2_state_rows():
     runs = c2_converge(cal, "D1")
     sides = cal.by_side("D1")
     check(runs is not None and sorted(runs[0]) == ["create", "move"] and sides["after"][0]["id"] == after_id and
-          sides["after"][0]["summary"] == sides["before"][0]["summary"] == "🚌 Travel" and
+          sides["after"][0]["summary"] == "🚌 Travel from Acme catch-up" and sides["before"][0]["summary"] == "🚌 Travel to Acme catch-up" and
+          sides["before"][0]["location"] == addr and sides["after"][0]["location"] == "" and
           sides["after"][0]["extendedProperties"]["private"]["aosBufferFor"] == "Acme catch-up (30 travel + 10)" and
           sides["before"][0]["extendedProperties"]["private"]["aosBufferFor"] == "Acme catch-up (travel)",
           "S49 address added: the after buffer grows in place, a before buffer is added", str(c2_state(cal, "D1")))
@@ -1812,7 +1813,7 @@ def test_v2_c2_state_rows():
     f = ev("FL", "✈️ Flight | JFK to SCL | LA0533", "2027-01-18T20:15:00-05:00", "2027-01-19T05:50:00-05:00")
     plan, _ = c2_plan([f], [f], None, vars=C2_LIVE, static={})
     b = {a["side"]: (a["body"]["summary"] + "|" + a["body"]["extendedProperties"]["private"]["aosBufferFor"], a["line"]) for a in plan["actions"]}
-    check(b["travel"][0] == "🚌 Travel|✈️ Flight | JFK to SCL | LA0533 (75 to JFK)" and "4:30 PM–5:45 PM (75 min)" in b["travel"][1] and
+    check(b["travel"][0] == "🚌 Travel to JFK|✈️ Flight | JFK to SCL | LA0533 (75 to JFK)" and "4:30 PM–5:45 PM (75 min)" in b["travel"][1] and
           b["before"][0] == "✈️ Airport|✈️ Flight | JFK to SCL | LA0533 (150 at airport)" and "5:45 PM–8:15 PM (150 min)" in b["before"][1],
           "S52 international flight from JFK: 225 min before", str(b))
     check("(60 min)" in b["after"][1] and b["after"][0].startswith("🛬 Landing|") and b["after"][0].endswith("(after landing)"), "S52 60 min after landing", str(b))
@@ -3037,7 +3038,7 @@ def test_buffer_titles_2026_12_31():
     addr = "135 E 71st St, New York, NY 10021, USA"
     check(titles(at_("Acme catch-up", attendees=GUEST)) == {"after": "😎 Decompress"}, "titles: a call is followed by Decompress")
     check(titles(at_("Acme steerco", attendees=GUEST)) == {"before": "📝 Prep", "after": "😎 Decompress"}, "titles: a steerco has Prep and Decompress")
-    check(titles(at_("Dentist", location=addr)) == {"before": "🚌 Travel", "after": "🚌 Travel"}, "titles: an appointment at an address has Travel")
+    check(titles(at_("Dentist", location=addr)) == {"before": "🚌 Travel to Dentist", "after": "🚌 Travel from Dentist"}, "titles: an appointment at an address has Travel")
     check(titles(at_("P: Bradford Training")) == {"after": "😎 Decompress"}, "titles: training is followed by Decompress",
           str(titles(at_("P: Bradford Training"))))
     # A flight: the trip and the airport are two events that touch (Alex, 12/31).
@@ -3047,7 +3048,7 @@ def test_buffer_titles_2026_12_31():
         return {a["side"]: (a["body"]["summary"], a["body"]["start"]["dateTime"][11:16], a["body"]["end"]["dateTime"][11:16],
                             a["body"]["extendedProperties"]["private"]["aosBufferFor"]) for a in plan["actions"]}, plan
     s, plan = spans([fl])
-    check(s["travel"][:3] == ("🚌 Travel", "17:15", "18:30") and s["before"][:3] == ("✈️ Airport", "18:30", "20:00")
+    check(s["travel"][:3] == ("🚌 Travel to JFK", "17:15", "18:30") and s["before"][:3] == ("✈️ Airport", "18:30", "20:00")
           and s["after"][0] == "🛬 Landing" and "(75 to JFK)" in s["travel"][3] and "(90 at airport)" in s["before"][3],
           "flight: 75 of travel, then 90 at the airport", str(s))
     check("add airport travel buffer" in plan["dmText"], "flight: the report names the trip", plan["dmText"])
@@ -3096,6 +3097,29 @@ def test_buffer_titles_2026_12_31():
     check(all(w[n]["parameters"]["options"]["batching"]["batch"]["batchSize"] == 1 for n in
               ("Create Buffer", "Mark Buffer Made", "Tag Meeting", "Move Buffer", "Stamp After Move", "Stamp After Delete",
                "Unmark Buffer Made", "Nudge Neighbour")), "C2 never sends two writes to a meeting at once")
+    # The address: on the way there only, and it follows the meeting (Alex, 12/31).
+    cal = FakeCal([at_("🍽️ AHB | Dinner with Pat", location=addr, attendees=GUEST)])
+    c2_converge(cal, "T1")
+    s = {k: v[0] for k, v in cal.by_side("T1").items()}
+    check(s["before"]["summary"] == "🚌 Travel to Dinner with Pat" and s["before"]["location"] == addr and s["after"]["location"] == "",
+          "address: the way there carries it, emoji and AHB are dropped from the name", str(s))
+    cal.ev["T1"]["location"] = "1388 2nd Ave, New York, NY 10021"
+    runs = c2_converge(cal, "T1")
+    s = {k: v[0] for k, v in cal.by_side("T1").items()}
+    check(runs == [["move"]] and s["before"]["location"].startswith("1388 2nd"), "address: a new address updates the buffer, once", str(runs))
+    conf = [{"name": "CES 2027", "start_date": "2026-12-22", "end_date": "2026-12-22", "city": "Las Vegas", "timezone": "America/Los_Angeles",
+             "venues": "ARIA", "active": True}]
+    def conf_titles(loc, **k):
+        e = at_("Coffee | Alex + Karen", location=loc, **k)
+        plan, _ = c2_plan([e], [e], None, vars=C2_LIVE, static={}, confs=conf)
+        return [(a["body"]["summary"], a["body"]["location"]) for a in plan["actions"]]
+    got = conf_titles("ARIA Resort & Casino, 3730 S Las Vegas Blvd, Las Vegas, NV 89158", attendees=GUEST)
+    check(got and got[0] == ("🎪 Travel to Coffee | Alex + Karen", "ARIA Resort & Casino, 3730 S Las Vegas Blvd, Las Vegas, NV 89158")
+          and got[1] == ("🎪 Travel from Coffee | Alex + Karen", ""), "conference: its own emoji", str(got))
+    got = conf_titles(addr, attendees=GUEST)
+    check(got and got[0][0].startswith("🚌"), "conference: a meeting in another city on those days is ordinary travel", str(got))
+    long = titles(at_("The Very Long Name of a Panel About Advertising and Everything Else in Media", location=addr))["before"]
+    check(len(long) < 80 and long.endswith("…"), "titles: a long name is cut", long)
     # Two meetings start together and only one needs travel: same answer in either order.
     first = ev("T1", "Acme catch-up", iso(d, "15:00"), iso(d, "15:30"), attendees=GUEST)
     call = ev("T2", "Acme call", iso(d, "15:45"), iso(d, "16:15"), attendees=GUEST)

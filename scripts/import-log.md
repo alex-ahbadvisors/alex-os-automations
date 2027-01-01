@@ -552,3 +552,13 @@
 - **Same start**: when two meetings start together and only one needs time before, C2 looked at whichever Google listed first, so Wed 1/6 6:30-7:00 PM ET got two Travel blocks. The larger need now counts. Checked on a copy of the real calendar in both orders: same 50 buffers.
 - **After import**: run the form once; C2 removes the extra block after "2:45pm PT Meeting Alex & Christian" itself.
 - **Tests**: `test_calendar_rules.py` 1879/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0.
+
+## [C2] Travel to, with the address — 2026-12-31
+
+- **Why**: Alex, 12/31: "travel to [event name] and then have the address so it's easy to click", and special conference buffers.
+- **Titles**: "🚌 Travel to <event>" with the event's address as the location; "🚌 Travel from <event>" without one; "🚌 Travel to JFK" and "✈️ Airport" at "JFK Airport". Emoji, "AHB |", "P:" and "Reservation at" are dropped from the name; long names are cut at 60 characters.
+- **Conference**: 🎪 replaces 🚌 for events on a conference's days in its city or at a venue (Conferences tab), guests or not. Minutes are unchanged. This reading of "special conference buffers" is an assumption.
+- `aosBufferPlace` holds the address written, so a changed address updates the buffer once.
+- **Order**: Reclaim's Travel Time adds travel around busy events that have a location, so it must be off before C2 writes addresses.
+- Not imported separately: this file includes the one-write-at-a-time and same-start fixes above.
+- **Tests**: `test_calendar_rules.py` 1884/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0.

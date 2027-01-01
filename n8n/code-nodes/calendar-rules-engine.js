@@ -938,12 +938,41 @@ function crIsMirrorCopy(ev, events) {
 // [C2] What a buffer is called on the calendar (Alex, 2026-12-31: short, with an emoji, as
 // Reclaim did). The meeting's name and the minutes are in the description. Any buffer with
 // travel in it reads Travel; Bradford's minutes are recovery, not a trip.
-function crBufferTitle(side, need) {
-  if (side === 'travel') return '🚌 Travel';
+// Travel names the place to go and carries its address (Alex, 2026-12-31); during a conference
+// it has its own emoji.
+function crShortName(title) {
+  const s = String(title || '').replace(/^[^\p{L}\p{N}\[(]+/u, '').replace(/^(?:AHB|P|A)\s*[|:]\s*/i, '').replace(/^Reservation at\s+/i, '').trim() || 'the meeting';
+  const c = Array.from(s);
+  return c.length <= 60 ? s : c.slice(0, 59).join('').replace(/\s+\S*$/, '') + '…';
+}
+function crPlaceOf(ev) {
+  const loc = String((ev && ev.location) || '').replace(/\s+/g, ' ').trim();
+  return loc && !crIsVirtual(loc) ? loc.slice(0, 300) : '';
+}
+// In the city or a venue of an active conference, on its days. Unlike the CONFERENCE type it
+// needs no guest and covers dinners, coffees and reservations too.
+function crAtConference(ev, rules) {
+  const t = crEventMs(ev), loc = crPlaceOf(ev);
+  if (!t || !loc) return false;
+  return ((rules && rules.conferences) || []).some(c => {
+    const day = crLocalDay(ev, t.s, c.timezone);
+    return day >= c.start && day <= c.end && (crWholeWord(loc, c.city) || crWholeWord(loc, c.name) || c.venues.some(v => crWholeWord(loc, v)));
+  });
+}
+// Where a buffer leads: the airport, or the meeting's address. Nothing on the way back.
+function crBufferPlace(side, need, ev) {
+  if (need.kind === 'flight') {
+    const dep = (crFlightInfo(ev) || {}).dep;
+    return side !== 'after' && dep ? dep + ' Airport' : '';
+  }
+  return side === 'before' ? crPlaceOf(ev) : '';
+}
+function crBufferTitle(side, need, ev, rules) {
+  if (side === 'travel') return '🚌 Travel to ' + ((crFlightInfo(ev) || {}).dep || 'the airport');
   if (need.kind === 'flight') return side === 'before' ? '✈️ Airport' : '🛬 Landing';
   const r = need.rule;
   const travel = /travel/.test((need[side] || {}).label || '') || !!(r && r.travelIncluded && r.id.toUpperCase() !== 'BRADFORD');
-  if (travel) return '🚌 Travel';
+  if (travel) return (crAtConference(ev, rules) ? '🎪' : '🚌') + ' Travel ' + (side === 'before' ? 'to ' : 'from ') + crShortName(ev && ev.summary);
   return side === 'before' ? '📝 Prep' : '😎 Decompress';
 }
 
@@ -1007,7 +1036,7 @@ function crDesiredBuffers(parent, rules, dayEvents) {
     }
     if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: need.after.min, label: need.after.label });
   }
-  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: crBufferTitle(b.side, need),
+  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: crBufferTitle(b.side, need, parent, rules), place: crBufferPlace(b.side, need, parent),
     forTitle: ((title || '(no title)') + (b.label ? ' (' + b.label + ')' : '')).slice(0, 300),
     ruleId: need.rule ? need.rule.id : '', kind: need.kind,
     trimmed: (b.e - b.s) < b.full * 60000, notes: i === 0 ? need.notes : [] }));
@@ -1092,14 +1121,14 @@ function crPlanBuffers(parentId, desired, existing, o) {
     // v2: never write a buffer that is already over (an old meeting touched
     // later, a flight's before-buffer after check-in started).
     if (want && !have.length && !suppressed && !(isFinite(o.now) && want.e <= o.now)) {
-      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle });
+      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle, place: want.place });
     }
     if (want && have.length) {
       const h = have.find(b => b.id === madeNow) || have[0], t = span(h);
       // aosBufferFor: the meeting's name as it was when the buffer was written.
       if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary ||
-          (want.forTitle && crPriv(h).aosBufferFor !== want.forTitle)) {
-        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle, fromS: t.s, fromE: t.e });
+          (want.forTitle && crPriv(h).aosBufferFor !== want.forTitle) || String(crPriv(h).aosBufferPlace || '') !== (want.place || '')) {
+        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle, place: want.place, fromS: t.s, fromE: t.e });
       }
       if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;
       for (const x of have) {
@@ -1136,10 +1165,11 @@ function crBufferBody(parentId, a, bulk) {
     start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },
     end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },
     transparency: 'opaque',
+    location: a.place || '',
     colorId: '8',
     description: (a.forTitle ? 'For: ' + a.forTitle.replace(/</g, '‹').replace(/>/g, '›') + '\n\n' : '') + 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',
     reminders: { useDefault: false, overrides: [] },
-    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side, ...(a.forTitle ? { aosBufferFor: a.forTitle } : {}), ...(bulk ? { aosBufferBulk: bulk } : {}) } }
+    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side, ...(a.forTitle ? { aosBufferFor: a.forTitle, aosBufferPlace: a.place || '' } : {}), ...(bulk ? { aosBufferBulk: bulk } : {}) } }
   };
 }
 
