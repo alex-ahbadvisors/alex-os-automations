@@ -507,7 +507,7 @@
 ## Calendar go-live fixes: [C1], [C2], [C3], [C5], [C6], [C7], [C8], [C9] — 2026-12-30
 
 - **Why**: Alex, 12/30: "would love to have calendar sooner". The new C2 was run on this Mac over the real calendar for 1/1 to 1/22: 47 buffers on 38 meetings (63 before these fixes).
-- **[C2]** `c2-calendar-buffers.json`: holds (`hold_title_prefixes`) get no buffer; a block of Alex's own no longer shortens airport time; meetings that start or end together share one buffer. New form **Check Upcoming Meetings** (path `b5d0c2a7-3e41-4c69-9f7a-c2upcoming0001`): in dry run it posts the full list to approve, live it adds the buffers existing meetings lack. Ten requests a second.
+- **[C2]** `c2-calendar-buffers.json`: holds (`hold_title_prefixes`) get no buffer; a block of Alex's own no longer shortens airport time; meetings that start or end together share one buffer. New form **Check Upcoming Meetings** (path `90dc137f-ae2a-4b9d-9c6d-2571b1e46dcd`, see below): in dry run it posts the full list to approve, live it adds the buffers existing meetings lack. Ten requests a second.
 - **[C3]**: two tasks on one event are counted over every task read, so an already-synced type is never overwritten or cleared.
 - **[C5], [C6]**: the "not an invite" / "not scheduling" post removes the label and moves the thread to AHB Whole Team. The two calls to `/labels` and `/team` (404, runs 99121 and 100110) are removed. C5 looks for its `_Checked` note among posts, where it writes it.
 - **[C7]**: Reclaim Travel blocks, all-day events and "P: ALEX TIME" never conflict; both Code nodes read the hold words from the sheet.
@@ -517,3 +517,4 @@
 - **Tests**: `test_calendar_rules.py`, `test_calendar_mirror.py` 58/0, `test_travel_emails.py` 133/0. The new calendar checks were also run against main's workflows: 24 of 34 failed there. `test_validate_node_versions.py` has two failures that main has too.
 - **Not verified here**: the Missive post against a live thread, and the form run inside n8n.
 - **Go-live** (Alex): import C1, C7, C9, C8, C3, C5, C6, then C2, each over its live workflow; Error workflow = [S8]; Publish. C2 stays in dry run until the list is approved, then `Calendar_Buffers_Dry_Run` = `false` and the form once more.
+- **Live 12/31 22:13 to 22:22 ET**: all eight imported and published. The import changed two form addresses, because those forms' webhookId equalled their Form Path: C2's form is now `90dc137f-...` (kept), and C8's Sync now moved to `ab55d09d-...`, so every Sync now link gave a 404 until Form Path goes back to `67fef0ab-a213-4aea-8221-53e1243596e9`. C5, C6 and C9 kept their Missive addresses. The builders now keep the two values different, and `test_calendar_mirror.py` checks it on every C workflow.

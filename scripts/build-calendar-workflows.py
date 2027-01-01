@@ -1280,7 +1280,9 @@ def mention(wf, names):
 
 
 UPCOMING_FORM = "Check Upcoming Meetings"
-UPCOMING_PATH = "b5d0c2a7-3e41-4c69-9f7a-c2upcoming0001"
+UPCOMING_PATH = "90dc137f-ae2a-4b9d-9c6d-2571b1e46dcd"  # the live address since the 2026-12-31 import
+# Must differ from the path, or n8n changes the form's address on every import.
+UPCOMING_WEBHOOK_ID = "3a7d5c20-94be-4f16-8c1d-2b6e0f9a4c02"
 
 
 def add_c2_upcoming(wf):
@@ -1299,12 +1301,14 @@ def add_c2_upcoming(wf):
             "options": {"appendAttribution": False, "buttonLabel": "Check",
                         "respondWithOptions": {"values": {
                             "formSubmittedText": "Checking. The result posts in #calendar in a minute or two."}},
-                        "path": UPCOMING_PATH}}, webhookId=UPCOMING_PATH))
+                        "path": UPCOMING_PATH}}, webhookId=UPCOMING_WEBHOOK_ID))
         wf["nodes"].append(cal_get_all("Get Upcoming Events", [x, y - 200], "={{ $now.toISO() }}",
             "={{ $now.plus({ days: Math.min(31, Math.max(1, Number($json['Days ahead']) || 14)) }).toISO() }}"))
         wf["connections"][UPCOMING_FORM] = {"main": [[{"node": "Get Upcoming Events", "type": "main", "index": 0}]]}
         wf["connections"]["Get Upcoming Events"] = {"main": [[{"node": "Normalize Trigger", "type": "main", "index": 0}]]}
         by = {n["name"]: n for n in wf["nodes"]}
+    by[UPCOMING_FORM]["parameters"]["options"]["path"] = UPCOMING_PATH
+    by[UPCOMING_FORM]["webhookId"] = UPCOMING_WEBHOOK_ID
     # Many meetings at once: ten requests a second, within Google's limits.
     for name in ("Find Existing Buffers", "Get Meeting", "Create Buffer", "Mark Buffer Made"):
         by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": 10, "batchInterval": 1000}}

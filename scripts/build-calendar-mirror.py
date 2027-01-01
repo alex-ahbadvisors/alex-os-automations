@@ -22,6 +22,9 @@ LIB = os.path.join(REPO, "n8n", "code-nodes", "c8-mirror-lib.js")
 MARK = "// ===== end c8-mirror-lib ====="
 # The live Sync now form address (its Form Path option): every Sync now link uses it.
 SYNC_NOW_WEBHOOK = "67fef0ab-a213-4aea-8221-53e1243596e9"
+# Must differ from the address: on import n8n makes a new webhookId, and when the old one
+# equals Form Path it moves Form Path too, which breaks every link (happened 2026-12-31).
+SYNC_NOW_WEBHOOK_ID = "0c8f0a11-5e0b-4b7e-9d53-5c8a7e6b2c08"
 
 
 def refresh(wf, lib):
@@ -40,6 +43,7 @@ def refresh(wf, lib):
     form = [n for n in wf["nodes"] if n["type"] == "n8n-nodes-base.formTrigger"]
     if len(form) != 1 or (form[0]["parameters"].get("options") or {}).get("path") != SYNC_NOW_WEBHOOK:
         sys.exit("[C8] the Sync Now Form must keep Form Path %s (the address every Sync now link uses)" % SYNC_NOW_WEBHOOK)
+    form[0]["webhookId"] = SYNC_NOW_WEBHOOK_ID
     return wf
 
 

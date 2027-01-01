@@ -5,6 +5,7 @@ Run: python3 scripts/tests/test_calendar_mirror.py
 """
 import json
 import os
+import re
 import subprocess
 import shutil
 import tempfile
@@ -223,6 +224,17 @@ def test_structure():
     check(by["Every Day 6 AM"]["parameters"]["rule"]["interval"][0]["expression"] == "0 6 * * *", "runs once a day at 6 AM")
     check((by["Sync Now Form"]["parameters"].get("options") or {}).get("path") == "67fef0ab-a213-4aea-8221-53e1243596e9",
           "the Sync now form's address is pinned by Form Path (an import can change its webhookId)")
+    for wf_file in sorted(os.listdir(os.path.join(REPO, "n8n-workflows"))):
+        if not re.match(r"c\d+-.*\.json$", wf_file):
+            continue
+        with open(os.path.join(REPO, "n8n-workflows", wf_file), encoding="utf-8") as fh:
+            nodes = json.load(fh)["nodes"]
+        for n in nodes:
+            if n["type"] in ("n8n-nodes-base.formTrigger", "n8n-nodes-base.webhook"):
+                p = n["parameters"]
+                path = p.get("path") or (p.get("options") or {}).get("path")
+                check(bool(path) and path != n.get("webhookId"), wf_file + ": " + n["name"]
+                      + " keeps its address on import (path set, and not equal to webhookId)", str(path))
     lanes = [("Settings", "Read Settings Tab", "Get Calendar Settings", "Upsert Calendar Settings", "key"),
              ("Rules", "Read Rules Tab", "Get Calendar Rules", "Upsert Calendar Rules", "rule_id"),
              ("Conferences", "Read Conferences Tab", "Get Conferences", "Upsert Conferences", "name"),
