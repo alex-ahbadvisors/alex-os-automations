@@ -3093,8 +3093,18 @@ def test_buffer_titles_2026_12_31():
     plan = c2_live_run(cal, "T1")
     check("rename after buffer: 😎 Decompress" in plan["dmText"] and "(was" not in plan["dmText"], "titles: the report says rename", plan["dmText"])
     w = {n["name"]: n for n in load("c2-calendar-buffers.json")["nodes"]}
-    check(all(w[n]["parameters"]["options"]["batching"]["batch"]["batchSize"] == 2 for n in
-              ("Create Buffer", "Mark Buffer Made", "Tag Meeting", "Move Buffer", "Stamp After Move")), "C2 writes two at a time")
+    check(all(w[n]["parameters"]["options"]["batching"]["batch"]["batchSize"] == 1 for n in
+              ("Create Buffer", "Mark Buffer Made", "Tag Meeting", "Move Buffer", "Stamp After Move", "Stamp After Delete",
+               "Unmark Buffer Made", "Nudge Neighbour")), "C2 never sends two writes to a meeting at once")
+    # Two meetings start together and only one needs travel: same answer in either order.
+    first = ev("T1", "Acme catch-up", iso(d, "15:00"), iso(d, "15:30"), attendees=GUEST)
+    call = ev("T2", "Acme call", iso(d, "15:45"), iso(d, "16:15"), attendees=GUEST)
+    trip = ev("T3", "Dentist", iso(d, "15:45"), iso(d, "16:30"), location=addr)
+    got = []
+    for day in ([first, call, trip], [first, trip, call]):
+        plan, _ = c2_plan([first], day, None, vars=C2_LIVE, static={})
+        got.append([a["side"] for a in plan["actions"]])
+    check(got == [[], []], "same start: the trip's buffer is served first, whatever the order", str(got))
 
 
 def test_full_emails_2026_12_31():

@@ -544,3 +544,11 @@
 - C1 and C6 JSON changed only through the shared engine; they do not build titles, so neither needs an import.
 - Includes the two-a-second writes above, now also on Move Buffer and Stamp After Move.
 - **Tests**: `test_calendar_rules.py` 1878/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: C2 0 high, 4 medium, as on main.
+
+## [C2] One write at a time, and meetings that start together — 2026-12-31
+
+- **Live 12/31 23:38 ET**: titles version published (`fd29eec8-...`), form run 100719: 44 buffers moved or renamed, two airport trips created.
+- **Correction**: the "Rate Limit Exceeded" errors are not only about speed. All 8 in run 100719 were one of two writes to the same meeting, sent together (its before and after buffers). Two a second, as above, did not help. All calendar writes now go one at a time, 0.3 seconds apart. Without this, any new meeting with two buffers could trigger the warning.
+- **Same start**: when two meetings start together and only one needs time before, C2 looked at whichever Google listed first, so Wed 1/6 6:30-7:00 PM ET got two Travel blocks. The larger need now counts. Checked on a copy of the real calendar in both orders: same 50 buffers.
+- **After import**: run the form once; C2 removes the extra block after "2:45pm PT Meeting Alex & Christian" itself.
+- **Tests**: `test_calendar_rules.py` 1879/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0.

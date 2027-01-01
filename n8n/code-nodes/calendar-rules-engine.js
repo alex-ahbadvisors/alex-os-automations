@@ -999,7 +999,10 @@ function crDesiredBuffers(parent, rules, dayEvents) {
     const next = others.filter(o => o.s >= t.e).sort((a, b) => a.s - b.s)[0];
     if (next) {
       const gap = next.s - t.e;
-      const nb = Math.min(crBufferNeeds(next.ev, rules).before.min * 60000, gap);
+      // Several meetings can start together: the one that needs most time counts, so the
+      // answer does not depend on the order Google lists them (Wed 1/6, 2026-12-31).
+      const most = Math.max(...others.filter(o => o.s === next.s).map(o => crBufferNeeds(o.ev, rules).before.min));
+      const nb = Math.min(most * 60000, gap);
       e = Math.min(e, next.s - nb);
     }
     if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: need.after.min, label: need.after.label });

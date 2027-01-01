@@ -1362,11 +1362,13 @@ def add_c2_upcoming(wf):
         by = {n["name"]: n for n in wf["nodes"]}
     by[UPCOMING_FORM]["parameters"]["options"]["path"] = UPCOMING_PATH
     by[UPCOMING_FORM]["webhookId"] = UPCOMING_WEBHOOK_ID
-    # Many meetings at once. Reads: ten a second. Writes: two a second, because at ten Google
-    # refused 10 of 43 tag writes with "Rate Limit Exceeded" (run 100687, 2026-12-31).
-    for name, size in (("Find Existing Buffers", 10), ("Get Meeting", 10), ("Create Buffer", 2), ("Mark Buffer Made", 2),
-                       ("Tag Meeting", 2), ("Move Buffer", 2), ("Stamp After Move", 2)):
-        by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": size, "batchInterval": 1000}}
+    # Many meetings at once. Reads: ten a second. Writes: one at a time, because Google answers
+    # "Rate Limit Exceeded" when two writes reach the same meeting together, as its before and
+    # after buffers do (runs 100687 and 100719, 2026-12-31).
+    for name, size in (("Find Existing Buffers", 10), ("Get Meeting", 10), ("Create Buffer", 1), ("Mark Buffer Made", 1),
+                       ("Tag Meeting", 1), ("Move Buffer", 1), ("Stamp After Move", 1), ("Stamp After Delete", 1),
+                       ("Unmark Buffer Made", 1), ("Nudge Neighbour", 1)):
+        by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": size, "batchInterval": 1000 if size > 1 else 300}}
     by["Mark Buffer Made"]["parameters"]["jsonBody"] = (
         "={{ JSON.stringify({ extendedProperties: { private: Object.assign("
         "Object.fromEntries([['aosBufferMade_' + $json.extendedProperties.private.aosBufferSide, $json.id]]), "
