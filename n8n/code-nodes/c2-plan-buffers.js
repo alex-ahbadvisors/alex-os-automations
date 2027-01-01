@@ -56,7 +56,8 @@ for (const k of Object.keys(seenStore)) if ((seenStore[k].x || 0) < now) delete 
 const LOOP_WINDOW_MS = 10 * 60000, LOOP_MAX = 4;
 for (const k of Object.keys(loopStore)) if ((loopStore[k].t || 0) + LOOP_WINDOW_MS < now) delete loopStore[k];
 const stamp = new Date(now).toISOString();
-const tagStamp = { extendedProperties: { private: { aosBufferSync: stamp } } };
+// From the form, C1 and C7 are told that the change is C2's own (aosBufferBulk).
+const tagStamp = { extendedProperties: { private: { aosBufferSync: stamp, ...(fromForm ? { aosBufferBulk: stamp } : {}) } } };
 // v2 table check: missing columns or rows, bad color numbers, unreadable
 // Conferences rows. Kendra is told at most once a day; seed values fill the gaps.
 const tableDm = crTableDm(rules, store, now, '[C2] Calendar Buffers');
@@ -165,7 +166,7 @@ parents.forEach((p, idx) => {
       store.c2DryRun[p.parentId] = { expires: desired[desired.length - 1].e + 2 * 86400000, buffers: desired.map(d => ({
         id: 'dryrun-' + p.parentId + '-' + d.side, summary: d.summary,
         start: { dateTime: new Date(d.s).toISOString() }, end: { dateTime: new Date(d.e).toISOString() },
-        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side } }
+        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side, aosBufferFor: d.forTitle } }
       })) };
     } else {
       delete store.c2DryRun[p.parentId];
@@ -177,7 +178,7 @@ parents.forEach((p, idx) => {
       nudges.map(nb => '• would re-check the buffers of *' + nb.title + '*').join('\n'));
     return;
   }
-  const title = meeting.summary || (existing[0] && String(existing[0].summary || '').replace(/^Buffer: /, '')) || '(deleted meeting)';
+  const title = meeting.summary || (existing[0] && String(crPriv(existing[0]).aosBufferFor || existing[0].summary || '').replace(/^Buffer: /, '')) || '(deleted meeting)';
   const t = crEventMs(meeting);
   if (!dryRun) {
     const l = loopStore[p.parentId];

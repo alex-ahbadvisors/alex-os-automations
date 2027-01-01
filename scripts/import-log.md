@@ -534,3 +534,12 @@
 - **Live 12/31 23:07 ET**: `Calendar_Buffers_Dry_Run` = `false`, form run 100687. All 43 buffers on the approved list were created. 10 of 43 Mark Buffer Made writes, and 1 Tag Meeting write in run 100689, were refused by Google ("Rate Limit Exceeded") at ten writes a second. The buffers are right; only the note on the meeting is missing, so a hand-deleted buffer there could come back. C2 writes the note on its next run over that meeting.
 - **Fix**: Create Buffer, Mark Buffer Made and Tag Meeting now send two a second. Not imported yet; normal runs touch one or two meetings and are not affected.
 - **Tests**: `test_calendar_rules.py` 1864/0.
+
+## [C2] Buffer titles — 2026-12-31
+
+- **Why**: Alex, 12/31: different titles for travel and decompress, "I liked the emoji that Reclaim did".
+- **Titles**: 🚌 Travel (any travel in it), ✈️ Airport, 🛬 Landing, 📝 Prep, 😎 Decompress. All stay graphite, as Reclaim's were. The meeting name and minutes are in the description ("For: ...") and in `aosBufferFor`; a renamed meeting updates both.
+- **After import**: the form renames the buffers already made, in place (same id and time). C1 and C7 skip those writes (`aosBufferBulk`).
+- C1 and C6 JSON changed only through the shared engine; they do not build titles, so neither needs an import.
+- Includes the two-a-second writes above, now also on Move Buffer and Stamp After Move.
+- **Tests**: `test_calendar_rules.py` 1872/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: C2 0 high, 4 medium, as on main.

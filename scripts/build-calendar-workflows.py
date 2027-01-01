@@ -291,7 +291,7 @@ def build_c2(src):
         "## [C2] Calendar Buffers: DRY RUN until Alex flips it\n"
         "Replaces Reclaim's Decompress and Travel blocks. When a meeting of a buffered type "
         "(Calendar Rules column `creates_buffers` = true) is created, moved or deleted, C2 works out its "
-        "\"Buffer: <meeting>\" events before and after.\n\n"
+        "buffers before and after: 🚌 Travel, ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress (the meeting is named in the description).\n\n"
         "**Dry run** (default): n8n variable `Calendar_Buffers_Dry_Run` is anything but `false`. "
         "Nothing is written; Kendra gets a DM with the changes it would make.\n\n"
         "**Live**: set the variable to `false`. Buffers are created busy and tagged in "
@@ -1365,13 +1365,15 @@ def add_c2_upcoming(wf):
     # Many meetings at once. Reads: ten a second. Writes: two a second, because at ten Google
     # refused 10 of 43 tag writes with "Rate Limit Exceeded" (run 100687, 2026-12-31).
     for name, size in (("Find Existing Buffers", 10), ("Get Meeting", 10), ("Create Buffer", 2), ("Mark Buffer Made", 2),
-                       ("Tag Meeting", 2)):
+                       ("Tag Meeting", 2), ("Move Buffer", 2), ("Stamp After Move", 2)):
         by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": size, "batchInterval": 1000}}
     by["Mark Buffer Made"]["parameters"]["jsonBody"] = (
         "={{ JSON.stringify({ extendedProperties: { private: Object.assign("
         "Object.fromEntries([['aosBufferMade_' + $json.extendedProperties.private.aosBufferSide, $json.id]]), "
         "$json.extendedProperties.private.aosBufferBulk ? { aosBufferBulk: $json.extendedProperties.private.aosBufferBulk } : {}) } }) }}")
     about = by["About C2"]["parameters"]
+    about["content"] = about["content"].replace("its \"Buffer: <meeting>\" events before and after.",
+        "the buffers before and after: 🚌 Travel, ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress (the meeting is named in the description).")
     if "Check upcoming meetings" not in about["content"]:
         about["content"] = about["content"].replace("Kill switch:",
             "**Check upcoming meetings** (the form): runs the check over every meeting in the next 14 days, or the "

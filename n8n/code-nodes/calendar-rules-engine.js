@@ -931,6 +931,17 @@ function crIsMirrorCopy(ev, events) {
   return twins.some(o => cmp(o, ev) < 0);
 }
 
+// [C2] What a buffer is called on the calendar (Alex, 2026-12-31: short, with an emoji, as
+// Reclaim did). The meeting's name and the minutes are in the description. Any buffer with
+// travel in it reads Travel; Bradford's minutes are recovery, not a trip.
+function crBufferTitle(side, need) {
+  if (need.kind === 'flight') return side === 'before' ? '✈️ Airport' : '🛬 Landing';
+  const r = need.rule;
+  const travel = /travel/.test((need[side] || {}).label || '') || !!(r && r.travelIncluded && r.id.toUpperCase() !== 'BRADFORD');
+  if (travel) return '🚌 Travel';
+  return side === 'before' ? '📝 Prep' : '😎 Decompress';
+}
+
 // [C2] Desired buffers for one parent event. dayEvents: the calendar around it.
 // Trimming (v2): a buffer never overlaps another live meeting (double-bookings
 // included) or another meeting's buffer. Between two meetings the gap is split:
@@ -980,8 +991,8 @@ function crDesiredBuffers(parent, rules, dayEvents) {
     }
     if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: need.after.min, label: need.after.label });
   }
-  const base = 'Buffer: ' + (title || '(no title)');
-  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: base + (b.label ? ' (' + b.label + ')' : ''),
+  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: crBufferTitle(b.side, need),
+    forTitle: ((title || '(no title)') + (b.label ? ' (' + b.label + ')' : '')).slice(0, 300),
     ruleId: need.rule ? need.rule.id : '', kind: need.kind,
     trimmed: (b.e - b.s) < b.full * 60000, notes: i === 0 ? need.notes : [] }));
 }
@@ -1065,12 +1076,14 @@ function crPlanBuffers(parentId, desired, existing, o) {
     // v2: never write a buffer that is already over (an old meeting touched
     // later, a flight's before-buffer after check-in started).
     if (want && !have.length && !suppressed && !(isFinite(o.now) && want.e <= o.now)) {
-      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary });
+      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle });
     }
     if (want && have.length) {
       const h = have.find(b => b.id === madeNow) || have[0], t = span(h);
-      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary) {
-        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, fromS: t.s, fromE: t.e });
+      // aosBufferFor: the meeting's name as it was when the buffer was written.
+      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary ||
+          (want.forTitle && crPriv(h).aosBufferFor !== want.forTitle)) {
+        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle, fromS: t.s, fromE: t.e });
       }
       if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;
       for (const x of have) {
@@ -1108,9 +1121,9 @@ function crBufferBody(parentId, a, bulk) {
     end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },
     transparency: 'opaque',
     colorId: '8',
-    description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',
+    description: (a.forTitle ? 'For: ' + a.forTitle.replace(/</g, '‹').replace(/>/g, '›') + '\n\n' : '') + 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',
     reminders: { useDefault: false, overrides: [] },
-    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side, ...(bulk ? { aosBufferBulk: bulk } : {}) } }
+    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side, ...(a.forTitle ? { aosBufferFor: a.forTitle } : {}), ...(bulk ? { aosBufferBulk: bulk } : {}) } }
   };
 }
 
@@ -1123,6 +1136,7 @@ function crActionLine(a, rules) {
       (tz ? '; ' + crFmtTime(s) + '–' + crFmtTime(e) + ' ET' : '') + ')' : '(time unknown)';
   const day = ms => crFmtDayIn(ms, tz);
   if (a.op === 'create') return '• add ' + a.side + ' buffer ' + day(a.s) + ' ' + span(a.s, a.e);
+  if (a.op === 'move' && a.s === a.fromS && a.e === a.fromE) return '• rename ' + a.side + ' buffer: ' + a.summary;
   if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + day(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';
   if (a.op === 'tag') return (a.notes || []).join('\n');
   return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? day(a.s) + ' ' : '') + span(a.s, a.e);

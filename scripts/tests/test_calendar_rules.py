@@ -425,10 +425,10 @@ def test_c2_live_never_touches_foreign_events():
     check(set(plan["refused"]) == {"F1", "F2"}, "foreign events are refused, not touched")
     create = [a for a in plan["actions"] if a["op"] == "create"][0]
     priv = create["body"]["extendedProperties"]["private"]
-    check(priv == {"aosBufferOwner": "c2-calendar-buffers", "aosBufferParent": "L2", "aosBufferSide": "after"},
+    check(priv == {"aosBufferOwner": "c2-calendar-buffers", "aosBufferParent": "L2", "aosBufferSide": "after", "aosBufferFor": "Client Lunch"},
           "created buffer is linked to its parent")
-    check(create["body"]["transparency"] == "opaque" and create["body"]["summary"] == "Buffer: Client Lunch",
-          "buffer is busy and titled Buffer: <event>")
+    check(create["body"]["transparency"] == "opaque" and create["body"]["summary"] == "🚌 Travel",
+          "buffer is busy and titled for what it is")
     check("id" not in create["body"], "create leaves the buffer id to Google")
     mv = [a for a in plan["actions"] if a["op"] == "move"][0]
     check("id" not in mv["body"], "move body does not try to change the event id")
@@ -792,7 +792,9 @@ def c2_steps_full(cal, plan, by_node=True):
 
     def move(a):
         def f():
-            cal.ev[a["bufferId"]].update(copy.deepcopy({k: a["body"][k] for k in ("summary", "start", "end")}))
+            # Move Buffer PATCHes the whole body; Google merges the private properties.
+            cal.ev[a["bufferId"]].update(copy.deepcopy({k: a["body"][k] for k in ("summary", "start", "end", "description")}))
+            cal.priv(a["bufferId"]).update(a["body"]["extendedProperties"]["private"])
         return f
 
     def stamp(a):
@@ -1094,8 +1096,8 @@ def test_c2_state_table():
     cal = copy.deepcopy(base)
     cal.ev["L"]["summary"] = "Client Lunch (Acme)"
     c2_converge(cal, "L")
-    check(all(b["summary"] == "Buffer: Client Lunch (Acme)" for b in cal.buffers("L")) and len(cal.buffers("L")) == 2,
-          "S04 rename retitles both buffers", str([b["summary"] for b in cal.buffers("L")]))
+    check(all(b["summary"] == "🚌 Travel" and b["extendedProperties"]["private"]["aosBufferFor"] == "Client Lunch (Acme)" and b["description"].startswith("For: Client Lunch (Acme)") for b in cal.buffers("L")) and len(cal.buffers("L")) == 2,
+          "S04 rename updates the meeting name in both buffers", str([b["summary"] for b in cal.buffers("L")]))
     # S05 gap shrinks partly: trimmed
     cal = settled([lunch, ev("m", "Client call", iso(d, "11:30"), iso(d, "12:15"))])
     c2_ok(cal, "L", {"before": ("17:15", "17:30"), "after": ("18:30", "19:15")}, "S05 trimmed")
@@ -1765,14 +1767,14 @@ def test_v2_c2_state_rows():
     # S48 in person: one buffer per side, travel + type, labelled; lunch keeps 30/45.
     s = ev("ST", "Acme steerco", iso(d, "13:00"), iso(d, "14:00"), attendees=GUEST, location=addr)
     plan, _ = c2_plan([s], [s], None, vars=C2_LIVE, static={})
-    bodies = {a["side"]: a["body"]["summary"] for a in plan["actions"] if a["op"] == "create"}
-    check(bodies == {"before": "Buffer: Acme steerco (30 travel + 30)", "after": "Buffer: Acme steerco (30 travel + 60)"},
+    bodies = {a["side"]: a["body"]["summary"] + "|" + a["body"]["extendedProperties"]["private"]["aosBufferFor"] for a in plan["actions"] if a["op"] == "create"}
+    check(bodies == {"before": "🚌 Travel|Acme steerco (30 travel + 30)", "after": "🚌 Travel|Acme steerco (30 travel + 60)"},
           "S48 in-person steerco: travel + type in one buffer per side, labelled", str(bodies))
     check("12:00 PM–1:00 PM (60 min)" in plan["dmText"] and "2:00 PM–3:30 PM (90 min)" in plan["dmText"],
           "S48 in-person steerco: 60 before, 90 after", plan["dmText"])
     l = ev("LU", "Lunch with Pat", iso(d, "12:30"), iso(d, "13:30"), location=addr)
     plan, _ = c2_plan([l], [l], None, vars=C2_LIVE, static={})
-    check(sorted(a["body"]["summary"] for a in plan["actions"]) == ["Buffer: Lunch with Pat"] * 2 and
+    check(sorted(a["body"]["summary"] for a in plan["actions"]) == ["🚌 Travel"] * 2 and
           "12:00 PM–12:30 PM (30 min)" in plan["dmText"] and "1:30 PM–2:15 PM (45 min)" in plan["dmText"],
           "S48 lunch at an address keeps 30/45 (travel included)", plan["dmText"])
     # S49 an address is added to a meeting that already has its buffers: same sides, moved and retitled.
@@ -1783,8 +1785,9 @@ def test_v2_c2_state_rows():
     runs = c2_converge(cal, "D1")
     sides = cal.by_side("D1")
     check(runs is not None and sorted(runs[0]) == ["create", "move"] and sides["after"][0]["id"] == after_id and
-          sides["after"][0]["summary"] == "Buffer: Acme catch-up (30 travel + 10)" and
-          sides["before"][0]["summary"] == "Buffer: Acme catch-up (travel)",
+          sides["after"][0]["summary"] == sides["before"][0]["summary"] == "🚌 Travel" and
+          sides["after"][0]["extendedProperties"]["private"]["aosBufferFor"] == "Acme catch-up (30 travel + 10)" and
+          sides["before"][0]["extendedProperties"]["private"]["aosBufferFor"] == "Acme catch-up (travel)",
           "S49 address added: the after buffer grows in place, a before buffer is added", str(c2_state(cal, "D1")))
     check(not any(k.startswith("aosBufferSuppressed") and v == "1" for k, v in cal.priv("D1").items()), "S49 nothing suppressed")
     # S50 a color turns a DEFAULT meeting into a steerco (rules with a color for STEERCO).
@@ -1808,10 +1811,10 @@ def test_v2_c2_state_rows():
     # S52 flights: before = travel to the airport + time there, after = 60 min.
     f = ev("FL", "✈️ Flight | JFK to SCL | LA0533", "2027-01-18T20:15:00-05:00", "2027-01-19T05:50:00-05:00")
     plan, _ = c2_plan([f], [f], None, vars=C2_LIVE, static={})
-    b = {a["side"]: (a["body"]["summary"], a["line"]) for a in plan["actions"]}
-    check(b["before"][0] == "Buffer: ✈️ Flight | JFK to SCL | LA0533 (75 to JFK + 150 at airport)" and "(225 min)" in b["before"][1],
+    b = {a["side"]: (a["body"]["summary"] + "|" + a["body"]["extendedProperties"]["private"]["aosBufferFor"], a["line"]) for a in plan["actions"]}
+    check(b["before"][0] == "✈️ Airport|✈️ Flight | JFK to SCL | LA0533 (75 to JFK + 150 at airport)" and "(225 min)" in b["before"][1],
           "S52 international flight from JFK: 225 min before", str(b))
-    check("(60 min)" in b["after"][1] and b["after"][0].endswith("(after landing)"), "S52 60 min after landing", str(b))
+    check("(60 min)" in b["after"][1] and b["after"][0].startswith("🛬 Landing|") and b["after"][0].endswith("(after landing)"), "S52 60 min after landing", str(b))
     u = ev("FU", "Flight to Vegas", iso(d, "15:00"), iso(d, "18:00"))
     plan, _ = c2_plan([u], [u], None, vars={}, static={})
     check("(165 min)" in plan["dmText"] and ":warning: flight: departure airport not found" in plan["dmText"],
@@ -3021,6 +3024,41 @@ def test_golive_2026_12_30():
           "golive: C5 looks for its note among posts, where it writes it")
 
 
+def test_buffer_titles_2026_12_31():
+    """Reclaim-style titles (Alex, 12/31): what the buffer is, not which meeting."""
+    d = "2026-12-22"
+    def titles(e):
+        plan, _ = c2_plan([e], [e], None, vars=C2_LIVE, static={})
+        return {a["side"]: a["body"]["summary"] for a in plan["actions"] if a["op"] == "create"}
+    at_ = lambda t, **k: ev("T1", t, iso(d, "15:00"), iso(d, "16:00"), **k)
+    addr = "135 E 71st St, New York, NY 10021, USA"
+    check(titles(at_("Acme catch-up", attendees=GUEST)) == {"after": "😎 Decompress"}, "titles: a call is followed by Decompress")
+    check(titles(at_("Acme steerco", attendees=GUEST)) == {"before": "📝 Prep", "after": "😎 Decompress"}, "titles: a steerco has Prep and Decompress")
+    check(titles(at_("Dentist", location=addr)) == {"before": "🚌 Travel", "after": "🚌 Travel"}, "titles: an appointment at an address has Travel")
+    check(titles(at_("P: Bradford Training")) == {"after": "😎 Decompress"}, "titles: training is followed by Decompress",
+          str(titles(at_("P: Bradford Training"))))
+    # The 43 buffers made before this change are renamed in place, once, and keep their ids and times.
+    m = at_("Bianca <> Alex - Demo", attendees=GUEST)
+    cal = FakeCal([m])
+    c2_converge(cal, "T1")
+    b = cal.buffers("T1")[0]
+    old = cal.ev[b["id"]]
+    old["summary"] = "Buffer: Bianca <> Alex - Demo"
+    old["extendedProperties"]["private"].pop("aosBufferFor")
+    runs = c2_converge(cal, "T1")
+    new = cal.buffers("T1")
+    check(runs == [["move"]] and len(new) == 1 and new[0]["id"] == b["id"] and new[0]["start"] == b["start"] and new[0]["end"] == b["end"]
+          and new[0]["summary"] == "😎 Decompress", "titles: an old buffer is renamed once, in place", str((runs, new)))
+    check("<" not in new[0]["description"] and "Bianca" in new[0]["description"], "titles: the meeting is named in the description", new[0]["description"])
+    old = cal.ev[b["id"]]
+    old["summary"] = "Buffer: x"
+    plan = c2_live_run(cal, "T1")
+    check("rename after buffer: 😎 Decompress" in plan["dmText"] and "(was" not in plan["dmText"], "titles: the report says rename", plan["dmText"])
+    w = {n["name"]: n for n in load("c2-calendar-buffers.json")["nodes"]}
+    check(all(w[n]["parameters"]["options"]["batching"]["batch"]["batchSize"] == 2 for n in
+              ("Create Buffer", "Mark Buffer Made", "Tag Meeting", "Move Buffer", "Stamp After Move")), "C2 writes two at a time")
+
+
 def test_full_emails_2026_12_31():
     """C5 and C6 read whole emails, and tell Kendra when the AI gives no answer."""
     def msg(i, who, at, preview):
@@ -3103,7 +3141,7 @@ def main():
         print("C2 not in this checkout: C2 and R2d checks skipped")
     v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces, test_c6_counterpart_zone, test_away_days,
                 test_v2_untyped_list_off, test_calendar_settings, test_fresh_build_inactive) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
-        ((test_v2_review_fixes, test_r2d_attendance, test_golive_2026_12_30, test_full_emails_2026_12_31) if HAS_C2 else ())
+        ((test_v2_review_fixes, test_r2d_attendance, test_golive_2026_12_30, test_full_emails_2026_12_31, test_buffer_titles_2026_12_31) if HAS_C2 else ())
     tests = (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
                   test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
                   test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,
