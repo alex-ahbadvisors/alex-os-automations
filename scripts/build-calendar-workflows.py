@@ -291,7 +291,7 @@ def build_c2(src):
         "## [C2] Calendar Buffers: DRY RUN until Alex flips it\n"
         "Replaces Reclaim's Decompress and Travel blocks. When a meeting of a buffered type "
         "(Calendar Rules column `creates_buffers` = true) is created, moved or deleted, C2 works out its "
-        "\"Buffer: <meeting>\" events before and after.\n\n"
+        "buffers before and after: 🚌 Travel, ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress (the meeting is named in the description).\n\n"
         "**Dry run** (default): n8n variable `Calendar_Buffers_Dry_Run` is anything but `false`. "
         "Nothing is written; Kendra gets a DM with the changes it would make.\n\n"
         "**Live**: set the variable to `false`. Buffers are created busy and tagged in "
@@ -775,6 +775,7 @@ BRIEF_COMMIT_CONTENT = (
 R2D_MARK = "aosBufferOwner === 'c2-calendar-buffers'"
 R2D_NOISE_MARK = "R2d noise fix 2026-12-25"
 R2D_HOLD_MARK = "R2d hold skip 2026-12-25"
+R2D_QUIET_MARK = "R2d fewer false conflicts 2026-12-30"
 R2D_ATTEND_MARK = "R2d attendance 2026-12-28"
 R2D_TZ_MARK = "R2d display zone 2026-12-29"
 R2D_AWAY_MARK = "R2d away zone 2026-12-29"
@@ -1065,6 +1066,44 @@ def patch_r2d(wf):
     # 2026-12-29: the short ClickUp link (/t/<id>) doesn't open for Alex; use the workspace form.
     sl = by["Notify Slack"]["parameters"]
     sl["text"] = sl["text"].replace("https://app.clickup.com/t/{{", "https://app.clickup.com/%s/t/{{" % CLICKUP_WORKSPACE)
+    # 2026-12-30: fewer false conflicts. Reclaim's "Travel" blocks and all-day events
+    # never count; "P: ALEX TIME" is a hold like "ALEX TIME"; both nodes read the hold
+    # words from the sheet; a meeting only touched by C2's bulk run is not re-checked.
+    if R2D_QUIET_MARK not in norm["jsCode"]:
+        old_t = "  return pre.some(p => t.startsWith(p));\n"
+        new_t = ("  const bare = t.replace(/^[a-z]:\\s*/, '');\n"
+                 "  return pre.some(p => t.startsWith(p) || bare.startsWith(p));\n")
+        travel = ("// " + R2D_QUIET_MARK + "\n"
+                  "function isReclaimBlock(e) {\n"
+                  "  const t = String((e || {}).summary || '').toLowerCase();\n"
+                  "  return t.includes('decompress') || t.replace(/[^a-z ]/g, ' ').trim() === 'travel';\n"
+                  "}\n")
+        old_g = "const processTrigger = !trigUnaccepted && !trigHold"
+        old_c = ("  let pre = 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:';\n"
+                 "  try { if ($vars.R2d_Hold_Title_Prefixes) pre = String($vars.R2d_Hold_Title_Prefixes); } catch (x) {}\n"
+                 "  const t = String((e || {}).summary || '').trim().toLowerCase();\n"
+                 "  return pre.split(',').map(p => p.trim().toLowerCase()).filter(Boolean).some(p => t.startsWith(p));\n")
+        old_d = "  if (title.toLowerCase().includes('decompress')) continue;\n"
+        for name, js, anchors in (("Normalize Trigger", norm["jsCode"], (old_t, old_g)),
+                                  ("Compute Conflicts", comp["jsCode"], (old_c, old_d, "const conflicts = [];\n"))):
+            for a in anchors:
+                if js.count(a) != 1:
+                    sys.exit("[R2d] %s noise anchor not found exactly once; refusing to patch: %r" % (name, a[:60]))
+        norm["jsCode"] = norm["jsCode"].replace(old_t, new_t).replace(old_g,
+            travel +
+            "// C2's \"Check upcoming meetings\" run stamps the meetings it touches (aosBufferBulk): an\n"
+            "// update within 10 minutes of that is C2's own, not a change to the meeting.\n"
+            "const bulkAt = Date.parse((((trig.extendedProperties || {}).private) || {}).aosBufferBulk || '');\n"
+            "const updatedAt = Date.parse(trig.updated || '');\n"
+            "const bulkTouched = isFinite(bulkAt) && isFinite(updatedAt) && updatedAt >= bulkAt && updatedAt - bulkAt < 10 * 60000;\n"
+            "const processTrigger = !isReclaimBlock(trig) && !bulkTouched && !trigUnaccepted && !trigHold")
+        comp["jsCode"] = comp["jsCode"].replace(old_c,
+            "  const pre = csList('hold_title_prefixes', 'R2d_Hold_Title_Prefixes', 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:');\n"
+            "  const t = String((e || {}).summary || '').trim().toLowerCase();\n" + new_t).replace(old_d,
+            "  if (isReclaimBlock(ev)) continue;\n"
+            "  // An all-day event (a hotel, a trip, \"Content Review Day\") never blocks a meeting.\n"
+            "  if (ev.start && ev.start.date && !ev.start.dateTime) continue;\n").replace(
+            "const conflicts = [];\n", travel + "const conflicts = [];\n")
     return wf
 
 
@@ -1187,6 +1226,167 @@ def patch_settings(wf, after, fresh=None, extra_slack=(), restore_from=None):
     return wf
 
 
+MISSIVE_ORG = "c7be17b4-c416-4d3a-b20d-62a89a261016"
+MISSIVE_TEAM = "62883701-3030-4bdf-8968-d4565073d1e4"   # AHB Whole Team
+MENTION = "<@" + KENDRA_SLACK + "> "
+
+
+def patch_missive_label(wf, post, remover, label_id):
+    """2026-12-30: C5 and C6 stopped with a 404 when an email needed no reply: Missive has
+    no POST /v1/conversations/:id/labels or /team. A post can remove a shared label and
+    move the conversation to a team inbox itself (Missive docs, "Managing conversations
+    with posts"), so the comment that was already posted does both, in one request."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    body = by[post]["parameters"]["jsonBody"]
+    if "remove_shared_labels" not in body:
+        anchor = "    \"notification\": {"
+        if body.count(anchor) != 1:
+            sys.exit("%s: notification anchor not found exactly once; refusing to patch" % post)
+        by[post]["parameters"]["jsonBody"] = body.replace(anchor,
+            "    \"organization\": \"%s\",\n    \"team\": \"%s\",\n    \"add_to_team_inbox\": true,\n"
+            "    \"remove_shared_labels\": [\"%s\"],\n" % (MISSIVE_ORG, MISSIVE_TEAM, label_id) + anchor)
+    gone = (remover, "Move To Team Inbox")
+    wf["nodes"] = [n for n in wf["nodes"] if n["name"] not in gone]
+    for g in gone:
+        wf["connections"].pop(g, None)
+    wf["connections"].pop(post, None)
+    return wf
+
+
+def patch_c5(wf):
+    wf = patch_missive_label(wf, "Post Not-An-Invite Comment", "Remove Confirm-Attendance Label",
+                             "0e8d8577-ffa9-4972-849a-e55dc5c7da7b")
+    by = {n["name"]: n for n in wf["nodes"]}
+    # The "_Checked" note is written as a post, so it is looked for among posts (C6 had
+    # the same mistake until 2026-12-28). /comments never held it.
+    chk = by["Check Avails Marker"]["parameters"]
+    chk["url"] = "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/posts?limit=10"
+    by["Avails Already Checked?"]["parameters"]["conditions"]["conditions"][0]["leftValue"] = (
+        "={{ ([].concat($json.posts || [], $json.comments || []).some(p => "
+        "String(p.markdown || p.text || p.body || '').includes('_Checked '))) ? 'dup' : 'new' }}")
+    return wf
+
+
+FULL_IDS = "={{ ($json.messages || []).map(m => m.id).join(',') }}"
+
+
+UNSURE = {"Classify with AI": "Tell Kendra AI Was Unsure", "Extract with AI": "Tell Kendra Details Unclear"}
+
+
+def patch_full_emails(wf, src, alerts, channel):
+    """2026-12-31: C5 and C6 judged a ~140-character preview (Missive's list call has no body),
+    and C6 stopped on a client email the AI said was cut off. They now fetch the full emails.
+    When the AI gives no usable answer twice, Kendra is told in #calendar."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    lst, flat = by["Missive Get Conversation Messages"], by["Flatten Messages"]
+    C = wf["connections"]
+    if "Get Full Emails" not in by:
+        x, y = lst["position"]
+        for n in wf["nodes"]:
+            if n["position"][0] > x:
+                n["position"] = [n["position"][0] + 448, n["position"][1]]
+        get = copy.deepcopy(lst)
+        get.update(id=nid("Get Full Emails|" + wf["name"]), name="Get Full Emails", position=[x + 224, y],
+                   retryOnFail=True, maxTries=3, waitBetweenTries=2000)
+        wf["nodes"].append(get)
+        wf["nodes"].append(node("Read Full Emails", "n8n-nodes-base.code", 2, [x + 448, y], {"jsCode": ""}, seed=wf["name"]))
+        for ai, tell in UNSURE.items():
+            ax, ay = by[ai]["position"]
+            wf["nodes"].append(node(tell, "n8n-nodes-base.slack", 2.3, [ax + 352, ay + 416], {}, seed=wf["name"],
+                                    credentials=SLACK_CRED, webhookId=nid(wf["name"] + "|" + tell)))
+        by = {n["name"]: n for n in wf["nodes"]}
+    by["Get Full Emails"]["parameters"]["url"] = "=https://public.missiveapp.com/v1/messages/" + FULL_IDS[1:]
+    with open(os.path.join(src, "missive-full-emails.js"), encoding="utf-8") as fh:
+        by["Read Full Emails"]["parameters"]["jsCode"] = fh.read()
+    for tell, alert in zip(UNSURE.values(), alerts):
+        by[tell]["parameters"] = {
+            "select": "channel", "channelId": {"__rl": True, "mode": "id", "value": channel},
+            "text": "=" + MENTION + alert + " {{ $('Flatten Messages').first().json.conversationWebUrl }}",
+            "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True}}
+    one = lambda n: {"node": n, "type": "main", "index": 0}
+    C["Missive Get Conversation Messages"] = {"main": [[one("Get Full Emails")]]}
+    C["Get Full Emails"] = {"main": [[one("Read Full Emails")]]}
+    C["Read Full Emails"] = {"main": [[one("Flatten Messages")]]}
+    for ai, tell in UNSURE.items():
+        by[ai].update(retryOnFail=True, maxTries=2, onError="continueErrorOutput")
+        C[ai]["main"] = [C[ai]["main"][0], [one(tell)]]
+    # Missive lists newest first, so the last item was the oldest sender in the thread.
+    for a in flat["parameters"]["assignments"]["assignments"]:
+        if a["name"] == "senderEmail":
+            a["value"] = a["value"].replace(".slice(-1)[0]", "[0]")
+            if "kendra@ahbadvisors.com" not in a["value"]:
+                a["value"] = a["value"].replace("['alex@ahbadvisors.com',", "['alex@ahbadvisors.com','kendra@ahbadvisors.com',")
+    return wf
+
+
+def mention(wf, names):
+    """Kendra is @-mentioned in posts that need a person (2026-12-30)."""
+    for n in wf["nodes"]:
+        if n["name"] in names:
+            t = n["parameters"]["text"]
+            if MENTION not in t:
+                assert t.startswith("={{ ") and t.endswith(" }}"), n["name"]
+                n["parameters"]["text"] = "={{ '" + MENTION + "' + (" + t[4:-3] + ") }}"
+    return wf
+
+
+UPCOMING_FORM = "Check Upcoming Meetings"
+UPCOMING_PATH = "90dc137f-ae2a-4b9d-9c6d-2571b1e46dcd"  # the live address since the 2026-12-31 import
+# Must differ from the path, or n8n changes the form's address on every import.
+UPCOMING_WEBHOOK_ID = "3a7d5c20-94be-4f16-8c1d-2b6e0f9a4c02"
+
+
+def add_c2_upcoming(wf):
+    """2026-12-30: a form that runs C2 over every meeting of the next days. In dry run it
+    posts the list to approve before going live; live, it adds the buffers that existing
+    meetings lack (without it only meetings that change get one)."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    x, y = by["Event Created"]["position"]
+    if UPCOMING_FORM not in by:
+        wf["nodes"].append(node(UPCOMING_FORM, "n8n-nodes-base.formTrigger", 2.2, [x - 220, y - 200], {
+            "formTitle": "Check upcoming meetings for buffers",
+            "formDescription": "Runs the buffer check over every meeting in the next days. In dry run it posts the "
+                               "list in #calendar and changes nothing. Live, it adds the missing buffers.",
+            "formFields": {"values": [{"fieldLabel": "Days ahead", "fieldType": "number", "placeholder": "14"}]},
+            "options": {"appendAttribution": False, "buttonLabel": "Check",
+                        "respondWithOptions": {"values": {
+                            "formSubmittedText": "Checking. The result posts in #calendar in a minute or two."}},
+                        "path": UPCOMING_PATH}}, webhookId=UPCOMING_WEBHOOK_ID))
+        wf["nodes"].append(cal_get_all("Get Upcoming Events", [x, y - 200], "={{ $now.toISO() }}",
+            "={{ $now.plus({ days: Math.min(31, Math.max(1, Number($json['Days ahead']) || 14)) }).toISO() }}"))
+        wf["connections"][UPCOMING_FORM] = {"main": [[{"node": "Get Upcoming Events", "type": "main", "index": 0}]]}
+        wf["connections"]["Get Upcoming Events"] = {"main": [[{"node": "Normalize Trigger", "type": "main", "index": 0}]]}
+        by = {n["name"]: n for n in wf["nodes"]}
+    by[UPCOMING_FORM]["parameters"]["options"]["path"] = UPCOMING_PATH
+    by[UPCOMING_FORM]["webhookId"] = UPCOMING_WEBHOOK_ID
+    # Many meetings at once. Reads: ten a second. Writes: one at a time, because Google answers
+    # "Rate Limit Exceeded" when two writes reach the same meeting together, as its before and
+    # after buffers do (runs 100687 and 100719, 2026-12-31).
+    for name, size in (("Find Existing Buffers", 10), ("Get Meeting", 10), ("Create Buffer", 1), ("Mark Buffer Made", 1),
+                       ("Tag Meeting", 1), ("Move Buffer", 1), ("Stamp After Move", 1), ("Stamp After Delete", 1),
+                       ("Unmark Buffer Made", 1), ("Nudge Neighbour", 1)):
+        by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": size, "batchInterval": 1000 if size > 1 else 300}}
+    by["Mark Buffer Made"]["parameters"]["jsonBody"] = (
+        "={{ JSON.stringify({ extendedProperties: { private: Object.assign("
+        "Object.fromEntries([['aosBufferMade_' + $json.extendedProperties.private.aosBufferSide, $json.id]]), "
+        "$json.extendedProperties.private.aosBufferBulk ? { aosBufferBulk: $json.extendedProperties.private.aosBufferBulk } : {}) } }) }}")
+    about = by["About C2"]["parameters"]
+    about["content"] = about["content"].replace("its \"Buffer: <meeting>\" events before and after.",
+        "the buffers before and after: 🚌 Travel to or from the meeting with its address (🎪 during a conference), ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress.")
+    about["content"] = about["content"].replace("the buffers before and after: 🚌 Travel, ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress (the meeting is named in the description).",
+        "the buffers before and after: 🚌 Travel to or from the meeting with its address (🎪 during a conference), ✈️ Airport, 🛬 Landing, 📝 Prep or 😎 Decompress.")
+    if "Check upcoming meetings" not in about["content"]:
+        about["content"] = about["content"].replace("Kill switch:",
+            "**Check upcoming meetings** (the form): runs the check over every meeting in the next 14 days, or the "
+            "number you type. In dry run it posts the full list to #calendar for approval. Live, it adds the buffers "
+            "that existing meetings lack. Use it once after going live.\n\nKill switch:")
+        about["height"] = max(520, about.get("height", 0))
+    return mention(wf, ["DM Kendra (C2 Notice)"] + [fail_dm(w) for w in WRITERS])
+
+
 def dump(obj, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
@@ -1224,14 +1424,26 @@ def main():
     dump(c1, os.path.join(wfdir, "c1-calendar-rule-check.json"))
     if has_c3:
         c3 = build_c3(src)
-        dump(c3 if fresh_mode else patch_settings(live("c3-meeting-type-sync.json"), "Get Calendar Rules", fresh=c3),
+        c3 = c3 if fresh_mode else patch_settings(live("c3-meeting-type-sync.json"), "Get Calendar Rules", fresh=c3)
+        dump(mention(c3, ("DM Kendra (C3)", "DM Kendra (Set Meeting Type Failed)")),
              os.path.join(wfdir, "c3-meeting-type-sync.json"))
     if has_c2:
         c2 = build_c2(src)
         c2 = c2 if fresh_mode else patch_settings(live("c2-calendar-buffers.json"), "Get Conferences", fresh=c2)
+        c2 = add_c2_upcoming(c2)
         c2 = add_away(c2, SETTINGS_NODE if any(n["name"] == SETTINGS_NODE for n in c2["nodes"]) else "Get Conferences")
         dump(c2, os.path.join(wfdir, "c2-calendar-buffers.json"))
+    dump(patch_full_emails(patch_c5(live("c5-check-availability-for-invitations.json")), src,
+                           ("[C5] The AI could not tell if this email is an invitation, so Alex's calendar was not checked. Please read it:",
+                            "[C5] The AI could not read the date and time of this invitation, so Alex's calendar was not checked. Please check it:"),
+                           CALENDAR_SLACK),
+         os.path.join(wfdir, "c5-check-availability-for-invitations.json"))
     r2c = patch_r2c(live("c6-scheduling-draft-assistant.json"), src)
+    r2c = patch_missive_label(r2c, "Post Not-Scheduling Comment", "Remove Scheduling Label",
+                              "dcb38c89-f619-41c8-962c-07fec6852644")
+    r2c = patch_full_emails(r2c, src, ("[C6] The AI could not tell if this email needs times from Alex, so no reply was drafted. Please read it:",
+                                       "[C6] This email asks for times, but the AI could not work out the dates, so no reply was drafted. Please answer it:"),
+                            SLACK_CHANNEL_EXPR)
     dump(add_away(patch_settings(r2c, "Get Conferences", extra_slack=("Slack Ping Kendra",)), SETTINGS_NODE),
          os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
     dump(patch_brief(live("d1-daily-brief.json")), os.path.join(wfdir, "d1-daily-brief.json"))
@@ -1239,7 +1451,7 @@ def main():
         r2d = patch_r2d(live("c7-detect-conflicting-events.json"))
         dump(add_c7_loop(add_away(add_c7_conferences(patch_settings(r2d, "Merge Triggers", restore_from="Merge Triggers")), "Get Conferences")),
              os.path.join(wfdir, "c7-detect-conflicting-events.json"))
-    print("wrote %d workflows to" % ((5 if has_c2 else 3) + (1 if has_c3 else 0)), wfdir)
+    print("wrote %d workflows to" % ((6 if has_c2 else 4) + (1 if has_c3 else 0)), wfdir)
 
 
 if __name__ == "__main__":

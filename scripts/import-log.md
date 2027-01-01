@@ -503,3 +503,62 @@
 - **Validator**: PASS. **Tests**: `test_travel_emails.py` 127/0, `test_calendar_rules.py` 1800/0, `test_calendar_mirror.py` 55/0.
 - **Not verified here**: the Amex change notice's raw HTML (only its text was read, so a different layout would fall back to the AI), the live Missive payload for this rule (field names are those C6, F1 and H1 read, plus `latest_message`, with a fallback to the conversation), and Google's 409 text through the HTTP node.
 - **Go-live** (Alex): import over the draft `gLW1bPw3Ts5WyFHU`; check the webhook Path above; Error workflow = [S8]; Publish; then switch on rule 040 in Missive.
+
+## Calendar go-live fixes: [C1], [C2], [C3], [C5], [C6], [C7], [C8], [C9] — 2026-12-30
+
+- **Why**: Alex, 12/30: "would love to have calendar sooner". The new C2 was run on this Mac over the real calendar for 1/1 to 1/22: 47 buffers on 38 meetings (63 before these fixes).
+- **[C2]** `c2-calendar-buffers.json`: holds (`hold_title_prefixes`) get no buffer; a block of Alex's own no longer shortens airport time; meetings that start or end together share one buffer. New form **Check Upcoming Meetings** (path `90dc137f-ae2a-4b9d-9c6d-2571b1e46dcd`, see below): in dry run it posts the full list to approve, live it adds the buffers existing meetings lack. Ten requests a second.
+- **[C3]**: two tasks on one event are counted over every task read, so an already-synced type is never overwritten or cleared.
+- **[C5], [C6]**: the "not an invite" / "not scheduling" post removes the label and moves the thread to AHB Whole Team. The two calls to `/labels` and `/team` (404, runs 99121 and 100110) are removed. C5 looks for its `_Checked` note among posts, where it writes it.
+- **[C7]**: Reclaim Travel blocks, all-day events and "P: ALEX TIME" never conflict; both Code nodes read the hold words from the sheet.
+- **[C1], [C7]** skip a meeting only touched by C2's form run (`aosBufferBulk`, 10 minutes).
+- **[C8]** reports an active Away row missing from the tab. **[C9]**: an unread Away tab writes nothing and says so; a C2 buffer is not the flight; a connection within 24 hours is not the destination.
+- C2 and C3 posts that need a person now mention Kendra.
+- **Tests**: `test_calendar_rules.py`, `test_calendar_mirror.py` 58/0, `test_travel_emails.py` 133/0. The new calendar checks were also run against main's workflows: 24 of 34 failed there. `test_validate_node_versions.py` has two failures that main has too.
+- **Not verified here**: the Missive post against a live thread, and the form run inside n8n.
+- **Go-live** (Alex): import C1, C7, C9, C8, C3, C5, C6, then C2, each over its live workflow; Error workflow = [S8]; Publish. C2 stays in dry run until the list is approved, then `Calendar_Buffers_Dry_Run` = `false` and the form once more.
+- **Live 12/31 22:13 to 22:22 ET**: all eight imported and published. The import changed two form addresses, because those forms' webhookId equalled their Form Path: C2's form is now `90dc137f-...` (kept), and C8's Sync now moved to `ab55d09d-...`, so every Sync now link gave a 404 until Form Path goes back to `67fef0ab-a213-4aea-8221-53e1243596e9`. C5, C6 and C9 kept their Missive addresses. The builders now keep the two values different, and `test_calendar_mirror.py` checks it on every C workflow.
+
+## Full emails for [C5], [C6] and [C9] — 2026-12-31
+
+- **Why**: Missive's `GET /conversations/:id/messages` returns a preview of about 140 characters and no body (only Get a Message returns it). C5 and C6 judged previews; C6 run 100415 stopped on a client email because the AI said the text was cut off.
+- **[C5], [C6]**: new steps Get Full Emails (`/v1/messages/id,id,...`) and Read Full Emails (`n8n/code-nodes/missive-full-emails.js`: plain text, newest 8,000 characters, older 2,000). Both AI steps try twice, then post to #calendar for Kendra with the email link (two messages: could not tell, could not read the dates).
+- **[C6]** addressed its draft to the oldest outside sender in the thread, because Missive lists newest first. Now the newest, and never Kendra.
+- **[C9]**: same full-email step. Also, a Missive rule sends `message`, not `latest_message`, and `authors` is empty on a new thread (run 100133), so rule 040 mail was skipped at Pick New Messages. C9 had not read any email yet.
+- **Same preview call, not changed**: F1 and F2 (they also read the PDF), H1.
+- **Tests**: `test_calendar_rules.py` 1864/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: no high findings. `test_daily_brief_contract.py` (no timezone in D1's settings) and `test_validate_node_versions.py` fail on main too.
+- **Not verified here**: the new steps against live Missive.
+
+## [C2] live, and slower calendar writes — 2026-12-31
+
+- **Live 12/31 23:07 ET**: `Calendar_Buffers_Dry_Run` = `false`, form run 100687. All 43 buffers on the approved list were created. 10 of 43 Mark Buffer Made writes, and 1 Tag Meeting write in run 100689, were refused by Google ("Rate Limit Exceeded") at ten writes a second. The buffers are right; only the note on the meeting is missing, so a hand-deleted buffer there could come back. C2 writes the note on its next run over that meeting.
+- **Fix**: Create Buffer, Mark Buffer Made and Tag Meeting now send two a second. Not imported yet; normal runs touch one or two meetings and are not affected.
+- **Tests**: `test_calendar_rules.py` 1864/0.
+
+## [C2] Buffer titles — 2026-12-31
+
+- **Why**: Alex, 12/31: different titles for travel and decompress, "I liked the emoji that Reclaim did".
+- **Titles**: 🚌 Travel (any travel in it), ✈️ Airport, 🛬 Landing, 📝 Prep, 😎 Decompress. All stay graphite, as Reclaim's were. The meeting name and minutes are in the description ("For: ...") and in `aosBufferFor`; a renamed meeting updates both.
+- **Flights** (Alex, 12/31): two events before a flight, 🚌 Travel (the trip) then ✈️ Airport, with their own side (`aosBufferSide` = `travel`), so each can be deleted alone. If another meeting cuts the time short, the airport time is kept first.
+- **After import**: the form renames the buffers already made, in place (same id and time). C1 and C7 skip those writes (`aosBufferBulk`).
+- C1 and C6 JSON changed only through the shared engine; they do not build titles, so neither needs an import.
+- Includes the two-a-second writes above, now also on Move Buffer and Stamp After Move.
+- **Tests**: `test_calendar_rules.py` 1878/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: C2 0 high, 4 medium, as on main.
+
+## [C2] One write at a time, and meetings that start together — 2026-12-31
+
+- **Live 12/31 23:38 ET**: titles version published (`fd29eec8-...`), form run 100719: 44 buffers moved or renamed, two airport trips created.
+- **Correction**: the "Rate Limit Exceeded" errors are not only about speed. All 8 in run 100719 were one of two writes to the same meeting, sent together (its before and after buffers). Two a second, as above, did not help. All calendar writes now go one at a time, 0.3 seconds apart. Without this, any new meeting with two buffers could trigger the warning.
+- **Same start**: when two meetings start together and only one needs time before, C2 looked at whichever Google listed first, so Wed 1/6 6:30-7:00 PM ET got two Travel blocks. The larger need now counts. Checked on a copy of the real calendar in both orders: same 50 buffers.
+- **After import**: run the form once; C2 removes the extra block after "2:45pm PT Meeting Alex & Christian" itself.
+- **Tests**: `test_calendar_rules.py` 1879/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0.
+
+## [C2] Travel to, with the address — 2026-12-31
+
+- **Why**: Alex, 12/31: "travel to [event name] and then have the address so it's easy to click", and special conference buffers.
+- **Titles**: "🚌 Travel to <event>" with the event's address as the location; "🚌 Travel from <event>" without one; "🚌 Travel to JFK" and "✈️ Airport" at "JFK Airport". Emoji, "AHB |", "P:" and "Reservation at" are dropped from the name; long names are cut at 60 characters.
+- **Conference**: 🎪 replaces 🚌 for events on a conference's days in its city or at a venue (Conferences tab), guests or not. Minutes are unchanged. This reading of "special conference buffers" is an assumption.
+- `aosBufferPlace` holds the address written, so a changed address updates the buffer once.
+- **Order**: Reclaim's Travel Time adds travel around busy events that have a location, so it must be off before C2 writes addresses.
+- Not imported separately: this file includes the one-write-at-a-time and same-start fixes above.
+- **Tests**: `test_calendar_rules.py` 1884/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0.

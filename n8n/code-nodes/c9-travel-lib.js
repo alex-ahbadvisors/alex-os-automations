@@ -158,9 +158,17 @@ function c9Trip(flights) {
     const away = flights.find(f => f.arrTz !== C9_TZ);
     if (!away) return { home: true };
   }
-  const leg = flights.find(f => f.arrTz !== C9_TZ) || outbound;
+  const first0 = flights.find(f => f.arrTz !== C9_TZ) || outbound;
+  // 2026-12-30: a connection is not the destination. Follow flights that leave the airport
+  // just reached within 24 hours, unless they head home.
+  let leg = first0;
+  for (;;) {
+    const next = flights.find(f => f.dep === leg.arr && f.s >= leg.e && f.s - leg.e < 24 * 3600000 && f.arrTz !== C9_TZ);
+    if (!next) break;
+    leg = next;
+  }
   const back = flights.filter(f => f.s > leg.s && f.arrTz === C9_TZ).pop();
-  const first = c9Day(leg.e, C9_TZ);
+  const first = c9Day(first0.e, C9_TZ);
   const last = back ? c9Day(back.s, C9_TZ) : first;
   return { home: false, city: c9City(leg.arr), tz: leg.arrTz, first, last, oneWay: !back };
 }
@@ -184,7 +192,9 @@ function c9PlanStays(raw) {
 // Away rows from the sheet (values API: header row first).
 function c9AwayRows(values) {
   const rows = Array.isArray(values) ? values : [];
-  if (!rows.length) return { rows: [], nextRow: 2 };
+  // No header row means the sheet was not read (2026-12-30): nothing may be written then,
+  // because the next free row is unknown and row 2 could hold a real trip.
+  if (!rows.length || !rows[0].map(h => String(h || '').trim()).includes('name')) return { ok: false, rows: [], nextRow: 0 };
   const head = rows[0].map(h => String(h || '').trim());
   const at = k => head.indexOf(k);
   const out = [];
@@ -196,7 +206,7 @@ function c9AwayRows(values) {
       tz: String(r[at('timezone')] || '').trim(), active: /^true$/i.test(String(r[at('active')] || '').trim()), notes: String(r[at('notes')] || ''),
       values: head.map((_, j) => r[j] == null ? '' : r[j]) });
   });
-  return { rows: out, nextRow: lastFilled + 1 };
+  return { ok: true, rows: out, nextRow: lastFilled + 1 };
 }
 function c9Iso(s) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return m ? m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') : String(s || '').slice(0, 10); }
 function c9Covered(rows, first, last) {

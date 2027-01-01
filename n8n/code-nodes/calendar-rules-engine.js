@@ -11,6 +11,11 @@ const CR_DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const CR_BUFFER_OWNER = 'c2-calendar-buffers';
 const CR_YIELD_PRIORITY = 6;      // priority 6 or higher = a block that gives way
 const CR_DEFAULT_PRIORITY = 4;    // unclassified meetings
+// 2026-12-30: Alex's own holds (the settings sheet's hold_title_prefixes, or an
+// agent-made block) get no buffers, even with Kendra invited. C7 uses the same list.
+const CR_HOLD_PREFIXES = (typeof csList === 'function')
+  ? csList('hold_title_prefixes', null, 'A:,Content:,W: Work Block,Work Block,ALEX TIME,Buffer:')
+  : ['a:', 'content:', 'w: work block', 'work block', 'alex time', 'buffer:'];
 const CR_MIN_BUFFER_MIN = (typeof csNum === 'function') ? csNum('min_buffer_min', null, 5, 0, 240) : 5;      // a trimmed buffer shorter than this is skipped
 // v2 (2026-12-25): every address Alex is invited under counts as Alex, never
 // as a guest (alexander.brownstein@mastercard.com: the MCM client invites).
@@ -636,6 +641,25 @@ function crIsLive(ev) {
   return true;
 }
 
+// 2026-12-30: C2's form "Check upcoming meetings" writes to many meetings at once. The
+// meeting carries the time of that run (aosBufferBulk); an update within 10 minutes of
+// it is C2's own, so C1 and C7 do not treat the meeting as changed.
+function crBulkTouched(ev) {
+  const b = Date.parse(crPriv(ev || {}).aosBufferBulk || ''), u = Date.parse((ev && ev.updated) || '');
+  return isFinite(b) && isFinite(u) && u >= b && u - b < 10 * 60000;
+}
+
+// A hold: tagged by an agent, or its title starts with a hold prefix, with or
+// without a one-letter lead ("P: ALEX TIME"). A type picked by hand wins.
+function crIsHold(ev) {
+  const p = crPriv(ev || {});
+  if (p.aosMeetingType) return false;
+  if (p.aosAgent) return true;
+  const t = String((ev && ev.summary) || '').trim().toLowerCase();
+  const bare = t.replace(/^[a-z]:\s*/, '');
+  return CR_HOLD_PREFIXES.some(x => t.startsWith(x) || bare.startsWith(x));
+}
+
 function crYields(rule) { return !!rule && rule.priority >= CR_YIELD_PRIORITY; }
 
 // Events that matter to the rules: live, not ours, not Reclaim's, one copy each.
@@ -853,7 +877,7 @@ function crBriefLine(vs) {
 // Returns { rule, kind, before: { min, label }, after: { min, label }, notes }.
 function crBufferNeeds(ev, rules) {
   const none = { rule: null, kind: 'none', before: { min: 0, label: '' }, after: { min: 0, label: '' }, notes: [] };
-  if (!ev || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || !crIsLive(ev) || crIsSpecialEventType(ev)) return none;
+  if (!ev || crIsBufferEvent(ev) || crIsReclaimNoise(ev) || crIsHold(ev) || !crIsLive(ev) || crIsSpecialEventType(ev)) return none;
   const rule = crClassify(ev, rules);
   if (rule && crYields(rule)) return Object.assign(none, { rule });
   if (rule && rule.strict && rule.before === 0 && rule.after === 0) return Object.assign(none, { rule });
@@ -866,6 +890,10 @@ function crBufferNeeds(ev, rules) {
       before: { min: f.toAirport + f.atAirport,
         label: f.toAirport + ' to ' + (f.dep || 'airport') + ' + ' + f.atAirport + ' at airport' +
           (f.flags.length ? ', check airports' : '') },
+      // Two events on the calendar (Alex, 2026-12-31): the trip there, then the airport.
+      split: { airport: f.atAirport,
+        travelLabel: f.toAirport + ' to ' + (f.dep || 'airport') + (f.flags.length ? ', check airports' : ''),
+        airportLabel: f.atAirport + ' at airport' + (f.flags.length ? ', check airports' : '') },
       after: { min: rule.after, label: rule.after ? 'after landing' : '' },
       notes: f.flags.map(x => 'flight: ' + x) };
   }
@@ -907,6 +935,47 @@ function crIsMirrorCopy(ev, events) {
   return twins.some(o => cmp(o, ev) < 0);
 }
 
+// [C2] What a buffer is called on the calendar (Alex, 2026-12-31: short, with an emoji, as
+// Reclaim did). The meeting's name and the minutes are in the description. Any buffer with
+// travel in it reads Travel; Bradford's minutes are recovery, not a trip.
+// Travel names the place to go and carries its address (Alex, 2026-12-31); during a conference
+// it has its own emoji.
+function crShortName(title) {
+  const s = String(title || '').replace(/^[^\p{L}\p{N}\[(]+/u, '').replace(/^(?:AHB|P|A)\s*[|:]\s*/i, '').replace(/^Reservation at\s+/i, '').trim() || 'the meeting';
+  const c = Array.from(s);
+  return c.length <= 60 ? s : c.slice(0, 59).join('').replace(/\s+\S*$/, '') + '…';
+}
+function crPlaceOf(ev) {
+  const loc = String((ev && ev.location) || '').replace(/\s+/g, ' ').trim();
+  return loc && !crIsVirtual(loc) ? loc.slice(0, 300) : '';
+}
+// In the city or a venue of an active conference, on its days. Unlike the CONFERENCE type it
+// needs no guest and covers dinners, coffees and reservations too.
+function crAtConference(ev, rules) {
+  const t = crEventMs(ev), loc = crPlaceOf(ev);
+  if (!t || !loc) return false;
+  return ((rules && rules.conferences) || []).some(c => {
+    const day = crLocalDay(ev, t.s, c.timezone);
+    return day >= c.start && day <= c.end && (crWholeWord(loc, c.city) || crWholeWord(loc, c.name) || c.venues.some(v => crWholeWord(loc, v)));
+  });
+}
+// Where a buffer leads: the airport, or the meeting's address. Nothing on the way back.
+function crBufferPlace(side, need, ev) {
+  if (need.kind === 'flight') {
+    const dep = (crFlightInfo(ev) || {}).dep;
+    return side !== 'after' && dep ? dep + ' Airport' : '';
+  }
+  return side === 'before' ? crPlaceOf(ev) : '';
+}
+function crBufferTitle(side, need, ev, rules) {
+  if (side === 'travel') return '🚌 Travel to ' + ((crFlightInfo(ev) || {}).dep || 'the airport');
+  if (need.kind === 'flight') return side === 'before' ? '✈️ Airport' : '🛬 Landing';
+  const r = need.rule;
+  const travel = /travel/.test((need[side] || {}).label || '') || !!(r && r.travelIncluded && r.id.toUpperCase() !== 'BRADFORD');
+  if (travel) return (crAtConference(ev, rules) ? '🎪' : '🚌') + ' Travel ' + (side === 'before' ? 'to ' : 'from ') + crShortName(ev && ev.summary);
+  return side === 'before' ? '📝 Prep' : '😎 Decompress';
+}
+
 // [C2] Desired buffers for one parent event. dayEvents: the calendar around it.
 // Trimming (v2): a buffer never overlaps another live meeting (double-bookings
 // included) or another meeting's buffer. Between two meetings the gap is split:
@@ -921,28 +990,54 @@ function crDesiredBuffers(parent, rules, dayEvents) {
   if (!need.before.min && !need.after.min) return [];
   const t = crEventMs(parent);
   const title = String(parent.summary || '').trim();
-  const others = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&
+  const all = crMeetings(dayEvents, rules).filter(o => o.id !== parent.id && !crYields(o.rule) &&
     !(o.s === t.s && o.e === t.e && String(o.ev.summary || '').trim() === title));   // not its own mirror copy
+  // 2026-12-30: airport time is not cut short by a block of Alex's own that needs
+  // no travel ("Course Work" had cut DL 795's 150 minutes to 25).
+  const others = need.kind !== 'flight' ? all
+    : all.filter(o => crIsRealMeeting(o.ev) || crIsInPerson(o.ev.location) || crFlightInfo(o.ev));
+  // 2026-12-30: two meetings that start (or end) together, such as a dinner and its
+  // reservation, share one buffer: the one that needs more minutes keeps it, then
+  // the one with guests, then the lower id. Both sides reach the same answer.
+  const rankOf = (ev, min) => [-min, crIsRealMeeting(ev) ? 0 : 1, String(ev.id)];
+  const beats = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+  const shared = side => all.some(o => {
+    if (side === 'before' ? o.s !== t.s : o.e !== t.e) return false;
+    if ((Array.isArray(o.ev.recurrence) && o.ev.recurrence.length) || crIsMirrorCopy(o.ev, dayEvents)) return false;
+    const m = crBufferNeeds(o.ev, rules)[side].min;
+    return m > 0 && beats(rankOf(o.ev, m), rankOf(parent, need[side].min));
+  });
   const out = [];
-  if (need.before.min > 0) {
+  if (need.before.min > 0 && !shared('before')) {
     let s = t.s - need.before.min * 60000;
     for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);
-    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: need.before.min, label: need.before.label });
+    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) {
+      // A flight's time splits in two. When another meeting cuts it short, the time at
+      // the airport is kept first and the trip takes what is left.
+      const sp = need.split, mid = sp ? Math.max(s, t.s - sp.airport * 60000) : s;
+      const trip = sp && mid - s >= CR_MIN_BUFFER_MIN * 60000;
+      if (trip) out.push({ side: 'travel', s, e: mid, full: need.before.min - sp.airport, label: sp.travelLabel });
+      out.push({ side: 'before', s: trip ? mid : s, e: t.s, full: sp && trip ? sp.airport : need.before.min,
+        label: sp ? sp.airportLabel : need.before.label });
+    }
   }
-  if (need.after.min > 0) {
+  if (need.after.min > 0 && !shared('after')) {
     let e = t.e + need.after.min * 60000;
     for (const o of others) if (o.s < e && o.e > t.e) e = Math.min(e, o.s);
     // The next meeting's before-buffer is served first.
     const next = others.filter(o => o.s >= t.e).sort((a, b) => a.s - b.s)[0];
     if (next) {
       const gap = next.s - t.e;
-      const nb = Math.min(crBufferNeeds(next.ev, rules).before.min * 60000, gap);
+      // Several meetings can start together: the one that needs most time counts, so the
+      // answer does not depend on the order Google lists them (Wed 1/6, 2026-12-31).
+      const most = Math.max(...others.filter(o => o.s === next.s).map(o => crBufferNeeds(o.ev, rules).before.min));
+      const nb = Math.min(most * 60000, gap);
       e = Math.min(e, next.s - nb);
     }
     if (e - t.e >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'after', s: t.e, e, full: need.after.min, label: need.after.label });
   }
-  const base = 'Buffer: ' + (title || '(no title)');
-  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: base + (b.label ? ' (' + b.label + ')' : ''),
+  return out.map((b, i) => ({ side: b.side, s: b.s, e: b.e, summary: crBufferTitle(b.side, need, parent, rules), place: crBufferPlace(b.side, need, parent),
+    forTitle: ((title || '(no title)') + (b.label ? ' (' + b.label + ')' : '')).slice(0, 300),
     ruleId: need.rule ? need.rule.id : '', kind: need.kind,
     trimmed: (b.e - b.s) < b.full * 60000, notes: i === 0 ? need.notes : [] }));
 }
@@ -960,7 +1055,11 @@ function crNeighbours(span, events, rules, excludeId) {
   const withNeed = o => { const n = crBufferNeeds(o.ev, rules); return n.before.min > 0 || n.after.min > 0; };
   const before = ms.filter(o => o.e <= span.s && near(o, span.s - o.e) && withNeed(o)).sort((a, b) => b.e - a.e)[0];
   const after = ms.filter(o => o.s >= span.e && near(o, o.s - span.e) && withNeed(o)).sort((a, b) => a.s - b.s)[0];
-  return [before, after].filter(Boolean).map(o => ({ id: o.id, title: o.title }));
+  // 2026-12-30: also the meetings that share this span's start or end, since one of
+  // the pair holds the buffer for both.
+  const paired = ms.filter(o => (o.s === span.s || o.e === span.e) && withNeed(o));
+  const ids = {};
+  return [before, after].concat(paired).filter(o => o && !ids[o.id] && (ids[o.id] = true)).map(o => ({ id: o.id, title: o.title }));
 }
 
 // Tags C2 keeps on the meeting itself (extendedProperties.private), so all
@@ -968,7 +1067,7 @@ function crNeighbours(span, events, rules, excludeId) {
 //   aosBufferMade_<side>        id of the buffer C2 made for that side ('' = none)
 //   aosBufferSuppressed_<side>  '1' once a buffer C2 made was deleted by someone
 //                               else; C2 never adds that side back.
-const CR_SIDES = ['before', 'after'];
+const CR_SIDES = ['travel', 'before', 'after'];   // travel: a flight's trip to the airport
 function crBufferTags(ev) {
   const p = crPriv(ev || {});
   const made = {}, suppressed = {};
@@ -1002,7 +1101,7 @@ function crPlanBuffers(parentId, desired, existing, o) {
   const actions = [];
   const mine = (existing || []).filter(b => crIsBufferEvent(b) && crPriv(b).aosBufferParent === parentId && b.id);
   const refused = (existing || []).filter(b => mine.indexOf(b) < 0).map(b => (b && b.id) || '(no id)');
-  const bySide = { before: [], after: [], other: [] };
+  const bySide = { travel: [], before: [], after: [], other: [] };
   for (const b of mine) (bySide[crPriv(b).aosBufferSide] || bySide.other).push(b);
   const span = h => crEventMs(h) || { s: NaN, e: NaN };
   const snapT = crBufferTags(o.snap), freshT = o.fresh ? crBufferTags(o.fresh) : null;
@@ -1022,12 +1121,14 @@ function crPlanBuffers(parentId, desired, existing, o) {
     // v2: never write a buffer that is already over (an old meeting touched
     // later, a flight's before-buffer after check-in started).
     if (want && !have.length && !suppressed && !(isFinite(o.now) && want.e <= o.now)) {
-      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary });
+      actions.push({ op: 'create', side, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle, place: want.place });
     }
     if (want && have.length) {
       const h = have.find(b => b.id === madeNow) || have[0], t = span(h);
-      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary) {
-        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, fromS: t.s, fromE: t.e });
+      // aosBufferFor: the meeting's name as it was when the buffer was written.
+      if (t.s !== want.s || t.e !== want.e || String(h.summary || '').trim() !== want.summary ||
+          (want.forTitle && crPriv(h).aosBufferFor !== want.forTitle) || String(crPriv(h).aosBufferPlace || '') !== (want.place || '')) {
+        actions.push({ op: 'move', side, bufferId: h.id, s: want.s, e: want.e, summary: want.summary, forTitle: want.forTitle, place: want.place, fromS: t.s, fromE: t.e });
       }
       if (o.live && madeNow !== h.id) tagSet['aosBufferMade_' + side] = h.id;
       for (const x of have) {
@@ -1057,16 +1158,18 @@ function crPlanBuffers(parentId, desired, existing, o) {
 // Meeting tag write (PATCH merges private keys; untouched keys stay).
 function crTagBody(tags) { return { extendedProperties: { private: tags } }; }
 
-function crBufferBody(parentId, a) {
+// bulk: the time of a "Check upcoming meetings" run; C1 and C7 skip meetings it touched.
+function crBufferBody(parentId, a, bulk) {
   return {
     summary: a.summary,
     start: { dateTime: new Date(a.s).toISOString(), timeZone: CR_TZ },
     end: { dateTime: new Date(a.e).toISOString(), timeZone: CR_TZ },
     transparency: 'opaque',
+    location: a.place || '',
     colorId: '8',
-    description: 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',
+    description: (a.forTitle ? 'For: ' + a.forTitle.replace(/</g, '‹').replace(/>/g, '›') + '\n\n' : '') + 'Created by n8n [C2] Calendar Buffers. It moves and deletes with its meeting. Delete it if you do not want it.',
     reminders: { useDefault: false, overrides: [] },
-    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side } }
+    extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: parentId, aosBufferSide: a.side, ...(a.forTitle ? { aosBufferFor: a.forTitle, aosBufferPlace: a.place || '' } : {}), ...(bulk ? { aosBufferBulk: bulk } : {}) } }
   };
 }
 
@@ -1078,7 +1181,9 @@ function crActionLine(a, rules) {
     ? t(s) + '–' + t(e) + (tz ? ' ' + crZoneLabel(s, tz) : '') + ' (' + Math.round((e - s) / 60000) + ' min' +
       (tz ? '; ' + crFmtTime(s) + '–' + crFmtTime(e) + ' ET' : '') + ')' : '(time unknown)';
   const day = ms => crFmtDayIn(ms, tz);
+  if (a.side === 'travel' && a.op !== 'tag') return crActionLine(Object.assign({}, a, { side: 'airport travel' }), rules);
   if (a.op === 'create') return '• add ' + a.side + ' buffer ' + day(a.s) + ' ' + span(a.s, a.e);
+  if (a.op === 'move' && a.s === a.fromS && a.e === a.fromE) return '• rename ' + a.side + ' buffer: ' + a.summary;
   if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + day(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';
   if (a.op === 'tag') return (a.notes || []).join('\n');
   return '• remove ' + a.side + ' buffer ' + (isFinite(a.s) ? day(a.s) + ' ' : '') + span(a.s, a.e);

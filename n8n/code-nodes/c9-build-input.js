@@ -1,7 +1,9 @@
 // [C9] Build Extraction Input: the newest message in the thread from a travel sender,
 // as plain text for the extractor.
 const conv = c9First('Each Travel Email');
-const msgs = (($input.first() || {}).json || {}).messages || [];
+// Get a Message returns one email as an object, several as an array.
+const got = (($input.first() || {}).json || {}).messages;
+const msgs = Array.isArray(got) ? got : (got && got.id ? [got] : []);
 const fromTravel = m => {
   const a = String(((m && m.from_field) || {}).address || '').toLowerCase();
   return C9_DOMAINS.some(d => a.endsWith('@' + d) || a.endsWith('.' + d));

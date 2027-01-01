@@ -85,7 +85,12 @@ function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpt
     return o;
   }).filter(r => Object.keys(r).some(k => k !== 'row_number' && !SYS.includes(k) && !mBlank(r[k]) && r[k] !== false && String(r[k]).trim().toLowerCase() !== 'false')); // pre-formatted blank rows (only an unticked checkbox) are not data
   // A tab that may be empty (Away: no trips yet) is fine when it was read.
-  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) return out;
+  if (!sheet.length && allowEmpty && !mFailed(sheetNode)) {
+    const left = {};
+    for (const r of table) { const k = String(r[keyCol] == null ? '' : r[keyCol]).trim(); if (k) left[k] = r; }
+    mMissingAway(out, left, new Set(), label);
+    return out;
+  }
   if (!sheet.length) { out.skipped = 'the ' + label + ' tab is empty or could not be read, so nothing was copied'; return out; }
   if (!fixedCols && !table.length) { out.skipped = 'the n8n table ' + label + ' is empty, so nothing was copied (run the one-time seed first)'; return out; }
   const cols = fixedCols ? fixedCols.slice() : [];
@@ -132,7 +137,22 @@ function mPlan(sheetNode, tableNode, keyCol, label, fixedCols, rename, allowEmpt
       if (!seen.has(k)) out.problems.push(label + ': ' + k + ' is in n8n but not on the tab, so it was left as it is (set active to false on the tab to retire it)');
     }
   }
+  // 2026-12-30: the Away tab gets new rows by hand, so a row deleted or renamed there used
+  // to keep running in n8n with no word. Only an active row whose dates are not over counts.
+  if (fixedCols && allowEmpty) mMissingAway(out, byKey, seen, label);
   return out;
+}
+function mMissingAway(out, byKey, seen, label) {
+  const today = new Date(Date.now()).toISOString().slice(0, 10);
+  for (const k of Object.keys(byKey)) {
+    if (seen.has(k)) continue;
+    const r = byKey[k];
+    if (!['true', 'yes', 'y', '1'].includes(String(r.active == null ? '' : r.active).trim().toLowerCase())) continue;
+    const end = mNormDate(r.end_date || r.start_date || '');
+    if (end && end < today) continue;
+    out.problems.push(label + ': *' + k + '* (' + mShow(r.start_date) + ' to ' + mShow(r.end_date) + ') is no longer on the tab, but n8n still uses it. ' +
+      'If it was deleted or renamed, add a row with that exact name and active unticked, then Sync now');
+  }
 }
 const RULES_PLAN = () => mPlan('Read Rules Tab', 'Get Calendar Rules', 'rule_id', 'Calendar Rules');
 const CONF_PLAN = () => mPlan('Read Conferences Tab', 'Get Conferences', 'name', 'Conferences');

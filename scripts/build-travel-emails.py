@@ -152,6 +152,10 @@ def build():
     N.append(http("Missive Get Messages", [1540, 0], "GET",
                   "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/messages?limit=10",
                   "httpBearerAuth", MISSIVE_CRED))
+    # The list above has only a short preview of each email; this call returns the full body.
+    N.append(http("Missive Get Full Emails", [1760, 0], "GET",
+                  "=https://public.missiveapp.com/v1/messages/{{ ($json.messages || []).map(m => m.id).join(',') }}",
+                  "httpBearerAuth", MISSIVE_CRED))
     N.append(code("Build Extraction Input", [1760, 0], "c9-build-input.js"))
     N.append(code("Parse Known Formats", [1980, -200], "c9-parse-known.js"))
     N.append(if_node("Read By Code?", [2200, -200], "={{ $json.parsed === true }}"))
@@ -189,10 +193,12 @@ def build():
         "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True},
     }, credentials=BCW.SLACK_CRED, webhookId=nid("slack-webhook"), executeOnce=True))
     N.append(code("Mark Done", [4840, 0], "c9-mark-done.js", each=True, executeOnce=True))
+    for n in N[[n["name"] for n in N].index("Build Extraction Input"):]:
+        n["position"] = [n["position"][0] + 220, n["position"][1]]
     for a, b in (("Missive Travel Rule", BCW.SETTINGS_NODE), ("Daily Catch-Up 6:30 AM", BCW.SETTINGS_NODE),
                  (BCW.SETTINGS_NODE, "From Missive Rule?"), ("Travel Senders", "Missive Search"),
                  ("Missive Search", "Read Away Tab"), ("Read Away Tab", "Pick New Messages"), ("Pick New Messages", "Each Travel Email"),
-                 ("Missive Get Messages", "Build Extraction Input"), ("Build Extraction Input", "Parse Known Formats"),
+                 ("Missive Get Messages", "Missive Get Full Emails"), ("Missive Get Full Emails", "Build Extraction Input"), ("Build Extraction Input", "Parse Known Formats"),
                  ("Parse Known Formats", "Read By Code?"),
                  ("Extract Flights", "Plan Flights"), ("Plan Flights", "Read Trip Window"), ("Read Trip Window", "Decide"),
                  ("Decide", "Anything To Create?"), ("Flights To Create", "Create Flight Event"), ("Create Flight Event", "Report"),

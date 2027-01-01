@@ -5,6 +5,7 @@ Run: python3 scripts/tests/test_calendar_mirror.py
 """
 import json
 import os
+import re
 import subprocess
 import shutil
 import tempfile
@@ -223,6 +224,17 @@ def test_structure():
     check(by["Every Day 6 AM"]["parameters"]["rule"]["interval"][0]["expression"] == "0 6 * * *", "runs once a day at 6 AM")
     check((by["Sync Now Form"]["parameters"].get("options") or {}).get("path") == "67fef0ab-a213-4aea-8221-53e1243596e9",
           "the Sync now form's address is pinned by Form Path (an import can change its webhookId)")
+    for wf_file in sorted(os.listdir(os.path.join(REPO, "n8n-workflows"))):
+        if not re.match(r"c\d+-.*\.json$", wf_file):
+            continue
+        with open(os.path.join(REPO, "n8n-workflows", wf_file), encoding="utf-8") as fh:
+            nodes = json.load(fh)["nodes"]
+        for n in nodes:
+            if n["type"] in ("n8n-nodes-base.formTrigger", "n8n-nodes-base.webhook"):
+                p = n["parameters"]
+                path = p.get("path") or (p.get("options") or {}).get("path")
+                check(bool(path) and path != n.get("webhookId"), wf_file + ": " + n["name"]
+                      + " keeps its address on import (path set, and not equal to webhookId)", str(path))
     lanes = [("Settings", "Read Settings Tab", "Get Calendar Settings", "Upsert Calendar Settings", "key"),
              ("Rules", "Read Rules Tab", "Get Calendar Rules", "Upsert Calendar Rules", "rule_id"),
              ("Conferences", "Read Conferences Tab", "Get Conferences", "Upsert Conferences", "name"),
@@ -256,8 +268,26 @@ def test_structure():
           "committed C8 matches a refresh from c8-mirror-lib.js (ignoring what S1's backup adds)", r.stderr[-300:])
 
 
+def test_missing_away_row():
+    """2026-12-30: an active Away row deleted or renamed on the tab keeps running in n8n, so C8 says so."""
+    w = wf()
+    row = lambda n, a, e, act: {"id": 1, "name": n, "start_date": a, "end_date": e, "kind": "off", "timezone": "", "work_start": "",
+                                "work_end": "", "hours_in": "", "active": act, "notes": ""}
+    keep = row("Kept", "2099-01-01", "2099-01-05", "true")
+    table = [keep, row("Deleted trip", "2099-02-01", "2099-02-05", "true"), row("Switched off", "2099-03-01", "2099-03-02", "false"),
+             row("Long over", "2020-01-01", "2020-01-05", "true")]
+    code = code_of(w, "Mirror Report").split("// ===== end c8-mirror-lib =====")[0] + "\nreturn [{ json: AWAY_PLAN() }];"
+    for label, tab in (("one row gone", [dict(keep, row_number=2)]), ("every row gone", [])):
+        out, _ = run(code, base_nodes(**{"Read Away Tab": tab, "Get Away": table}))
+        said = " ".join(out[0]["problems"])
+        check("Deleted trip" in said and "no longer on the tab" in said and "Switched off" not in said and "Long over" not in said,
+              "a missing active Away row is reported, others are not (%s)" % label, said)
+    out, _ = run(code, base_nodes(**{"Read Away Tab": [{"error": "quota"}], "Get Away": table}))
+    check(not out[0]["problems"] and "could not be read" in out[0]["skipped"], "an unreadable tab is not mistaken for deleted rows", json.dumps(out))
+
+
 def main():
-    for t in (test_plans, test_report, test_seed, test_structure):
+    for t in (test_plans, test_missing_away_row, test_report, test_seed, test_structure):
         try:
             t()
         except Exception as e:

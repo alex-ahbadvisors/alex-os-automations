@@ -107,7 +107,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        960,
+        1408,
         1344
       ]
     },
@@ -126,7 +126,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        1648,
+        2096,
         1728
       ],
       "credentials": {
@@ -146,7 +146,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        1776,
+        2224,
         1728
       ]
     },
@@ -164,9 +164,12 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        1632,
+        2080,
         1504
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -197,7 +200,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1984,
+        2432,
         1504
       ]
     },
@@ -216,7 +219,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2224,
+        2672,
         1872
       ],
       "credentials": {
@@ -236,7 +239,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        2352,
+        2800,
         1872
       ]
     },
@@ -254,9 +257,12 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        2208,
+        2656,
         1648
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -295,7 +301,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2560,
+        3008,
         1648
       ]
     },
@@ -320,7 +326,7 @@
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1,
       "position": [
-        3008,
+        3456,
         1648
       ],
       "alwaysOutputData": true,
@@ -341,7 +347,7 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        3232,
+        3680,
         1648
       ],
       "alwaysOutputData": true
@@ -362,7 +368,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3680,
+        4128,
         1648
       ],
       "credentials": {
@@ -380,7 +386,7 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"notification\": {\n      \"title\": \"Scheduling - Not an invite\",\n      \"body\": \"Not an event/meeting invite\"\n    },\n    \"markdown\": \"Not an event/meeting invite we need to confirm\"\n  }\n}",
+        "jsonBody": "={\n  \"posts\": {\n    \"conversation\": \"{{ $('Flatten Messages').item.json.conversationId }}\",\n    \"organization\": \"c7be17b4-c416-4d3a-b20d-62a89a261016\",\n    \"team\": \"62883701-3030-4bdf-8968-d4565073d1e4\",\n    \"add_to_team_inbox\": true,\n    \"remove_shared_labels\": [\"0e8d8577-ffa9-4972-849a-e55dc5c7da7b\"],\n    \"notification\": {\n      \"title\": \"Scheduling - Not an invite\",\n      \"body\": \"Not an event/meeting invite\"\n    },\n    \"markdown\": \"Not an event/meeting invite we need to confirm\"\n  }\n}",
         "options": {}
       },
       "id": "5abf1f83-c5e5-4645-bd39-70dc84fc2816",
@@ -388,59 +394,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        2272,
-        1344
-      ],
-      "credentials": {
-        "httpBearerAuth": {
-          "id": "naMGpImlvunQE8Zi",
-          "name": "Missive"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $('Flatten Messages').item.json.conversationId }}/labels",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"conversation\": {\n    \"remove_shared_labels\": [\"0e8d8577-ffa9-4972-849a-e55dc5c7da7b\"]\n  }\n}",
-        "options": {}
-      },
-      "id": "28a69808-a7c5-4721-8ed6-fb4a19a94e7c",
-      "name": "Remove Confirm-Attendance Label",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
-      "position": [
-        2560,
-        1344
-      ],
-      "credentials": {
-        "httpBearerAuth": {
-          "id": "naMGpImlvunQE8Zi",
-          "name": "Missive"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $('Flatten Messages').item.json.conversationId }}/team",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"conversation\": {\n    \"team\": \"62883701-3030-4bdf-8968-d4565073d1e4\",\n    \"organization\": \"\"\n  }\n}",
-        "options": {}
-      },
-      "id": "a0c64396-3f79-4aa4-a40b-2a98df505360",
-      "name": "Move To Team Inbox",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.3,
-      "position": [
-        2784,
+        2720,
         1344
       ],
       "credentials": {
@@ -459,7 +413,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2784,
+        3232,
         1648
       ],
       "alwaysOutputData": true
@@ -473,14 +427,14 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3456,
+        3904,
         1648
       ],
       "alwaysOutputData": true
     },
     {
       "parameters": {
-        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/comments?limit=10",
+        "url": "=https://public.missiveapp.com/v1/conversations/{{ $json.conversationId }}/posts?limit=10",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBearerAuth",
         "options": {}
@@ -490,7 +444,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        1184,
+        1632,
         1344
       ],
       "alwaysOutputData": true,
@@ -513,7 +467,7 @@
           "conditions": [
             {
               "id": "b2b00000-0000-4000-8000-0000000006a1",
-              "leftValue": "={{ (($json.comments || []).some(c => (c.body || '').includes('_Checked '))) ? 'dup' : 'new' }}",
+              "leftValue": "={{ ([].concat($json.posts || [], $json.comments || []).some(p => String(p.markdown || p.text || p.body || '').includes('_Checked '))) ? 'dup' : 'new' }}",
               "rightValue": "new",
               "operator": {
                 "type": "string",
@@ -530,7 +484,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1408,
+        1856,
         1344
       ]
     },
@@ -541,9 +495,107 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1696,
+        2144,
         1200
       ]
+    },
+    {
+      "parameters": {
+        "url": "=https://public.missiveapp.com/v1/messages/{{ ($json.messages || []).map(m => m.id).join(',') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "id": "59cadaef-cd60-5a85-9ccc-48051f727c59",
+      "name": "Get Full Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        960,
+        1344
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "naMGpImlvunQE8Zi",
+          "name": "Missive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C5] [C6] Read Full Emails. Missive's conversation list returns only a short preview of each\n// email (about 140 characters); the full body comes from Get a Message. This puts the full\n// text, without HTML, where the preview was, so every later step reads the whole email.\n// Newest first, as Missive sends them. Long emails are shortened, older ones more.\nconst got = (($input.first() || {}).json || {}).messages;\nconst full = Array.isArray(got) ? got : (got && got.id ? [got] : []);   // one id returns an object, several an array\nfunction plain(html) {\n  return String(html || '')\n    .replace(/<!--[\\s\\S]*?-->/g, ' ').replace(/<(style|script|head|title)\\b[\\s\\S]*?<\\/\\1>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d|blockquote)>/gi, '\\n').replace(/<[a-z!\\/][^>]*>/gi, ' ')\n    .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '\"')\n    .replace(/&#(\\d+);/g, (x, d) => { try { return String.fromCodePoint(Number(d)); } catch (e) { return ' '; } })\n    .replace(/&#x([0-9a-f]+);/gi, (x, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch (e) { return ' '; } })\n    .replace(/&amp;/gi, '&')\n    .replace(/[\\u034f\\u200b-\\u200d\\u00ad\\ufeff]/g, '').replace(/[ \\t\\u00a0]+/g, ' ').replace(/ *\\n */g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\nconst messages = full.slice().sort((a, b) => Number(b.delivered_at || 0) - Number(a.delivered_at || 0)).map((m, i) => {\n  const text = plain(m.body) || String(m.preview || '');\n  const cap = i === 0 ? 8000 : 2000;\n  return Object.assign({}, m, { body: '', preview: text.length > cap ? text.slice(0, cap) + '\\n[the rest of this email is left out]' : text });\n});\nreturn [{ json: { messages }, pairedItem: { item: 0 } }];\n"
+      },
+      "id": "4f6603cb-8ebc-5cf4-836d-7c6ccca0545a",
+      "name": "Read Full Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "C0CVBCZTPJT"
+        },
+        "text": "=<@U09M2QMJACF> [C5] The AI could not tell if this email is an invitation, so Alex's calendar was not checked. Please read it: {{ $('Flatten Messages').first().json.conversationWebUrl }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "0fc677b0-68b9-534d-8158-b17303cf88da",
+      "name": "Tell Kendra AI Was Unsure",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2432,
+        1920
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "3e012c77-bafa-515e-9deb-ff5d1b1f5d98"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "C0CVBCZTPJT"
+        },
+        "text": "=<@U09M2QMJACF> [C5] The AI could not read the date and time of this invitation, so Alex's calendar was not checked. Please check it: {{ $('Flatten Messages').first().json.conversationWebUrl }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "574bae10-b693-5956-9e13-8cbe280ab9ca",
+      "name": "Tell Kendra Details Unclear",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3008,
+        2064
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "2af08a5c-2117-58d2-86b7-22f2b18f12f0"
     }
   ],
   "connections": {
@@ -573,7 +625,7 @@
       "main": [
         [
           {
-            "node": "Flatten Messages",
+            "node": "Get Full Emails",
             "type": "main",
             "index": 0
           }
@@ -618,6 +670,13 @@
         [
           {
             "node": "Is Scheduling?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell Kendra AI Was Unsure",
             "type": "main",
             "index": 0
           }
@@ -672,6 +731,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Tell Kendra Details Unclear",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -702,28 +768,6 @@
         [
           {
             "node": "Check Conflict (Code)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Post Not-An-Invite Comment": {
-      "main": [
-        [
-          {
-            "node": "Remove Confirm-Attendance Label",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Remove Confirm-Attendance Label": {
-      "main": [
-        [
-          {
-            "node": "Move To Team Inbox",
             "type": "main",
             "index": 0
           }
@@ -775,6 +819,28 @@
         [
           {
             "node": "Skip Duplicate Avails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Full Emails": {
+      "main": [
+        [
+          {
+            "node": "Read Full Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Full Emails": {
+      "main": [
+        [
+          {
+            "node": "Flatten Messages",
             "type": "main",
             "index": 0
           }

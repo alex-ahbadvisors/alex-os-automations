@@ -17,6 +17,12 @@
 let dryRun = true;
 try { dryRun = String($vars.Calendar_Buffers_Dry_Run) !== 'false'; } catch (e) { dryRun = true; }
 
+// 2026-12-30: the form "Check upcoming meetings" plans every meeting of the next days
+// in one go. In dry run it posts the whole list (what an earlier dry run "made" is
+// ignored); live it adds what is missing and posts what it did.
+let fromForm = false;
+try { fromForm = !!$('Check Upcoming Meetings').isExecuted; } catch (e) { fromForm = false; }
+
 let rows = [];
 try { rows = $('Get Calendar Rules').all().map(i => i.json); } catch (e) {}
 const rules = crNormalizeRules(rows);
@@ -50,7 +56,8 @@ for (const k of Object.keys(seenStore)) if ((seenStore[k].x || 0) < now) delete 
 const LOOP_WINDOW_MS = 10 * 60000, LOOP_MAX = 4;
 for (const k of Object.keys(loopStore)) if ((loopStore[k].t || 0) + LOOP_WINDOW_MS < now) delete loopStore[k];
 const stamp = new Date(now).toISOString();
-const tagStamp = { extendedProperties: { private: { aosBufferSync: stamp } } };
+// From the form, C1 and C7 are told that the change is C2's own (aosBufferBulk).
+const tagStamp = { extendedProperties: { private: { aosBufferSync: stamp, ...(fromForm ? { aosBufferBulk: stamp } : {}) } } };
 // v2 table check: missing columns or rows, bad color numbers, unreadable
 // Conferences rows. Kendra is told at most once a day; seed values fill the gaps.
 const tableDm = crTableDm(rules, store, now, '[C2] Calendar Buffers');
@@ -104,7 +111,7 @@ parents.forEach((p, idx) => {
   const desired = cancelled ? [] : crDesiredBuffers(meeting, rules, nearby);
   let existing;
   if (dryRun) {
-    existing = (store.c2DryRun[p.parentId] && store.c2DryRun[p.parentId].buffers) || [];
+    existing = fromForm ? [] : (store.c2DryRun[p.parentId] && store.c2DryRun[p.parentId].buffers) || [];
   } else {
     const resp = existingResponses[idx] || {};
     // A failed or malformed query must never read as "no buffers": that would
@@ -159,7 +166,7 @@ parents.forEach((p, idx) => {
       store.c2DryRun[p.parentId] = { expires: desired[desired.length - 1].e + 2 * 86400000, buffers: desired.map(d => ({
         id: 'dryrun-' + p.parentId + '-' + d.side, summary: d.summary,
         start: { dateTime: new Date(d.s).toISOString() }, end: { dateTime: new Date(d.e).toISOString() },
-        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side } }
+        extendedProperties: { private: { aosBufferOwner: CR_BUFFER_OWNER, aosBufferParent: p.parentId, aosBufferSide: d.side, aosBufferFor: d.forTitle, aosBufferPlace: d.place || '' } }
       })) };
     } else {
       delete store.c2DryRun[p.parentId];
@@ -171,7 +178,7 @@ parents.forEach((p, idx) => {
       nudges.map(nb => '• would re-check the buffers of *' + nb.title + '*').join('\n'));
     return;
   }
-  const title = meeting.summary || (existing[0] && String(existing[0].summary || '').replace(/^Buffer: /, '')) || '(deleted meeting)';
+  const title = meeting.summary || (existing[0] && String(crPriv(existing[0]).aosBufferFor || existing[0].summary || '').replace(/^Buffer: /, '')) || '(deleted meeting)';
   const t = crEventMs(meeting);
   if (!dryRun) {
     const l = loopStore[p.parentId];
@@ -200,7 +207,7 @@ parents.forEach((p, idx) => {
   for (const a of plan.actions) {
     let body = null;
     if (a.op === 'tag') body = crTagBody(a.tags);
-    else if (a.op === 'create' || a.op === 'move') body = crBufferBody(p.parentId, a);
+    else if (a.op === 'create' || a.op === 'move') body = crBufferBody(p.parentId, a, fromForm ? stamp : '');
     const op = isGone && a.op === 'delete' ? 'purge' : a.op;   // purge: no meeting left to stamp
     actions.push({ op, parentId: p.parentId, side: a.side, bufferId: a.bufferId || '',
       line: crActionLine(a, rules), body,
@@ -211,6 +218,19 @@ parents.forEach((p, idx) => {
       stampBody: op === 'move' || op === 'delete' ? tagStamp : null });
   }
 });
+
+// The list for approval, in calendar order, and one report of what a live run adds.
+if (fromForm) {
+  const n = dm.length;
+  const intro = dryRun
+    ? '<@U09M2QMJACF> :clipboard: *[C2] Calendar Buffers: the list to approve.* Nothing was written. Going live would give ' + n + ' meeting' + (n === 1 ? '' : 's') + ' these buffers:'
+    : ':clipboard: *[C2] Calendar Buffers* checked the upcoming meetings and is making these changes to ' + n + ':';
+  const text = n ? intro + '\n\n' + dm.join('\n\n') : ':clipboard: *[C2] Calendar Buffers* checked the upcoming meetings. Nothing to change.';
+  if (!dryRun || !n) {
+    actions.push({ op: 'notify', parentId: '', side: '', bufferId: '', body: null, unmarkBody: null, stampBody: null, line: text });
+  }
+  return [{ json: { dryRun, actions, anyChanges: true, refused: refusedAll, skipped, tableDm, anyTableDm: !!tableDm, dmText: text } }];
+}
 
 const head = dryRun
   ? ':test_tube: *[C2] Calendar Buffers, dry run.* Nothing was written. These are the changes it would make:'
