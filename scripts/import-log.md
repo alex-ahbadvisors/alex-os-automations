@@ -528,3 +528,9 @@
 - **Same preview call, not changed**: F1 and F2 (they also read the PDF), H1.
 - **Tests**: `test_calendar_rules.py` 1864/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: no high findings. `test_daily_brief_contract.py` (no timezone in D1's settings) and `test_validate_node_versions.py` fail on main too.
 - **Not verified here**: the new steps against live Missive.
+
+## [C2] live, and slower calendar writes — 2026-12-31
+
+- **Live 12/31 23:07 ET**: `Calendar_Buffers_Dry_Run` = `false`, form run 100687. All 43 buffers on the approved list were created. 10 of 43 Mark Buffer Made writes, and 1 Tag Meeting write in run 100689, were refused by Google ("Rate Limit Exceeded") at ten writes a second. The buffers are right; only the note on the meeting is missing, so a hand-deleted buffer there could come back. C2 writes the note on its next run over that meeting.
+- **Fix**: Create Buffer, Mark Buffer Made and Tag Meeting now send two a second. Not imported yet; normal runs touch one or two meetings and are not affected.
+- **Tests**: `test_calendar_rules.py` 1864/0.

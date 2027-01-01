@@ -1362,9 +1362,11 @@ def add_c2_upcoming(wf):
         by = {n["name"]: n for n in wf["nodes"]}
     by[UPCOMING_FORM]["parameters"]["options"]["path"] = UPCOMING_PATH
     by[UPCOMING_FORM]["webhookId"] = UPCOMING_WEBHOOK_ID
-    # Many meetings at once: ten requests a second, within Google's limits.
-    for name in ("Find Existing Buffers", "Get Meeting", "Create Buffer", "Mark Buffer Made"):
-        by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": 10, "batchInterval": 1000}}
+    # Many meetings at once. Reads: ten a second. Writes: two a second, because at ten Google
+    # refused 10 of 43 tag writes with "Rate Limit Exceeded" (run 100687, 2026-12-31).
+    for name, size in (("Find Existing Buffers", 10), ("Get Meeting", 10), ("Create Buffer", 2), ("Mark Buffer Made", 2),
+                       ("Tag Meeting", 2)):
+        by[name]["parameters"].setdefault("options", {})["batching"] = {"batch": {"batchSize": size, "batchInterval": 1000}}
     by["Mark Buffer Made"]["parameters"]["jsonBody"] = (
         "={{ JSON.stringify({ extendedProperties: { private: Object.assign("
         "Object.fromEntries([['aosBufferMade_' + $json.extendedProperties.private.aosBufferSide, $json.id]]), "

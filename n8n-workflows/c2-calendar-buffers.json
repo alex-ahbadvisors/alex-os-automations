@@ -650,7 +650,14 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.body) }}",
-        "options": {}
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 2,
+              "batchInterval": 1000
+            }
+          }
+        }
       },
       "id": "999afa03-b068-4b7e-9ba0-462537655139",
       "name": "Tag Meeting",
@@ -683,7 +690,7 @@
         "options": {
           "batching": {
             "batch": {
-              "batchSize": 10,
+              "batchSize": 2,
               "batchInterval": 1000
             }
           }
@@ -720,7 +727,7 @@
         "options": {
           "batching": {
             "batch": {
-              "batchSize": 10,
+              "batchSize": 2,
               "batchInterval": 1000
             }
           }
