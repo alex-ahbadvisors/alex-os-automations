@@ -539,7 +539,8 @@
 
 - **Why**: Alex, 12/31: different titles for travel and decompress, "I liked the emoji that Reclaim did".
 - **Titles**: 🚌 Travel (any travel in it), ✈️ Airport, 🛬 Landing, 📝 Prep, 😎 Decompress. All stay graphite, as Reclaim's were. The meeting name and minutes are in the description ("For: ...") and in `aosBufferFor`; a renamed meeting updates both.
+- **Flights** (Alex, 12/31): two events before a flight, 🚌 Travel (the trip) then ✈️ Airport, with their own side (`aosBufferSide` = `travel`), so each can be deleted alone. If another meeting cuts the time short, the airport time is kept first.
 - **After import**: the form renames the buffers already made, in place (same id and time). C1 and C7 skip those writes (`aosBufferBulk`).
 - C1 and C6 JSON changed only through the shared engine; they do not build titles, so neither needs an import.
 - Includes the two-a-second writes above, now also on Move Buffer and Stamp After Move.
-- **Tests**: `test_calendar_rules.py` 1872/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: C2 0 high, 4 medium, as on main.
+- **Tests**: `test_calendar_rules.py` 1878/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: C2 0 high, 4 medium, as on main.

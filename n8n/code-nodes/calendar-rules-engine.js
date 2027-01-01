@@ -890,6 +890,10 @@ function crBufferNeeds(ev, rules) {
       before: { min: f.toAirport + f.atAirport,
         label: f.toAirport + ' to ' + (f.dep || 'airport') + ' + ' + f.atAirport + ' at airport' +
           (f.flags.length ? ', check airports' : '') },
+      // Two events on the calendar (Alex, 2026-12-31): the trip there, then the airport.
+      split: { airport: f.atAirport,
+        travelLabel: f.toAirport + ' to ' + (f.dep || 'airport') + (f.flags.length ? ', check airports' : ''),
+        airportLabel: f.atAirport + ' at airport' + (f.flags.length ? ', check airports' : '') },
       after: { min: rule.after, label: rule.after ? 'after landing' : '' },
       notes: f.flags.map(x => 'flight: ' + x) };
   }
@@ -935,6 +939,7 @@ function crIsMirrorCopy(ev, events) {
 // Reclaim did). The meeting's name and the minutes are in the description. Any buffer with
 // travel in it reads Travel; Bradford's minutes are recovery, not a trip.
 function crBufferTitle(side, need) {
+  if (side === 'travel') return '🚌 Travel';
   if (need.kind === 'flight') return side === 'before' ? '✈️ Airport' : '🛬 Landing';
   const r = need.rule;
   const travel = /travel/.test((need[side] || {}).label || '') || !!(r && r.travelIncluded && r.id.toUpperCase() !== 'BRADFORD');
@@ -977,7 +982,15 @@ function crDesiredBuffers(parent, rules, dayEvents) {
   if (need.before.min > 0 && !shared('before')) {
     let s = t.s - need.before.min * 60000;
     for (const o of others) if (o.e > s && o.s < t.s) s = Math.max(s, o.e);
-    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) out.push({ side: 'before', s, e: t.s, full: need.before.min, label: need.before.label });
+    if (t.s - s >= CR_MIN_BUFFER_MIN * 60000) {
+      // A flight's time splits in two. When another meeting cuts it short, the time at
+      // the airport is kept first and the trip takes what is left.
+      const sp = need.split, mid = sp ? Math.max(s, t.s - sp.airport * 60000) : s;
+      const trip = sp && mid - s >= CR_MIN_BUFFER_MIN * 60000;
+      if (trip) out.push({ side: 'travel', s, e: mid, full: need.before.min - sp.airport, label: sp.travelLabel });
+      out.push({ side: 'before', s: trip ? mid : s, e: t.s, full: sp && trip ? sp.airport : need.before.min,
+        label: sp ? sp.airportLabel : need.before.label });
+    }
   }
   if (need.after.min > 0 && !shared('after')) {
     let e = t.e + need.after.min * 60000;
@@ -1022,7 +1035,7 @@ function crNeighbours(span, events, rules, excludeId) {
 //   aosBufferMade_<side>        id of the buffer C2 made for that side ('' = none)
 //   aosBufferSuppressed_<side>  '1' once a buffer C2 made was deleted by someone
 //                               else; C2 never adds that side back.
-const CR_SIDES = ['before', 'after'];
+const CR_SIDES = ['travel', 'before', 'after'];   // travel: a flight's trip to the airport
 function crBufferTags(ev) {
   const p = crPriv(ev || {});
   const made = {}, suppressed = {};
@@ -1056,7 +1069,7 @@ function crPlanBuffers(parentId, desired, existing, o) {
   const actions = [];
   const mine = (existing || []).filter(b => crIsBufferEvent(b) && crPriv(b).aosBufferParent === parentId && b.id);
   const refused = (existing || []).filter(b => mine.indexOf(b) < 0).map(b => (b && b.id) || '(no id)');
-  const bySide = { before: [], after: [], other: [] };
+  const bySide = { travel: [], before: [], after: [], other: [] };
   for (const b of mine) (bySide[crPriv(b).aosBufferSide] || bySide.other).push(b);
   const span = h => crEventMs(h) || { s: NaN, e: NaN };
   const snapT = crBufferTags(o.snap), freshT = o.fresh ? crBufferTags(o.fresh) : null;
@@ -1135,6 +1148,7 @@ function crActionLine(a, rules) {
     ? t(s) + '–' + t(e) + (tz ? ' ' + crZoneLabel(s, tz) : '') + ' (' + Math.round((e - s) / 60000) + ' min' +
       (tz ? '; ' + crFmtTime(s) + '–' + crFmtTime(e) + ' ET' : '') + ')' : '(time unknown)';
   const day = ms => crFmtDayIn(ms, tz);
+  if (a.side === 'travel' && a.op !== 'tag') return crActionLine(Object.assign({}, a, { side: 'airport travel' }), rules);
   if (a.op === 'create') return '• add ' + a.side + ' buffer ' + day(a.s) + ' ' + span(a.s, a.e);
   if (a.op === 'move' && a.s === a.fromS && a.e === a.fromE) return '• rename ' + a.side + ' buffer: ' + a.summary;
   if (a.op === 'move') return '• move ' + a.side + ' buffer to ' + day(a.s) + ' ' + span(a.s, a.e) + ' (was ' + span(a.fromS, a.fromE) + ')';

@@ -1812,12 +1812,13 @@ def test_v2_c2_state_rows():
     f = ev("FL", "✈️ Flight | JFK to SCL | LA0533", "2027-01-18T20:15:00-05:00", "2027-01-19T05:50:00-05:00")
     plan, _ = c2_plan([f], [f], None, vars=C2_LIVE, static={})
     b = {a["side"]: (a["body"]["summary"] + "|" + a["body"]["extendedProperties"]["private"]["aosBufferFor"], a["line"]) for a in plan["actions"]}
-    check(b["before"][0] == "✈️ Airport|✈️ Flight | JFK to SCL | LA0533 (75 to JFK + 150 at airport)" and "(225 min)" in b["before"][1],
+    check(b["travel"][0] == "🚌 Travel|✈️ Flight | JFK to SCL | LA0533 (75 to JFK)" and "4:30 PM–5:45 PM (75 min)" in b["travel"][1] and
+          b["before"][0] == "✈️ Airport|✈️ Flight | JFK to SCL | LA0533 (150 at airport)" and "5:45 PM–8:15 PM (150 min)" in b["before"][1],
           "S52 international flight from JFK: 225 min before", str(b))
     check("(60 min)" in b["after"][1] and b["after"][0].startswith("🛬 Landing|") and b["after"][0].endswith("(after landing)"), "S52 60 min after landing", str(b))
     u = ev("FU", "Flight to Vegas", iso(d, "15:00"), iso(d, "18:00"))
     plan, _ = c2_plan([u], [u], None, vars={}, static={})
-    check("(165 min)" in plan["dmText"] and ":warning: flight: departure airport not found" in plan["dmText"],
+    check("(75 min)" in plan["dmText"] and ":warning: flight: departure airport not found" in plan["dmText"],
           "S52 unknown airport: domestic, 75 min, flagged in the DM", plan["dmText"])
     # S53 a video location never adds travel.
     z = ev("Z1", "Acme catch-up", iso(d, "10:00"), iso(d, "11:00"), attendees=GUEST, location="https://zoom.us/j/1")
@@ -2909,7 +2910,9 @@ def test_golive_2026_12_30():
     fl = ev("f", "Flight DL 795 | LAS to JFK", iso(d, "20:25"), iso(d, "23:59"), solo=True)
     course = ev("c", "Course Work", iso(d, "19:00"), iso(d, "20:00"), solo=True)
     full = made(fl, [fl]).get("before", 0)
-    check(full >= 135 and made(fl, [fl, course]).get("before") == full, "golive: a solo block does not shorten airport time", str(made(fl, [fl, course])))
+    both = lambda m: m.get("travel", 0) + m.get("before", 0)
+    full = both(made(fl, [fl]))
+    check(full >= 135 and both(made(fl, [fl, course])) == full, "golive: a solo block does not shorten airport time", str(made(fl, [fl, course])))
     check(made(fl, [fl, plain]).get("before") == 25, "golive: a real meeting still does", str(made(fl, [fl, plain])))
 
     # 3. A dinner and its reservation share one buffer on each side they share.
@@ -3037,6 +3040,41 @@ def test_buffer_titles_2026_12_31():
     check(titles(at_("Dentist", location=addr)) == {"before": "🚌 Travel", "after": "🚌 Travel"}, "titles: an appointment at an address has Travel")
     check(titles(at_("P: Bradford Training")) == {"after": "😎 Decompress"}, "titles: training is followed by Decompress",
           str(titles(at_("P: Bradford Training"))))
+    # A flight: the trip and the airport are two events that touch (Alex, 12/31).
+    fl = ev("T1", "✈️ Flight DL 607 | JFK to LAS", iso(d, "15:00"), iso(d, "21:00"))
+    def spans(events):
+        plan, _ = c2_plan([fl], events, None, vars=C2_LIVE, static={})
+        return {a["side"]: (a["body"]["summary"], a["body"]["start"]["dateTime"][11:16], a["body"]["end"]["dateTime"][11:16],
+                            a["body"]["extendedProperties"]["private"]["aosBufferFor"]) for a in plan["actions"]}, plan
+    s, plan = spans([fl])
+    check(s["travel"][:3] == ("🚌 Travel", "17:15", "18:30") and s["before"][:3] == ("✈️ Airport", "18:30", "20:00")
+          and s["after"][0] == "🛬 Landing" and "(75 to JFK)" in s["travel"][3] and "(90 at airport)" in s["before"][3],
+          "flight: 75 of travel, then 90 at the airport", str(s))
+    check("add airport travel buffer" in plan["dmText"], "flight: the report names the trip", plan["dmText"])
+    busy = lambda end: ev("B9", "Acme call", iso(d, "12:00"), iso(d, end), attendees=GUEST)
+    s, plan = spans([fl, busy("13:10")])
+    check(s["travel"][1:3] == ("18:10", "18:30") and s["before"][1] == "18:30" and "shortened" in plan["dmText"],
+          "flight: a meeting cuts the trip before the airport time", str(s))
+    s, plan = spans([fl, busy("14:00")])
+    check("travel" not in s and s["before"][1:3] == ("19:00", "20:00") and "shortened" in plan["dmText"], "flight: no room for the trip", str(s))
+    # The one block of 165 minutes made on 12/31 becomes two, and then nothing more changes.
+    cal = FakeCal([fl])
+    c2_converge(cal, "T1")
+    tr, bf = cal.by_side("T1")["travel"][0], cal.by_side("T1")["before"][0]
+    cal.ev.pop(tr["id"])
+    cal.priv("T1").pop("aosBufferMade_travel")
+    cal.ev[bf["id"]].update(summary="Buffer: x (75 to JFK + 90 at airport)", start=tr["start"])
+    cal.ev[bf["id"]]["extendedProperties"]["private"].pop("aosBufferFor")
+    runs = c2_converge(cal, "T1")
+    sd = cal.by_side("T1")
+    check(runs == [["create", "move"]] and sd["before"][0]["id"] == bf["id"] and sd["travel"][0]["end"] == sd["before"][0]["start"]
+          and len(cal.buffers("T1")) == 3, "flight: the old single block is split once", str((runs, c2_state(cal, "T1"))))
+    # Deleting only the trip keeps the airport time, and the trip stays deleted.
+    cal.ev.pop(sd["travel"][0]["id"])
+    c2_converge(cal, "T1")
+    sd = cal.by_side("T1")
+    check("travel" not in sd and len(sd["before"]) == 1 and cal.priv("T1").get("aosBufferSuppressed_travel") == "1",
+          "flight: a trip deleted by hand stays deleted", str(c2_state(cal, "T1")))
     # The 43 buffers made before this change are renamed in place, once, and keep their ids and times.
     m = at_("Bianca <> Alex - Demo", attendees=GUEST)
     cal = FakeCal([m])
