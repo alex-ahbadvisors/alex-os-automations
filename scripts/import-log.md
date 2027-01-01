@@ -518,3 +518,13 @@
 - **Not verified here**: the Missive post against a live thread, and the form run inside n8n.
 - **Go-live** (Alex): import C1, C7, C9, C8, C3, C5, C6, then C2, each over its live workflow; Error workflow = [S8]; Publish. C2 stays in dry run until the list is approved, then `Calendar_Buffers_Dry_Run` = `false` and the form once more.
 - **Live 12/31 22:13 to 22:22 ET**: all eight imported and published. The import changed two form addresses, because those forms' webhookId equalled their Form Path: C2's form is now `90dc137f-...` (kept), and C8's Sync now moved to `ab55d09d-...`, so every Sync now link gave a 404 until Form Path goes back to `67fef0ab-a213-4aea-8221-53e1243596e9`. C5, C6 and C9 kept their Missive addresses. The builders now keep the two values different, and `test_calendar_mirror.py` checks it on every C workflow.
+
+## Full emails for [C5], [C6] and [C9] — 2026-12-31
+
+- **Why**: Missive's `GET /conversations/:id/messages` returns a preview of about 140 characters and no body (only Get a Message returns it). C5 and C6 judged previews; C6 run 100415 stopped on a client email because the AI said the text was cut off.
+- **[C5], [C6]**: new steps Get Full Emails (`/v1/messages/id,id,...`) and Read Full Emails (`n8n/code-nodes/missive-full-emails.js`: plain text, newest 8,000 characters, older 2,000). Both AI steps try twice, then post to #calendar for Kendra with the email link (two messages: could not tell, could not read the dates).
+- **[C6]** addressed its draft to the oldest outside sender in the thread, because Missive lists newest first. Now the newest, and never Kendra.
+- **[C9]**: same full-email step. Also, a Missive rule sends `message`, not `latest_message`, and `authors` is empty on a new thread (run 100133), so rule 040 mail was skipped at Pick New Messages. C9 had not read any email yet.
+- **Same preview call, not changed**: F1 and F2 (they also read the PDF), H1.
+- **Tests**: `test_calendar_rules.py` 1864/0, `test_travel_emails.py` 136/0, `test_calendar_mirror.py` 63/0. Validator: no high findings. `test_daily_brief_contract.py` (no timezone in D1's settings) and `test_validate_node_versions.py` fail on main too.
+- **Not verified here**: the new steps against live Missive.

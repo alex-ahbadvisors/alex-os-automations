@@ -233,6 +233,9 @@ def test_pick_and_done():
     bi, _ = run(code_of(w, "Build Extraction Input"), nodes={"Each Travel Email": [{"conversationId": "c1", "key": "c1:1", "subject": "Your trip confirmation"}]}, inp=[msgs])
     check(bi[0]["messageId"] == "m2" and "DL 9101 JFK to CDG" in bi[0]["text"] and "x{}" not in bi[0]["text"],
           "the airline's own message is read, as plain text", bi[0]["text"][:200])
+    bi, _ = run(code_of(w, "Build Extraction Input"), nodes={"Each Travel Email": [{"conversationId": "c1", "key": "c1:1", "subject": "s"}]},
+                inp=[{"messages": msgs["messages"][1]}])
+    check(bi[0]["messageId"] == "m2" and "DL 9101 JFK to CDG" in bi[0]["text"], "a thread with one email is read (Missive sends an object)")
 
 
 # ---- Synthetic fixtures mimicking the two layouts read by code (made-up flights and codes) ----
@@ -291,6 +294,11 @@ def test_missive_rule_start():
     out = go(hook())
     check(len(out) == 1 and out[0]["conversationId"].startswith("11111111") and out[0]["key"].endswith(":msg-1")
           and out[0]["subject"] == "Your trip confirmation", "rule: the one conversation it sent is picked, keyed by message", out)
+    real = hook()   # what Missive really sends (run 100133): `message`, and no authors on a new thread
+    real[0]["body"]["message"] = real[0]["body"].pop("latest_message")
+    real[0]["body"]["conversation"]["authors"] = []
+    out = go(real)
+    check(len(out) == 1 and out[0]["key"].endswith(":msg-1"), "rule: Missive's real payload is picked", out)
     check(go(hook(subject="Earn double miles this winter")) == [], "rule: a promotion is dropped by the subject check")
     check(go(hook(subject="Reservation Confirmation #3 for X", sender="marriottbonvoy@email-marriott.com")) == [], "rule: a promo sender is dropped")
     check(go(hook(subject="Your reservation discount awaits", sender="reservations@res-marriott.com")) == [], "rule: per-sender subject rules apply")
@@ -655,6 +663,8 @@ def test_structure():
           and nxt("From Missive Rule?", 0) == ["Read Away Tab"] and nxt("From Missive Rule?", 1) == ["Travel Senders"]
           and nxt("Travel Senders") == ["Missive Search"] and nxt("Missive Search") == ["Read Away Tab"],
           "a rule run never searches Missive; only the daily catch-up does")
+    check(nxt("Missive Get Messages") == ["Missive Get Full Emails"] and nxt("Missive Get Full Emails") == ["Build Extraction Input"]
+          and "/v1/messages/{{" in by["Missive Get Full Emails"]["parameters"]["url"], "the full email is fetched, not the preview")
     check(by["Create Flight Event"]["onError"] == "continueRegularOutput", "a refused duplicate does not stop the run")
     check(nxt("Each Travel Email", 1) == ["Missive Get Messages"] and nxt("Mark Done") == ["Each Travel Email"]
           and by["Each Travel Email"]["parameters"]["batchSize"] == 1, "one email per pass of the loop")

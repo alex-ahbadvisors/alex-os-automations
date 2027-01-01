@@ -101,7 +101,7 @@
             {
               "id": "c2a00000-0000-4000-8000-00000000001a",
               "name": "senderEmail",
-              "value": "={{ (($json.messages || []).filter(m => !['alex@ahbadvisors.com','ahbrownstein@gmail.com','abrownstein@3cventures.com'].includes((m.from_field?.address||'').toLowerCase())).slice(-1)[0]?.from_field?.address) || (($json.messages||[]).slice(-1)[0]?.from_field?.address) || '' }}",
+              "value": "={{ (($json.messages || []).filter(m => !['alex@ahbadvisors.com','kendra@ahbadvisors.com','ahbrownstein@gmail.com','abrownstein@3cventures.com'].includes((m.from_field?.address||'').toLowerCase()))[0]?.from_field?.address) || (($json.messages||[])[0]?.from_field?.address) || '' }}",
               "type": "string"
             }
           ]
@@ -113,7 +113,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2800,
+        3248,
         2112
       ]
     },
@@ -132,7 +132,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        3480,
+        3928,
         2488
       ],
       "credentials": {
@@ -152,7 +152,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        3608,
+        4056,
         2488
       ]
     },
@@ -170,9 +170,12 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        3472,
+        3920,
         2272
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -203,7 +206,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3824,
+        4272,
         2272
       ]
     },
@@ -222,7 +225,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        4056,
+        4504,
         2632
       ],
       "credentials": {
@@ -242,7 +245,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        4184,
+        4632,
         2632
       ]
     },
@@ -260,9 +263,12 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        4048,
+        4496,
         2416
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -295,7 +301,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4400,
+        4848,
         2416
       ]
     },
@@ -320,7 +326,7 @@
       "type": "n8n-nodes-base.googleCalendar",
       "typeVersion": 1,
       "position": [
-        4624,
+        5072,
         2416
       ],
       "alwaysOutputData": true,
@@ -341,7 +347,7 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        4848,
+        5296,
         2416
       ],
       "alwaysOutputData": true
@@ -361,7 +367,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        6040,
+        6488,
         2632
       ],
       "credentials": {
@@ -384,7 +390,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "position": [
-        5968,
+        6416,
         2416
       ]
     },
@@ -404,7 +410,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        6320,
+        6768,
         2416
       ],
       "credentials": {
@@ -430,7 +436,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        6768,
+        7216,
         2416
       ],
       "webhookId": "09b1d46c-0173-404f-948d-0d6338e26f9d",
@@ -457,7 +463,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        4112,
+        4560,
         2112
       ],
       "credentials": {
@@ -476,7 +482,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5744,
+        6192,
         2416
       ],
       "alwaysOutputData": true
@@ -493,7 +499,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3024,
+        3472,
         2112
       ],
       "alwaysOutputData": true,
@@ -533,7 +539,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3248,
+        3696,
         2112
       ]
     },
@@ -544,7 +550,7 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        3536,
+        3984,
         1968
       ]
     },
@@ -564,7 +570,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        6544,
+        6992,
         2416
       ],
       "credentials": {
@@ -589,7 +595,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        5072,
+        5520,
         2416
       ],
       "executeOnce": true,
@@ -614,7 +620,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        5296,
+        5744,
         2416
       ],
       "executeOnce": true,
@@ -639,7 +645,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        5520,
+        5968,
         2416
       ],
       "executeOnce": true,
@@ -664,7 +670,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        5560,
+        6008,
         2616
       ],
       "executeOnce": true,
@@ -673,6 +679,104 @@
       "maxTries": 3,
       "waitBetweenTries": 2000,
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://public.missiveapp.com/v1/messages/{{ ($json.messages || []).map(m => m.id).join(',') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {}
+      },
+      "id": "97b05b61-ba0a-54df-bf65-9d27309be5fb",
+      "name": "Get Full Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2800,
+        2112
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "naMGpImlvunQE8Zi",
+          "name": "Missive"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// [C5] [C6] Read Full Emails. Missive's conversation list returns only a short preview of each\n// email (about 140 characters); the full body comes from Get a Message. This puts the full\n// text, without HTML, where the preview was, so every later step reads the whole email.\n// Newest first, as Missive sends them. Long emails are shortened, older ones more.\nconst got = (($input.first() || {}).json || {}).messages;\nconst full = Array.isArray(got) ? got : (got && got.id ? [got] : []);   // one id returns an object, several an array\nfunction plain(html) {\n  return String(html || '')\n    .replace(/<!--[\\s\\S]*?-->/g, ' ').replace(/<(style|script|head|title)\\b[\\s\\S]*?<\\/\\1>/gi, ' ')\n    .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/(p|div|tr|li|h\\d|blockquote)>/gi, '\\n').replace(/<[a-z!\\/][^>]*>/gi, ' ')\n    .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '\"')\n    .replace(/&#(\\d+);/g, (x, d) => { try { return String.fromCodePoint(Number(d)); } catch (e) { return ' '; } })\n    .replace(/&#x([0-9a-f]+);/gi, (x, h) => { try { return String.fromCodePoint(parseInt(h, 16)); } catch (e) { return ' '; } })\n    .replace(/&amp;/gi, '&')\n    .replace(/[\\u034f\\u200b-\\u200d\\u00ad\\ufeff]/g, '').replace(/[ \\t\\u00a0]+/g, ' ').replace(/ *\\n */g, '\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\nconst messages = full.slice().sort((a, b) => Number(b.delivered_at || 0) - Number(a.delivered_at || 0)).map((m, i) => {\n  const text = plain(m.body) || String(m.preview || '');\n  const cap = i === 0 ? 8000 : 2000;\n  return Object.assign({}, m, { body: '', preview: text.length > cap ? text.slice(0, cap) + '\\n[the rest of this email is left out]' : text });\n});\nreturn [{ json: { messages }, pairedItem: { item: 0 } }];\n"
+      },
+      "id": "528f938f-5d21-5d21-be86-dec0fe99a8d9",
+      "name": "Read Full Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3024,
+        2112
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ (() => { try { if (!$('Get Calendar Settings').isExecuted) return ''; const r = $('Get Calendar Settings').all().map(i => i.json || {}).find(x => String(x.Key || x.key || '').trim().toLowerCase() === 'slack_channel'); const v = String((r && (r.Value || r.value)) || '').trim(); return /^[CG][A-Z0-9]{8,}$/.test(v) ? v : ''; } catch (e) { return ''; } })() || 'C0CVBCZTPJT' }}"
+        },
+        "text": "=<@U09M2QMJACF> [C6] The AI could not tell if this email needs times from Alex, so no reply was drafted. Please read it: {{ $('Flatten Messages').first().json.conversationWebUrl }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "5821d8d2-3c22-529a-a561-5a29b2716299",
+      "name": "Tell Kendra AI Was Unsure",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4272,
+        2688
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "6da0ac18-2b7e-5177-9e81-68139d9170d1"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ (() => { try { if (!$('Get Calendar Settings').isExecuted) return ''; const r = $('Get Calendar Settings').all().map(i => i.json || {}).find(x => String(x.Key || x.key || '').trim().toLowerCase() === 'slack_channel'); const v = String((r && (r.Value || r.value)) || '').trim(); return /^[CG][A-Z0-9]{8,}$/.test(v) ? v : ''; } catch (e) { return ''; } })() || 'C0CVBCZTPJT' }}"
+        },
+        "text": "=<@U09M2QMJACF> [C6] This email asks for times, but the AI could not work out the dates, so no reply was drafted. Please answer it: {{ $('Flatten Messages').first().json.conversationWebUrl }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "mrkdwn": true
+        }
+      },
+      "id": "63fb5bb2-b909-5d74-961e-ff303afe2e73",
+      "name": "Tell Kendra Details Unclear",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4848,
+        2832
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "DvovCyTPlCPUoL2k",
+          "name": "Abel N8N Token"
+        }
+      },
+      "webhookId": "69127ad8-43e0-5704-9cc2-4c0cf2603bed"
     }
   ],
   "connections": {
@@ -702,7 +806,7 @@
       "main": [
         [
           {
-            "node": "Flatten Messages",
+            "node": "Get Full Emails",
             "type": "main",
             "index": 0
           }
@@ -747,6 +851,13 @@
         [
           {
             "node": "Is Scheduling?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell Kendra AI Was Unsure",
             "type": "main",
             "index": 0
           }
@@ -798,6 +909,13 @@
         [
           {
             "node": "Search Window Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell Kendra Details Unclear",
             "type": "main",
             "index": 0
           }
@@ -959,6 +1077,28 @@
         [
           {
             "node": "Slot Engine (Code)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Full Emails": {
+      "main": [
+        [
+          {
+            "node": "Read Full Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Full Emails": {
+      "main": [
+        [
+          {
+            "node": "Flatten Messages",
             "type": "main",
             "index": 0
           }

@@ -3021,6 +3021,57 @@ def test_golive_2026_12_30():
           "golive: C5 looks for its note among posts, where it writes it")
 
 
+def test_full_emails_2026_12_31():
+    """C5 and C6 read whole emails, and tell Kendra when the AI gives no answer."""
+    def msg(i, who, at, preview):
+        return {"id": i, "from_field": {"address": who, "name": who}, "delivered_at": at, "subject": "S", "preview": preview, "to_fields": []}
+    listed = {"messages": [msg("m3", "new@client.com", 300, "Alex, the biggest opportunity is on #2, with s"),
+                           msg("m2", "alex@ahbadvisors.com", 200, "Hi"), msg("m1", "old@client.com", 100, "First")]}
+    html = ("<html><head><title>T</title><style>p{color:red}</style></head><p>Alex,&nbsp;the biggest opportunity is on #2.</p>"
+            "<div>Can you do Tuesday at 2 &amp; bring &#8220;the deck&#8221;? 5 &lt; 6</div><br>Joe</html>")
+    for f in ("c5-check-availability-for-invitations.json", "c6-scheduling-draft-assistant.json"):
+        w, tag = load(f), f[:2].upper()
+        by, C = {n["name"]: n for n in w["nodes"]}, w["connections"]
+        nxt = lambda a, o=0: [x["node"] for x in C[a]["main"][o]]
+        check(nxt("Missive Get Conversation Messages") == ["Get Full Emails"] and nxt("Get Full Emails") == ["Read Full Emails"]
+              and nxt("Read Full Emails") == ["Flatten Messages"], tag + " fetches the full emails before reading them")
+        get = by["Get Full Emails"]
+        ids, _ = run("return [{ json: { v: (" + re.search(r"\{\{(.*)\}\}", get["parameters"]["url"]).group(1) + ") } }];", inp=[listed])
+        check(get["parameters"]["url"].startswith("=https://public.missiveapp.com/v1/messages/{{") and ids[0]["json"]["v"] == "m3,m2,m1"
+              and get.get("retryOnFail") and get.get("credentials") == by["Missive Get Conversation Messages"].get("credentials"),
+              tag + " asks Missive for every listed email by id", str(ids))
+        code = by["Read Full Emails"]["parameters"]["jsCode"]
+        L = listed["messages"]
+        several = {"messages": [dict(L[2], body="<p>" + "old " * 2000 + "</p>"), dict(L[0], body=html), dict(L[1], body="")]}
+        out, _ = run(code, inp=[several])
+        ms = out[0]["json"]["messages"]
+        t = ms[0]["preview"]
+        check([m["id"] for m in ms] == ["m3", "m2", "m1"] and "Tuesday at 2 & bring \u201cthe deck\u201d? 5 < 6" in t and "Joe" in t
+              and "color:red" not in t and "<p>" not in t, tag + " gives the AI the whole email as plain text", t)
+        check(ms[1]["preview"] == "Hi" and len(ms[2]["preview"]) < 2100 and "left out" in ms[2]["preview"],
+              tag + " keeps the preview for an empty body and shortens older emails", str(len(ms[2]["preview"])))
+        one, _ = run(code, inp=[{"messages": dict(L[0], body=html)}])
+        check("Tuesday at 2" in one[0]["json"]["messages"][0]["preview"], tag + " reads a thread with one email (Missive sends an object)")
+        flat = {a["name"]: a["value"] for a in by["Flatten Messages"]["parameters"]["assignments"]["assignments"]}
+        js = lambda e: "return [{ json: { v: (" + e.strip()[3:].strip()[:-2] + ") } }];"
+        txt, _ = run(js(flat["messagesText"]), inp=[out[0]["json"]])
+        check("Tuesday at 2" in txt[0]["json"]["v"], tag + " passes the full text on to the AI steps")
+        if tag == "C6":
+            s, _ = run(js(flat["senderEmail"]), inp=[out[0]["json"]])
+            check(s[0]["json"]["v"] == "new@client.com", "C6 replies to whoever wrote last, not first", str(s))
+            k = {"messages": [msg("m4", "kendra@ahbadvisors.com", 400, "x")] + listed["messages"]}
+            s, _ = run(js(flat["senderEmail"]), inp=[k])
+            check(s[0]["json"]["v"] == "new@client.com", "C6 never addresses the reply to Kendra", str(s))
+        for ai, tell in (("Classify with AI", "Tell Kendra AI Was Unsure"), ("Extract with AI", "Tell Kendra Details Unclear")):
+            check(by[ai].get("onError") == "continueErrorOutput" and by[ai].get("retryOnFail") is True and by[ai].get("maxTries") == 2
+                  and nxt(ai, 1) == [tell] and len(nxt(ai)) == 1, tag + " tells Kendra when '%s' fails twice" % ai)
+            al = by[tell]
+            check("<@U09M2QMJACF>" in al["parameters"]["text"] and "conversationWebUrl" in al["parameters"]["text"] and al.get("credentials")
+              and "C0CVBCZTPJT" in al["parameters"]["channelId"]["value"], tag + " alert names Kendra, links the email, posts in #calendar")
+        check(len({n["id"] for n in w["nodes"]}) == len(w["nodes"]) and len({tuple(n["position"]) for n in w["nodes"]}) == len(w["nodes"]),
+              tag + " nodes have their own ids and places")
+
+
 SLOW_TESTS = ("test_c2_state_table", "test_v2_review_fixes", "test_preclose_round4", "test_v2_c2_state_rows")
 
 
@@ -3052,7 +3103,7 @@ def main():
         print("C2 not in this checkout: C2 and R2d checks skipped")
     v2_tests = (test_v2_seed, test_v2_in_person, test_v2_flights, test_v2_classify, test_v2_r2c, test_c6_before_ces, test_c6_counterpart_zone, test_away_days,
                 test_v2_untyped_list_off, test_calendar_settings, test_fresh_build_inactive) + ((test_v2_c2_state_rows,) if HAS_C2 else ()) + ((test_c3, test_c3_review_fixes) if HAS_C3 else ()) + \
-        ((test_v2_review_fixes, test_r2d_attendance, test_golive_2026_12_30) if HAS_C2 else ())
+        ((test_v2_review_fixes, test_r2d_attendance, test_golive_2026_12_30, test_full_emails_2026_12_31) if HAS_C2 else ())
     tests = (test_seed, test_build_in_sync, test_node_syntax, test_structure, test_c1_monday_readout,
                   test_c1_real_week, test_c1_skips, test_c1_mixed_day_and_gap, test_c1_work_block_yields,
                   test_c1_brief_line, test_r2c, test_review_fixes, test_preclose_round1, test_preclose_round2,

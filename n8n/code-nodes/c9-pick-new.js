@@ -23,7 +23,7 @@ const addr = list => (Array.isArray(list) ? list : []).map(a => String((a && a.a
 const hook = c9Safe('Missive Travel Rule');
 if (hook.length) {
   const body = hook[0].body || {};
-  const c = body.conversation || {}, m = body.latest_message || {};
+  const c = body.conversation || {}, m = body.message || body.latest_message || {};   // a rule sends `message` (run 100133)
   // The id goes into a Missive URL, so only a plain id is accepted.
   if (/^[0-9a-f-]{20,60}$/i.test(String(c.id || ''))) {
     const from = String(((m.from_field) || {}).address || '').toLowerCase();

@@ -1268,6 +1268,59 @@ def patch_c5(wf):
     return wf
 
 
+FULL_IDS = "={{ ($json.messages || []).map(m => m.id).join(',') }}"
+
+
+UNSURE = {"Classify with AI": "Tell Kendra AI Was Unsure", "Extract with AI": "Tell Kendra Details Unclear"}
+
+
+def patch_full_emails(wf, src, alerts, channel):
+    """2026-12-31: C5 and C6 judged a ~140-character preview (Missive's list call has no body),
+    and C6 stopped on a client email the AI said was cut off. They now fetch the full emails.
+    When the AI gives no usable answer twice, Kendra is told in #calendar."""
+    wf = copy.deepcopy(wf)
+    by = {n["name"]: n for n in wf["nodes"]}
+    lst, flat = by["Missive Get Conversation Messages"], by["Flatten Messages"]
+    C = wf["connections"]
+    if "Get Full Emails" not in by:
+        x, y = lst["position"]
+        for n in wf["nodes"]:
+            if n["position"][0] > x:
+                n["position"] = [n["position"][0] + 448, n["position"][1]]
+        get = copy.deepcopy(lst)
+        get.update(id=nid("Get Full Emails|" + wf["name"]), name="Get Full Emails", position=[x + 224, y],
+                   retryOnFail=True, maxTries=3, waitBetweenTries=2000)
+        wf["nodes"].append(get)
+        wf["nodes"].append(node("Read Full Emails", "n8n-nodes-base.code", 2, [x + 448, y], {"jsCode": ""}, seed=wf["name"]))
+        for ai, tell in UNSURE.items():
+            ax, ay = by[ai]["position"]
+            wf["nodes"].append(node(tell, "n8n-nodes-base.slack", 2.3, [ax + 352, ay + 416], {}, seed=wf["name"],
+                                    credentials=SLACK_CRED, webhookId=nid(wf["name"] + "|" + tell)))
+        by = {n["name"]: n for n in wf["nodes"]}
+    by["Get Full Emails"]["parameters"]["url"] = "=https://public.missiveapp.com/v1/messages/" + FULL_IDS[1:]
+    with open(os.path.join(src, "missive-full-emails.js"), encoding="utf-8") as fh:
+        by["Read Full Emails"]["parameters"]["jsCode"] = fh.read()
+    for tell, alert in zip(UNSURE.values(), alerts):
+        by[tell]["parameters"] = {
+            "select": "channel", "channelId": {"__rl": True, "mode": "id", "value": channel},
+            "text": "=" + MENTION + alert + " {{ $('Flatten Messages').first().json.conversationWebUrl }}",
+            "otherOptions": {"includeLinkToWorkflow": False, "mrkdwn": True}}
+    one = lambda n: {"node": n, "type": "main", "index": 0}
+    C["Missive Get Conversation Messages"] = {"main": [[one("Get Full Emails")]]}
+    C["Get Full Emails"] = {"main": [[one("Read Full Emails")]]}
+    C["Read Full Emails"] = {"main": [[one("Flatten Messages")]]}
+    for ai, tell in UNSURE.items():
+        by[ai].update(retryOnFail=True, maxTries=2, onError="continueErrorOutput")
+        C[ai]["main"] = [C[ai]["main"][0], [one(tell)]]
+    # Missive lists newest first, so the last item was the oldest sender in the thread.
+    for a in flat["parameters"]["assignments"]["assignments"]:
+        if a["name"] == "senderEmail":
+            a["value"] = a["value"].replace(".slice(-1)[0]", "[0]")
+            if "kendra@ahbadvisors.com" not in a["value"]:
+                a["value"] = a["value"].replace("['alex@ahbadvisors.com',", "['alex@ahbadvisors.com','kendra@ahbadvisors.com',")
+    return wf
+
+
 def mention(wf, names):
     """Kendra is @-mentioned in posts that need a person (2026-12-30)."""
     for n in wf["nodes"]:
@@ -1372,11 +1425,17 @@ def main():
         c2 = add_c2_upcoming(c2)
         c2 = add_away(c2, SETTINGS_NODE if any(n["name"] == SETTINGS_NODE for n in c2["nodes"]) else "Get Conferences")
         dump(c2, os.path.join(wfdir, "c2-calendar-buffers.json"))
-    dump(patch_c5(live("c5-check-availability-for-invitations.json")),
+    dump(patch_full_emails(patch_c5(live("c5-check-availability-for-invitations.json")), src,
+                           ("[C5] The AI could not tell if this email is an invitation, so Alex's calendar was not checked. Please read it:",
+                            "[C5] The AI could not read the date and time of this invitation, so Alex's calendar was not checked. Please check it:"),
+                           CALENDAR_SLACK),
          os.path.join(wfdir, "c5-check-availability-for-invitations.json"))
     r2c = patch_r2c(live("c6-scheduling-draft-assistant.json"), src)
     r2c = patch_missive_label(r2c, "Post Not-Scheduling Comment", "Remove Scheduling Label",
                               "dcb38c89-f619-41c8-962c-07fec6852644")
+    r2c = patch_full_emails(r2c, src, ("[C6] The AI could not tell if this email needs times from Alex, so no reply was drafted. Please read it:",
+                                       "[C6] This email asks for times, but the AI could not work out the dates, so no reply was drafted. Please answer it:"),
+                            SLACK_CHANNEL_EXPR)
     dump(add_away(patch_settings(r2c, "Get Conferences", extra_slack=("Slack Ping Kendra",)), SETTINGS_NODE),
          os.path.join(wfdir, "c6-scheduling-draft-assistant.json"))
     dump(patch_brief(live("d1-daily-brief.json")), os.path.join(wfdir, "d1-daily-brief.json"))
